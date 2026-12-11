@@ -67,8 +67,24 @@ def source() -> str:
     return frame.replace("/*STYLE*/\n", joined(STYLE)).replace("/*SCRIPT*/\n", joined(SCRIPT))
 
 
+def lean(text: str) -> str:
+    """The page without what only its writers read: the lines of the script that are comments and nothing else, the
+    style sheet's comments, and empty lines. A comment after code on its line stays (a `//` there can be part of an
+    address or of a pattern), and so does every line inside the frame's own markup."""
+    style = re.search(r"(<style>)(.*?)(</style>)", text, re.S)
+    assert style, "the page has one style sheet"
+    css = re.sub(r"/\*.*?\*/", "", style.group(2), flags=re.S)
+    text = text[:style.start(2)] + css + text[style.end(2):]
+    script = re.search(r"(<script>)(.*)(</script>)", text, re.S)
+    assert script, "the page has one script"
+    kept = [line for line in script.group(2).split("\n")
+            if not re.match(r"\s*//", line) and not re.match(r"\s*/\*[^*]*(?:\*(?!/)[^*]*)*\*/\s*$", line)]
+    text = text[:script.start(2)] + "\n".join(kept) + text[script.end(2):]
+    return re.sub(r"\n[ \t]*(?=\n)", "", text)
+
+
 def page() -> str:
-    source_text = source()
+    source_text = lean(source())
     data = json.dumps(json.loads((HERE / "catalog.json").read_text(encoding="utf-8")), separators=(",", ":"), ensure_ascii=False)
     # A "</script" inside the data would end the script early.
     data = data.replace("</", "<\\/")
