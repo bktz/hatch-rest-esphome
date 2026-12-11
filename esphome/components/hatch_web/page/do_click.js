@@ -106,6 +106,7 @@ async function click(ev) {
   }
   else if (a === "stock-read") { stockLoad(); return; }
   else if (a === "stock-add") { await stockAdd(Number(v)); return; }
+  else if (a === "stock-sched") { await stockAddSched(Number(v)); return; }
   else if (a === "stock-go") { S.tab = "more"; S.set = "sound"; stockLoad(); return; }
   else if (a === "set") { S.set = v; if (v === "recent" && !S.recent) loadRecent(); }
   else if (a === "controls-cancel") S.controls = null;

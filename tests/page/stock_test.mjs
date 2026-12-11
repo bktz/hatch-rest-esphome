@@ -6,43 +6,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { make, u16, u32, ascii } from './stock_file.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const part = fs.readFileSync(ROOT + '/esphome/components/hatch_web/page/stock.js', 'utf8');
-const { STOCK, stockRead, stockInRingOrder, stockFile, stockStep, stockItem } =
-  new Function(part + '\nreturn { STOCK, stockRead, stockInRingOrder, stockFile, stockStep, stockItem };')();
+const { STOCK, stockRead, stockInRingOrder, stockFile, stockStep, stockItem, stockSchedule, stockWhen } =
+  new Function(part + '\nreturn { STOCK, stockRead, stockInRingOrder, stockFile, stockStep, stockItem, stockSchedule, stockWhen };')();
 
-// ---- a file as the original firmware writes it ----
-const u16 = (b, at, v) => { b[at] = v & 255; b[at + 1] = (v >> 8) & 255; };
-const u32 = (b, at, v) => { u16(b, at, v & 0xffff); u16(b, at + 2, (v >>> 16) & 0xffff); };
-const ascii = (b, at, s) => { for (let i = 0; i < s.length; i++) b[at + i] = s.charCodeAt(i); };
-function make({ version = '7.1.650', routines, triggers = 0, ring, tail = 8 }) {
-  const steps = routines.reduce((n, r) => n + r.steps.length, 0), vlen = version.length + 1;
-  const size = 4 + vlen + 4 + routines.length * STOCK.ROUTINE + steps * STOCK.STEP + 4 + triggers * STOCK.TRIGGER + 4 + ring.length * 16 + 8 + tail;
-  const b = new Uint8Array(size);
-  let at = 0;
-  u32(b, at, vlen); ascii(b, at + 4, version); at += 4 + vlen;
-  u32(b, at, routines.length); at += 4;
-  for (const r of routines) {
-    u32(b, at, r.id); u16(b, at + 0x0c, r.count ?? r.steps.length); at += STOCK.ROUTINE;
-    for (const s of r.steps) {
-      u16(b, at + 0x06, s.tap ?? 0x0080);
-      u32(b, at + 0x2c, s.colorId ?? 234); u16(b, at + 0x30, (s.series || []).length); u16(b, at + 0x3a, s.brightness ?? 0);
-      u32(b, at + 0x3c, s.colorSeconds ?? 0); u32(b, at + 0x44, s.colorUntil ?? 0);
-      (s.series || []).forEach(([r1, g, bl, w, sec], k) => { const c = at + 0x48 + 12 * k; u16(b, c, r1); u16(b, c + 2, g); u16(b, c + 4, bl); u16(b, c + 6, w); u32(b, c + 8, sec || 0); });
-      u32(b, at + 0x240, s.soundId ?? 0); u32(b, at + 0x248, s.soundId ?? 0); u16(b, at + 0x250, s.volume ?? 0);
-      ascii(b, at + 0x253, s.url || ''); u32(b, at + 0x354, s.soundSeconds ?? 0); u32(b, at + 0x464, s.soundUntil ?? 0);
-      at += STOCK.STEP;
-    }
-  }
-  u32(b, at, triggers); at += 4;
-  for (let i = 0; i < triggers * STOCK.TRIGGER; i++) b[at + i] = 0x5a;   // a schedule's bytes are skipped whatever they are
-  at += triggers * STOCK.TRIGGER;
-  u32(b, at, ring.length); at += 4;
-  for (const id of ring) { u32(b, at, id); u32(b, at + 8, 0x3fa7a208); at += 16; }   // (an address the firmware saved beside each: of no use)
-  return b;
-}
+// ---- a file as the original firmware writes it (tests/page/stock_file.mjs) ----
 const CDN = 'https://assets.example.net/abc/def/';
-const file = make({ triggers: 2, ring: [0x12ef1497, 0x12ef1496], routines: [
+const file = make({ ring: [0x12ef1497, 0x12ef1496], schedules: [
+  { days: 0b0111110, routine: 0x12ef1497, start: '2024-09-02 06:00:00', interrupt: 1 },
+  { days: 127, routine: 0x12ef1496, start: '2024-01-21 18:40:00', interrupt: 0, state: 0 },
+  { days: 0, routine: 0x12ef1497, start: '2026-05-30 07:00:00', interrupt: 1 },          // a dated one-time one
+  { days: 2, routine: 0x77777777, start: '2025-01-01 07:15:00', interrupt: 1 },          // its routine is gone
+  { days: 1, routine: 0x12ef1497, start: '', packed: [21, 5], interrupt: 1 }], routines: [
   { id: 0x12ef1496, steps: [
     { tap: 0x0200, colorId: 233, brightness: 65535, colorSeconds: 1800, colorUntil: 1, series: [[0, 0, 0, 65535, 1800]],
       soundId: 10195, volume: 9830, url: CDN + 'Campfire_Lake_2_20210412.wav', soundSeconds: 1800, soundUntil: 1 },
@@ -53,7 +30,7 @@ const file = make({ triggers: 2, ring: [0x12ef1497, 0x12ef1496], routines: [
 const read = stockRead(file);
 assert.equal(read.version, '7.1.650');
 assert.deepEqual(read.routines.map((r) => [r.id, r.steps.length]), [['12ef1496', 2], ['12ef1497', 1]]);
-assert.deepEqual(read.ring, ['12ef1497', '12ef1496'], 'the top ring\'s order comes after the schedules, which are skipped');
+assert.deepEqual(read.ring, ['12ef1497', '12ef1496'], 'the top ring\'s order comes after the schedules');
 const first = read.routines[0].steps[0];
 assert.deepEqual(first.color, { id: 233, brightness: 65535, seconds: 1800, until: 1, series: [{ r: 0, g: 0, b: 0, w: 65535, seconds: 1800 }] });
 assert.deepEqual(first.sound, { id: '27d3', volume: 9830, url: CDN + 'Campfire_Lake_2_20210412.wav', seconds: 1800, until: 1 });
@@ -108,6 +85,32 @@ assert.deepEqual([long.plan.extra.length, long.more, long.step.timing.tap, long.
 const gap = stockItem({ id: '3', steps: [step({}), step(red)] }, find, () => 'Gap');
 assert.deepEqual([gap.plan.extra.length, gap.step.on], [0, true], 'a step of nothing is left out');
 
+// ---- the schedules ----
+assert.deepEqual(read.schedules.map((x) => [x.days, x.routine, x.hour, x.minute, x.interrupt]),
+  [[62, '12ef1497', 6, 0, true], [127, '12ef1496', 18, 40, false], [0, '12ef1497', 7, 0, true], [2, '77777777', 7, 15, true], [1, '12ef1497', 21, 5, true]],
+  'days, routine, the time of day from its start (or, with none written, from the two bytes) and the interrupt flag');
+const wake = stockSchedule(read.schedules[0], read, find, () => 'Wake');
+assert.deepEqual([wake.h, wake.m, wake.days, wake.minutes, wake.name], [6, 0, 62, 0, 'Wake'], 'a schedule keeps its time and its days; a routine that stays on gives it no length');
+assert.equal(wake.plan.wait_if_playing, false, 'one that interrupts does not wait for what is playing');
+assert.deepEqual([wake.step.uri, wake.step.on, wake.missing], ['', true, ['Brown_Noise_2_20210412.wav']], 'a sound the card does not have is named, and the schedule keeps its light');
+const bed = stockSchedule(read.schedules[1], read, find, () => 'Bed');
+assert.deepEqual([bed.h, bed.m, bed.days, bed.minutes, bed.plan.extra.length, bed.plan.wait_if_playing], [18, 40, 127, 0, 1, true],
+  'a routine of two steps keeps each step\'s own end: the schedule itself has no length');
+assert.deepEqual(bed.step.timing, { end: 1, seconds: 1800, tap: 1, fade_seconds: 1 });
+assert.equal(stockSchedule(read.schedules[2], read, find, () => 'x'), null, 'a dated one-time schedule (no day) is not kept');
+assert.equal(stockSchedule(read.schedules[3], read, find, () => 'x'), null, 'nor one whose routine is gone');
+assert.equal(stockSchedule({ days: 2, routine: '12ef1497', hour: 24, minute: 0 }, read, find, () => 'x'), null, 'nor one without a time of day');
+// A routine of one timed step: the schedule takes its length, and the step itself stays on until the schedule ends it.
+const hour = make({ ring: [], schedules: [{ days: 62, routine: 5, start: '2024-09-02 06:00:00', interrupt: 1 }], routines: [
+  { id: 5, steps: [{ colorId: 234, brightness: 16383, colorSeconds: 3600, colorUntil: 1, series: [[0, 65535, 0, 0, 3600]], soundId: 9, volume: 7000, url: CDN + '011_brahms16.wav', soundSeconds: 3600, soundUntil: 1 }] }] });
+const timed = stockRead(hour), morning = stockSchedule(timed.schedules[0], timed, find, () => 'Morning');
+assert.deepEqual([morning.minutes, morning.step.timing.end, morning.step.timing.seconds, morning.plan.timing.end], [60, 0, 0, 0], 'an hour-long routine: a schedule of 60 minutes');
+assert.equal(stockWhen(morning), '6:00 AM · Mon to Fri · 60 min');
+assert.equal(stockWhen(bed), '6:40 PM · Every day');
+assert.equal(stockWhen({ h: 0, m: 5, days: 65, minutes: 0 }), '12:05 AM · Sat, Sun');
+assert.equal(stockWhen({ h: 12, m: 0, days: 0b0101010, minutes: 5 }), '12:00 PM · Mon, Wed, Fri · 5 min');
+assert.throws(() => stockRead(file.subarray(0, file.length - 120)), /cut short/, 'a file that ends inside its schedules is refused');
+
 // ---- a real file, when one is named ----
 if (process.argv[2]) {
   const real = new Uint8Array(fs.readFileSync(process.argv[2])), got = stockRead(real);
@@ -115,6 +118,10 @@ if (process.argv[2]) {
   for (const r of stockInRingOrder(got)) for (const s of r.steps) {
     const m = stockStep(s, () => '');
     console.log(`  ${r.id}: light ${m.step.on ? `${m.step.rgbw} ${m.step.b}%` : 'off'} | sound ${stockFile(s.sound.url) || 'none'} ${m.step.vol}% | end ${m.step.timing.end} ${m.step.timing.seconds} s | tap ${m.step.timing.tap}`);
+  }
+  for (const s of got.schedules) {
+    const made = stockSchedule(s, got, (file) => 'hatch-library:///x/' + file, (step) => stockFile(step.uri) || 'light');
+    console.log(`  schedule: routine ${s.routine}, start "${s.start}", days ${s.days.toString(2).padStart(7, '0')}, interrupt ${s.interrupt} -> ${made ? `${stockWhen(made)} | ${made.name}` : 'not kept'}`);
   }
 }
 console.log('stock ok');

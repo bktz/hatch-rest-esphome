@@ -35,8 +35,9 @@ the Hatch. Where this stands: [not done yet](#not-done-yet).
 Yes. What is on the Hatch's card stays there and shows in the list.
 
 **Do my favorites from Hatch's app come along?**
-Yes, from 2026.12.50: Settings, Sound and buttons, Hatch app favorites, Read, then Add. Each favorite's colors,
-sounds and volumes come over, up to three steps. Schedules are set up again on the Hatch's page.
+Yes: Settings, Sound and buttons, Hatch app favorites, Read, then Add. Each favorite's colors, sounds and volumes
+come over, up to three steps. The schedules made in the app are listed below them, each with Add schedule (from
+2026.12.55); a dated one-time schedule is left out.
 
 **Does it need the internet?**
 Only for updates and for music or radio from the web. Light, card sounds, schedules and the clock run without it.

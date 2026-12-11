@@ -51,3 +51,4 @@ How it is built: [config guide](rest-plus-2-esphome.md), [the page](web-page.md)
 | 2026.12.52 | Home Assistant is told when the next schedule starts (**Next Schedule**, **Next Schedule Name**) and when what is on turns off (**Turns Off**), as timestamps to show and to start automations from; two buttons start or skip the next schedule. "Favorites" in the page and the messages; the Shake option is now "Next favorite" (an automation that sets it by its old text needs the new one). |
 | 2026.12.53 | The favorites made in Hatch's app can be brought over from the Home Assistant card too (card 1.9.0): the action `hatch_stock` hands the file over through Home Assistant. |
 | 2026.12.54 | Settings, About is shorter by one line. |
+| 2026.12.55 | The schedules made in Hatch's app can be brought over as well as the favorites, on the Hatch's page and in the Home Assistant card (card 1.10.0): each keeps its time, its days and its length. |

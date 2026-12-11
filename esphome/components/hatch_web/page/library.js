@@ -157,7 +157,8 @@ function entries() {
   return entriesCache;
 }
 /* ---------- the favorites the Hatch app left on the card, offered for the touch ring ---------- */
-// S.stock: null (not asked), { busy }, { none }, { error }, or { items: [stockItem() + added] } in the ring's old order.
+// S.stock: null (not asked), { busy }, { none }, { error }, or { items: [stockItem() + added], scheds: [stockSchedule() +
+// added] }: the favorites in the ring's old order, then the schedules the app had.
 async function stockLoad() {
   if (S.stock && S.stock.busy) return;
   S.stock = { busy: true }; render();
@@ -170,8 +171,10 @@ async function stockLoad() {
       const read = stockRead(new Uint8Array(await r.arrayBuffer())), byFile = new Map();
       for (const uri of entries().map((x) => x.uri).concat((S.files || []).map(([u]) => u))) { const f = decodeURIComponent(uri.split("/").pop() || "").toLowerCase(); if (f && !byFile.has(f)) byFile.set(f, uri); }
       const named = (step) => (step.uri ? entryOf(step.uri).name : step.rainbow ? "Rainbow" : `${(D.colors.find(([, c]) => same(c, step.rgbw)) || ["Light"])[0]}${D.colors.some(([, c]) => same(c, step.rgbw)) ? " light" : ""}`).slice(0, 24);
-      S.stock = { items: stockInRingOrder(read).map((x) => stockItem(x, (file) => byFile.get(file.toLowerCase()) || "", named)).filter(Boolean) };
-      if (!S.stock.items.length) S.stock = { none: true };
+      const find = (file) => byFile.get(file.toLowerCase()) || "";
+      S.stock = { items: stockInRingOrder(read).map((x) => stockItem(x, find, named)).filter(Boolean),
+        scheds: read.schedules.map((x) => stockSchedule(x, read, find, named)).filter(Boolean) };
+      if (!S.stock.items.length && !S.stock.scheds.length) S.stock = { none: true };
     }
   } catch (e) { S.stock = { error: e && e.message ? e.message : "They could not be read" }; }
   render();
@@ -186,11 +189,21 @@ async function stockAdd(i) {
   }
   render();
 }
+// One of the app's schedules into the schedules here. The Hatch says why not (no room left).
+async function stockAddSched(i) {
+  const it = S.stock && S.stock.scheds ? S.stock.scheds[i] : null;
+  if (!it || it.added) return;
+  if (await act("sched_save", { name: it.name, h: it.h, m: it.m, days: it.days, minutes: it.minutes, enabled: true, step: it.step, plan: it.plan })) it.added = true;
+  render();
+}
 const stockLines = () => {
   const k = S.stock;
-  const state = !k ? "Not read yet" : k.busy ? "Reading…" : k.none ? "None on this Hatch" : k.error ? esc(k.error) : `${k.items.length} found`;
+  const state = !k ? "Not read yet" : k.busy ? "Reading…" : k.none ? "None on this Hatch" : k.error ? esc(k.error)
+    : `${k.items.length} found${k.scheds.length ? `, ${k.scheds.length} schedule${k.scheds.length === 1 ? "" : "s"}` : ""}`;
   const rows = !k || !k.items ? "" : k.items.map((it, i) => `<div class="line"><span class="two">${esc(it.name)}<small>${stepText(it.step)}${it.plan.extra.length ? ` · ${it.plan.extra.length + 1} steps` : ""}${it.more ? ` · ${it.more} more left out` : ""}${it.missing.length ? ` · not on the card: ${esc(it.missing.join(", "))}` : ""}</small></span>
       <button class="small ${it.added ? "" : "on"}" data-a="stock-add" data-v="${i}" ${it.added ? "disabled" : ""}>${it.added ? "Added" : "Add"}</button></div>`).join("")
     + (k.items.filter((x) => !x.added).length > 1 ? '<button class="ghost wide" data-a="stock-add" data-v="-1">Add all to the touch ring</button>' : "");
-  return `<div class="line"><span class="two">Hatch app favorites<small>${state}</small></span><button class="small" data-a="stock-read" ${k && k.busy ? "disabled" : ""}>Read</button></div>${rows}`;
+  const scheds = !k || !k.scheds ? "" : k.scheds.map((it, i) => `<div class="line"><span class="two">${esc(it.name)}<small>${stockWhen(it)}${it.missing.length ? ` · not on the card: ${esc(it.missing.join(", "))}` : ""}</small></span>
+      <button class="small ${it.added ? "" : "on"}" data-a="stock-sched" data-v="${i}" ${it.added ? "disabled" : ""}>${it.added ? "Added" : "Add schedule"}</button></div>`).join("");
+  return `<div class="line"><span class="two">Hatch app favorites<small>${state}</small></span><button class="small" data-a="stock-read" ${k && k.busy ? "disabled" : ""}>Read</button></div>${rows}${scheds}`;
 };

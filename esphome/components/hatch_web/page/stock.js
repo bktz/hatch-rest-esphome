@@ -13,7 +13,10 @@
 //                      0x48 + 12 k: r g b w as u16 and u32 seconds
 //                      0x240 u64 sound id, 0x250 u16 volume, 0x253 the sound's address (257 bytes, NUL-terminated),
 //                      0x354 u32 seconds, 0x464 u32 until
-//   u32 t, 88 t bytes  schedules (not read here)
+//   u32 t, 88 t bytes  schedules: 0x04 u8 the days (bit 0 Sunday ... bit 6 Saturday; none: a dated one-time one),
+//                      0x08 u64 the routine it starts, 0x10 its start as text ("2024-09-02 06:00:00", local time; the
+//                      same hour and minute as two bytes at 0x4c), 0x55 u8 whether it interrupts what is playing.
+//                      (From the owner's analysis of 2026-12-11, checked against five schedules on three units.)
 //   u32 c, 16 c bytes  the top ring's order: u64 routine id, 8 bytes of no use
 const STOCK = { ROUTINE: 23, STEP: 0xba0, STEPS_MAX: 10, SERIES_MAX: 20, TRIGGER: 88, RAINBOW: 9997, NEXT_STEP: 0x0200, FULL: 65535 };
 // The file's bytes (a Uint8Array) as { version, routines: [{ id, steps }], ring: [id] }. Throws with a plain reason
@@ -47,12 +50,20 @@ function stockRead(bytes) {
     }
     routines.push(routine);
   }
-  const triggers = u32(at); at += 4 + STOCK.TRIGGER * triggers;
+  const triggers = u32(at); at += 4;
+  if (triggers > 64) throw new Error("The saved favorites are not readable");
+  const schedules = [];
+  for (let k = 0; k < triggers; k++, at += STOCK.TRIGGER) {
+    need(at, STOCK.TRIGGER);
+    const start = text(at + 0x10, 20), clock = /(\d{1,2}):(\d{2})/.exec(start.split(" ")[1] || "");
+    schedules.push({ days: bytes[at + 0x04] & 127, routine: id(at + 0x08), start, hour: clock ? Number(clock[1]) : bytes[at + 0x4c],
+      minute: clock ? Number(clock[2]) : bytes[at + 0x4d], interrupt: bytes[at + 0x55] !== 0 });
+  }
   const ringed = u32(at); at += 4;
   if (ringed > 64) throw new Error("The saved favorites are not readable");
   const ring = [];
   for (let i = 0; i < ringed; i++, at += 16) ring.push(id(at));
-  return { version, routines, ring };
+  return { version, routines, ring, schedules };
 }
 // The routines in the order of the top ring (those on the ring first, as they stand there; then any others).
 function stockInRingOrder(read) {
@@ -89,4 +100,24 @@ function stockItem(routine, find, name) {
   const [step, ...extra] = steps;
   return { name: name(step), step, more, missing: made.map((m) => m.missing).filter(Boolean),
     plan: { child_lock: false, timing: step.timing, extra, wake_alarm: false, wait_if_playing: false, snooze_minutes: 0 } };
+}
+// One of the original's schedules as what "sched_save" takes: its time and days as they are, and the routine it
+// starts made as stockItem() makes a favorite. A routine of one timed step becomes a schedule of that length (the
+// schedule ends it, as one made here does); one of several steps keeps each step's own end. Null where it cannot be
+// kept: no day (a dated one-time schedule), no time of day, or a routine that is gone or empty.
+function stockSchedule(s, read, find, name) {
+  if (!s.days || !(s.hour >= 0 && s.hour <= 23 && s.minute >= 0 && s.minute <= 59)) return null;
+  const routine = read.routines.find((r) => r.id === s.routine), item = routine ? stockItem(routine, find, name) : null;
+  if (!item) return null;
+  const timing = item.step.timing, timed = !item.plan.extra.length && timing.end === 1 && timing.seconds > 0;
+  const minutes = timed ? Math.max(1, Math.min(1440, Math.round(timing.seconds / 60))) : 0;
+  if (timed) { timing.end = 0; timing.seconds = 0; }
+  item.plan.wait_if_playing = !s.interrupt;
+  return { ...item, h: s.hour, m: s.minute, days: s.days, minutes };
+}
+// "6:00 AM · Mon to Fri · 60 min": a schedule in a line.
+function stockWhen(s) {
+  const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].filter((_, i) => s.days & (1 << i));
+  const days = names.length === 7 ? "Every day" : s.days === 62 ? "Mon to Fri" : s.days === 65 ? "Sat, Sun" : names.join(", ");
+  return `${((s.h + 11) % 12) + 1}:${String(s.m).padStart(2, "0")} ${s.h < 12 ? "AM" : "PM"} · ${days}${s.minutes ? ` · ${s.minutes} min` : ""}`;
 }

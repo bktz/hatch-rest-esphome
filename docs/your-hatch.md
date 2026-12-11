@@ -36,7 +36,8 @@ minutes. Updates, starting over, the page password and recordings are taken only
 - **Favorites from Hatch's app:** Settings, Sound and buttons, Hatch app favorites, Read (on the Hatch's page or in the Home Assistant card). What the app had on the
   touch ring is listed in its order, each with its light, sound, volume and length; Add puts one on this ring, Add all
   puts every one. A routine of more than three steps keeps its first three. A sound the card no longer has is named,
-  and that item comes over with its light alone.
+  and that item comes over with its light alone. The schedules the app had are listed under them: Add schedule makes
+  one here with its time, its days and its length (a dated one-time schedule is left out).
 - **Wake-up alarm:** mark a schedule as an alarm and give it a snooze length. When it goes off, tap the top to
   snooze; hold the top to end it.
 - **Sunrise colors:** a schedule's slow light can rise from deep red through amber to its own color.

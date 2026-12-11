@@ -5,6 +5,7 @@ import { createRequire } from 'module';
 import { spawn } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { make } from '../page/stock_file.mjs';
 const require = createRequire(process.env.PW_FROM ? process.env.PW_FROM + '/' : import.meta.url);
 const { chromium, webkit } = require('playwright-core');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -497,6 +498,31 @@ await section('pictures and titles from the card\'s catalogue: none offline, sho
   ok(await p.locator('.prow:has-text("Sleep Track 04") img.pic').count() === 0 && await p.locator('.prow:has-text("Sleep Track 04") .pth svg').count() === 1, 'a file without a picture keeps its icon');
   ok(!(await overflow()), 'nothing runs off the side');
   cdn = null; await p.evaluate(() => localStorage.removeItem('hatch-cat'));
+  ok(errs.length === 0, 'no page errors', errs.join(' | ').slice(0, 300));
+});
+await section('favorites and schedules made in the Hatch app: read from the card, one of each brought over', async () => {
+  // The file the original firmware kept, as the Hatch hands it over: one routine on its ring, one schedule for it.
+  const file = make({ ring: [0x51], schedules: [{ days: 0b0111110, routine: 0x51, start: '2024-09-02 06:15:00', interrupt: 1 }], routines: [
+    { id: 0x51, steps: [{ colorId: 234, brightness: 16383, colorSeconds: 1800, colorUntil: 1, series: [[0, 65535, 0, 0, 1800]], soundId: 9, volume: 13107,
+      url: 'https://assets.example.net/a/003_pinknoise16.wav', soundSeconds: 1800, soundUntil: 1 }] }] });
+  await ctx.route('**/api/stock', (r) => r.fulfill({ status: 200, contentType: 'application/octet-stream', body: Buffer.from(file) }));
+  await p.reload({ waitUntil: 'networkidle' });
+  await tap('[data-a="tab"][data-v="more"]'); await tap('[data-a="set"][data-v="sound"]');
+  ok(/Hatch app favorites\s*Not read yet/.test(await txt()), 'Settings > Sound and buttons offers them, not read yet');
+  await tap('[data-a="stock-read"]');
+  await p.locator('[data-a="stock-sched"]').waitFor();
+  ok(/1 found, 1 schedule/.test(await txt()) && /6:15 AM · Mon to Fri · 30 min/.test(await txt()), 'read: one favorite and one schedule, the schedule with its time, days and length', (await txt()).split('Hatch app favorites')[1].replace(/\n+/g, ' | ').slice(0, 200));
+  const had = await items();
+  await tap('[data-a="stock-add"][data-v="0"]'); await settle(600);
+  it = await items();
+  const ringNow = it.ring.filter((x) => x.used), ringHad = had.ring.filter((x) => x.used);
+  ok(ringNow.length === ringHad.length + 1 && /pinknoise/.test(ringNow.at(-1).uri) && ringNow.at(-1).vol === 20, 'Add puts the favorite on the touch ring with its sound and volume', JSON.stringify(ringNow.at(-1)).slice(0, 160));
+  await tap('[data-a="stock-sched"][data-v="0"]'); await settle(600);
+  it = await items();
+  const made = it.scheds.find((x) => x.h === 6 && x.m === 15);
+  ok(it.scheds.length === had.scheds.length + 1 && made && made.days === 62 && made.minutes === 30 && made.enabled, 'Add schedule makes the schedule: 6:15 on weekdays for 30 minutes, switched on', JSON.stringify(made || it.scheds).slice(0, 200));
+  ok(await p.locator('[data-a="stock-sched"][data-v="0"]').isDisabled() && /Added/.test(await p.locator('[data-a="stock-sched"][data-v="0"]').innerText()), 'and its button says Added');
+  await ctx.unroute('**/api/stock');
   ok(errs.length === 0, 'no page errors', errs.join(' | ').slice(0, 300));
 });
 console.log('== sections');
