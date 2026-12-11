@@ -148,6 +148,22 @@ def test_the_simulator_builds(tmp_path):
     build(tmp_path, "sim_main.cpp", "sim")
 
 
+def test_what_a_request_is_answered_is_decided_on_a_host(tmp_path):
+    """hatch_web/http_route.h: from who is asking and what the request says of itself, what it is answered. Every
+    possible request is tried: nothing is given or changed without the Hatch's own name and the sign-in, a change
+    reaches the Hatch only as JSON of a request's size, a recording only as a file from someone signed in."""
+    exe = tmp_path / "route_test"
+    subprocess.run([shutil.which("c++"), "-std=c++20", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined",
+                    "-I", str(ROOT / "esphome/components/hatch_web"), str(ROOT / "tests/host/hatch_web/route_test.cpp"), "-o", str(exe)], check=True)
+    assert "route ok" in subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout
+    # The handler has an arm for every answer (the compiler says so too), and decides nothing of its own after it.
+    src = web_source()
+    handler = src[src.index("void HatchWeb::handleRequest"):src.index("// ---------- the Device (main loop)")]
+    import re
+    answers = re.findall(r"^  ([A-Z_]+),", (ROOT / "esphome/components/hatch_web/http_route.h").read_text().split("enum class Answer")[1].split("};")[0], re.M)
+    assert len(answers) == 10 and all(f"case route::Answer::{name}:" in handler for name in answers), answers
+
+
 def test_requests_never_touch_the_hatch_from_the_web_servers_task():
     """The handler runs on the web server's own task with a small stack: it may only pass a request on and wait."""
     import re
@@ -189,10 +205,11 @@ def test_the_firmware_upload_address_stays_shut():
 
 def test_a_request_that_changes_something_must_say_it_is_json():
     """A page on another site can make a browser post a form or plain text to the Hatch, but not JSON."""
+    # (That nothing else reaches the main loop: test_what_a_request_is_answered_is_decided_on_a_host. That a unit
+    # answers 415: tools/gate_check.py.)
     src = web_source()
     handler = src[src.index("void HatchWeb::handleRequest"):src.index("// ---------- the Device (main loop)")]
-    assert 'get_header("Content-Type")' in handler and "json_content_type(*type)" in handler and "415" in handler
-    assert handler.index("415") < handler.index("this->ask_(")
+    assert "asked.says_json = type.has_value() && internal::json_content_type(*type);" in handler
     page = page_source()
     assert '"Content-Type": "application/json"' in page
 
@@ -202,14 +219,15 @@ def test_a_recording_goes_to_the_card_piece_by_piece_and_only_from_someone_signe
     content type no other site's page can send unasked, the sign-in, and the main loop's yes."""
     src = web_source()
     take = src[src.index("void HatchWeb::take_upload_"):src.index("void HatchWeb::answer_upload_")]
-    assert (take.index('"application/octet-stream"') < take.index("this->auth_(request, on_ap) != Auth::OK") < take.index("UploadStep::BEGIN")
+    # (The order of "is it a file" and "is it signed in" is route::take's, tried on a host.)
+    assert (take.index('"application/octet-stream"') < take.index("route::take(says_file") < take.index("UploadStep::BEGIN")
             < take.index("this->up_ = Up::TAKING") < take.index("recording_write("))
     assert "body_" not in take and "api_.handle" not in take and "controller_" not in take
     body = src[src.index("void HatchWeb::handleBody"):src.index("void HatchWeb::handleRequest")]
     assert body.index("is_upload(request)") < body.index("this->body_.append")
     handler = src[src.index("void HatchWeb::handleRequest"):src.index("// ---------- the Device (main loop)")]
-    # The answer comes after the same sign-in as every other request, and before the JSON-only rule.
-    assert handler.index("requestAuthentication()") < handler.index("answer_upload_(request)") < handler.index("415")
+    # The answer comes after the same sign-in as every other request, and before the JSON-only rule (route::answer).
+    assert handler.count("answer_upload_(request)") == 1
     # One function decides who is answered, for the upload's bytes and for every answer alike.
     signed = src[src.index("HatchWeb::Auth HatchWeb::auth_("):src.index("void HatchWeb::take_upload_")]
     assert "lock(this->password_mutex_)" in signed and 'authenticate("hatch", saved.value)' in signed and "access::sign_in(" in signed
@@ -373,8 +391,9 @@ def test_the_hatchs_own_network_and_the_host_line_on_the_hatch():
     assert auth.index('get_header("Host")') < auth.index("access::host_allowed(") < auth.index("password_mutex_")
     assert "App.get_name()" in auth
     handler = src[src.index("void HatchWeb::handleRequest"):src.index("// ---------- the Device (main loop)")]
-    assert handler.index("this->auth_(request, ask.setup, &ask.signed_in)") < handler.index("request->redirect(") < handler.index("case Auth::WRONG_HOST:") < handler.index("PAGE_GZ")
-    assert "if (ask.setup && !ask.post && !api && (!root || auth == Auth::WRONG_HOST))" in handler
+    # What is answered follows from who is asking in one place (http_route.h, tried over every request:
+    # test_what_a_request_is_answered_is_decided_on_a_host); the handler asks once, with the real sign-in.
+    assert handler.count("route::answer(asked)") == 1 and "asked.who = this->auth_(request, ask.setup, &ask.signed_in);" in handler
     # A status the web server's own send() does not know is not sent as 500.
     assert "request->send(4" not in src and "request->send(5" not in src and "request->send(reply.status" not in src
     assert '"403 Forbidden"' in src and '"415 Unsupported Media Type"' in src and '"503 Service Unavailable"' in src
@@ -384,7 +403,8 @@ def test_the_hatchs_own_network_and_the_host_line_on_the_hatch():
     import build_page
     packed = (ROOT / "esphome/components/hatch_web/page_gz.h").read_text()
     assert f'#define HATCH_PAGE_ETAG "{build_page.etag(build_page.page())}"' in packed
-    assert handler.index("access::etag_matches(*have, HATCH_PAGE_ETAG)") < handler.index('"304 Not Modified"') < handler.index("PAGE_GZ, PAGE_GZ_SIZE")
+    assert "asked.has_page = have.has_value() && access::etag_matches(*have, HATCH_PAGE_ETAG);" in handler
+    assert '"304 Not Modified"' in handler and "PAGE_GZ, PAGE_GZ_SIZE" in handler
     assert 'response->addHeader("ETag", PAGE_TAG);' in handler
     # One name for the place ESPHome keeps the network in.
     assert "88491487" not in src and head.count("88491487UL") == 1 and src.count("(ESPHOME_WIFI_KEY, true)") == 2

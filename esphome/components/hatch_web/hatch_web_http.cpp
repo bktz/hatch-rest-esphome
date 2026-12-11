@@ -140,13 +140,17 @@ void HatchWeb::take_upload_(AsyncWebServerRequest *request, const uint8_t *data,
     this->up_total_ = total;
     const bool on_ap = on_own_network(request);
     const auto type = request->get_header("Content-Type");
-    if (!type.has_value() || (*type).rfind("application/octet-stream", 0) != 0) {
-      this->up_reply_ = internal::fail("Send the file itself", 415);
-      return;
-    }
-    if (this->auth_(request, on_ap) != Auth::OK) {
-      this->up_reply_ = internal::fail("Sign in first", 403);
-      return;
+    const bool says_file = type.has_value() && (*type).rfind("application/octet-stream", 0) == 0;
+    // (The sign-in is looked at only for what says it is a file: route::take's order.)
+    switch (route::take(says_file, says_file ? this->auth_(request, on_ap) : Auth::SIGN_IN)) {
+      case route::Take::NOT_A_FILE:
+        this->up_reply_ = internal::fail("Send the file itself", 415);
+        return;
+      case route::Take::SIGN_IN_FIRST:
+        this->up_reply_ = internal::fail("Sign in first", 403);
+        return;
+      case route::Take::ASK_THE_HATCH:
+        break;
     }
     about.setup = on_ap;
     about.upload = UploadStep::BEGIN;
@@ -227,67 +231,72 @@ void HatchWeb::handleRequest(AsyncWebServerRequest *request) {
   const bool too_long = this->body_too_long_ || request->contentLength() > limits::BODY_MAX;
   this->body_.clear();
   this->body_too_long_ = false;
-  const Auth auth = this->auth_(request, ask.setup, &ask.signed_in);
-  // On the Hatch's own network every address but the page's own leads to the page: a phone that joins asks for
-  // some address of its maker's to see whether this is the internet, and opens what it is sent to.
-  if (ask.setup && !ask.post && !api && (!root || auth == Auth::WRONG_HOST)) {
-    request->redirect("http://192.168.4.1/");
-    return;
+  // Who is asking, and what the request says of itself: the facts. What it is answered is decided from them in one
+  // place (http_route.h), in an order no part of this handler can change.
+  route::Asked asked;
+  asked.post = ask.post;
+  asked.root = root;
+  asked.api = api;
+  asked.upload = ask.path == "/api/upload";
+  asked.own_network = ask.setup;
+  asked.who = this->auth_(request, ask.setup, &ask.signed_in);
+  asked.too_long = too_long;
+  if (root) {
+    const auto have = request->get_header("If-None-Match");
+    asked.has_page = have.has_value() && access::etag_matches(*have, HATCH_PAGE_ETAG);
   }
-  switch (auth) {
-    case Auth::OK:
-      break;
-    case Auth::WRONG_HOST:
+  if (ask.post) {
+    const auto type = request->get_header("Content-Type");
+    asked.says_json = type.has_value() && internal::json_content_type(*type);
+  }
+  switch (route::answer(asked)) {
+    case route::Answer::TO_THE_PAGE:
+      request->redirect("http://192.168.4.1/");
+      return;
+    case route::Answer::WRONG_HOST:
       // Asked for under a name that is not the Hatch's: some other site's page, pointed here.
       if (root) send_reply(request, 403, "Open the Hatch by its own address.", sizeof("Open the Hatch by its own address.") - 1, "text/plain");
       else send_reply(request, 403, "{\"ok\":false,\"error\":\"Open the Hatch by its own address\"}", sizeof("{\"ok\":false,\"error\":\"Open the Hatch by its own address\"}") - 1);
       return;
-    case Auth::SET_UP_NETWORK_FIRST:
+    case route::Answer::SET_UP_NETWORK_FIRST:
       if (root) send_reply(request, 403, "Open the Hatch setup network to set its browser password.", sizeof("Open the Hatch setup network to set its browser password.") - 1, "text/plain");
       else send_reply(request, 403, "{\"ok\":false,\"error\":\"Open the Hatch setup network first\"}", sizeof("{\"ok\":false,\"error\":\"Open the Hatch setup network first\"}") - 1);
       return;
-    case Auth::SIGN_IN:
+    case route::Answer::ASK_SIGN_IN:
 #ifdef USE_WEBSERVER_AUTH
       request->requestAuthentication();
 #endif
       return;
-  }
-  if (root) {
-    // The page is the same until the firmware is another one: a browser that has it is told so, and loads nothing.
-    httpd_req_t *raw = *request;
-    const auto have = request->get_header("If-None-Match");
-    if (have.has_value() && access::etag_matches(*have, HATCH_PAGE_ETAG)) {
+    case route::Answer::NOT_CHANGED: {
+      // The page is the same until the firmware is another one: a browser that has it is told so, and loads nothing.
+      httpd_req_t *raw = *request;
       httpd_resp_set_status(raw, "304 Not Modified");
       httpd_resp_set_hdr(raw, "ETag", PAGE_TAG);
       httpd_resp_set_hdr(raw, "Cache-Control", "no-cache");
       httpd_resp_send(raw, nullptr, 0);
       return;
     }
-    auto *response = request->beginResponse(200, "text/html; charset=utf-8", PAGE_GZ, PAGE_GZ_SIZE);
-    response->addHeader("Content-Encoding", "gzip");
-    response->addHeader("Cache-Control", "no-cache");
-    response->addHeader("ETag", PAGE_TAG);
-    request->send(response);
-    return;
-  }
-  if (ask.post && ask.path == "/api/upload") {
-    this->answer_upload_(request);
-    return;
-  }
-  if (ask.post) {
-    // Only JSON, and said to be JSON: a page on some other site can make a browser send a plain form or text here,
-    // but not this content type without the Hatch agreeing first (which it never does).
-    const auto type = request->get_header("Content-Type");
-    if (!type.has_value() || !internal::json_content_type(*type)) {
+    case route::Answer::PAGE: {
+      auto *response = request->beginResponse(200, "text/html; charset=utf-8", PAGE_GZ, PAGE_GZ_SIZE);
+      response->addHeader("Content-Encoding", "gzip");
+      response->addHeader("Cache-Control", "no-cache");
+      response->addHeader("ETag", PAGE_TAG);
+      request->send(response);
+      return;
+    }
+    case route::Answer::UPLOAD:
+      this->answer_upload_(request);
+      return;
+    case route::Answer::NOT_JSON:
       send_reply(request, 415, "{\"ok\":false,\"error\":\"Send JSON\"}", sizeof("{\"ok\":false,\"error\":\"Send JSON\"}") - 1);
       return;
-    }
-    if (too_long) {
+    case route::Answer::TOO_LONG:
       send_reply(request, 400, "{\"ok\":false,\"error\":\"That request is too long\"}", sizeof("{\"ok\":false,\"error\":\"That request is too long\"}") - 1);
       return;
-    }
-    ask.body = std::move(body);
+    case route::Answer::PASS_ON:
+      break;
   }
+  if (ask.post) ask.body = std::move(body);
   // To the main loop and back: nothing of the Hatch is touched on this task.
   const Reply reply = this->ask_(std::move(ask));
   send_reply(request, reply);

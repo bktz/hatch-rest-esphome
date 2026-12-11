@@ -18,6 +18,7 @@
 #include "hatch_web_kept.h"
 #include "zone_clock.h"
 #include "web_api.h"
+#include "http_route.h"
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #include "esphome/components/hatch_display/hatch_display.h"
 #include "esphome/components/hatch_plus/hatch_plus.h"
@@ -285,7 +286,7 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   Reply ask_(Request &&request);
   // What every request is asked before anything is answered or taken: that it names the Hatch itself (access.h:
   // host_allowed), and the page's password where there is one.
-  enum class Auth : uint8_t { OK, WRONG_HOST, SET_UP_NETWORK_FIRST, SIGN_IN };
+  using Auth = route::Who;   // OK, WRONG_HOST, SET_UP_NETWORK_FIRST, SIGN_IN (http_route.h)
   // `signed_in` (may be nullptr): set when a page password is kept and this request gave it.
   Auth auth_(AsyncWebServerRequest *request, bool on_ap, bool *signed_in = nullptr);
   void take_upload_(AsyncWebServerRequest *request, const uint8_t *data, size_t len, size_t index, size_t total);
