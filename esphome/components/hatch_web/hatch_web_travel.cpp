@@ -9,6 +9,7 @@
 #include "esphome/core/log.h"
 #include <cstring>
 #ifdef USE_HATCH_WEB_TRAVEL
+#include <esp_attr.h>
 #include <esp_wifi.h>
 #endif
 
@@ -18,6 +19,11 @@ static const char *const TAG = "hatch_web";
 // The look for the home network that is running, if one is (scan.h). One try: the next look is two minutes on.
 static scan::Scan home_look(1);
 static constexpr uint32_t LOOK_SETTLE_MS = 300;
+// Kept through a restart (not a power cut): the restart that is coming was asked for by leaving travel mode or
+// Bluetooth mode. The start that reads it has no quiet time for the travel-mode hold, and forgets it.
+static RTC_NOINIT_ATTR uint32_t rtc_own_restart;
+static constexpr uint32_t OWN_RESTART = 0x4F574E52;   // "OWNR"
+void HatchWeb::no_wait_at_next_start() { rtc_own_restart = OWN_RESTART; }
 // ---------- travel mode: what travel.h decides, done ----------
 // The radio is switched through ESPHome's Wi-Fi component wherever it has a way: disable() stops the radio
 // (esp_wifi_stop), enable() starts it and joins the kept network, set_enable_on_boot(false) keeps it from starting.
@@ -46,7 +52,9 @@ void HatchWeb::travel_begin_() {
   this->read_home_();
   // A Hatch Rest has no travel mode (and no power button to tell its start-over hold apart with).
   const bool capable = this->travel_power_ != nullptr && this->travel_button_ != nullptr && !this->travel_power_->rest_board();
-  const auto acts = this->travel_.begin(had && kept.on == 1, had && kept.armed == 1, capable, millis());
+  const bool own_restart = rtc_own_restart == OWN_RESTART;
+  rtc_own_restart = 0;
+  const auto acts = this->travel_.begin(had && kept.on == 1, had && kept.armed == 1, capable, millis(), own_restart);
   if (this->travel_.on()) {
     // The clock says so for two seconds, once what the start itself shows there (plug, base, batt) has gone.
     this->travel_show_at_ = (millis() + 4000u) | 1u;
@@ -159,6 +167,7 @@ void HatchWeb::travel_radio_off_() {
 // that were on with it.
 void HatchWeb::travel_radio_on_() {
   ESP_LOGI(TAG, "Leaving travel mode with a restart");
+  this->no_wait_at_next_start();
   this->restart_at_ = (millis() + (this->voice_ ? 3000u : 1500u)) | 1u;
 }
 // The Hatch's own network and nothing else: the page for a phone, away from home.

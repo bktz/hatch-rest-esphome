@@ -67,6 +67,9 @@ void HatchPlus::resume_loop_() {
     return;
   }
   if (static_cast<uint32_t>(now - resume_noted_at_) < RESUME_NOTE_MS) return;
+  // During a spoken line the note stays the one from before it: a restart inside the line (leaving travel mode)
+  // brings back the sound that gave way, not the line.
+  if (interlude_.on()) return;
   resume_noted_at_ = now;
   if (resume_attempts_ != 0 && static_cast<uint32_t>(now - resumed_at_) >= RESUME_SETTLED_MS) resume_attempts_ = 0;
   note_resume_();

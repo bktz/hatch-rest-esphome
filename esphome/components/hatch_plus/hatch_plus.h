@@ -4,6 +4,7 @@
 #include "favorites.h"
 #include "input.h"
 #include "light_sound.h"
+#include "interlude.h"
 #include "light_snapshot.h"
 #include "local_settings.h"
 #include "recent_log.h"
@@ -363,6 +364,11 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   bool play_sound(const std::string &uri, float volume, bool repeat);
   // The sound fades out and stops; the light stays.
   void stop_sound();
+  // A spoken line is about to be played over what plays (hatch_web's say). True when a sound from the card gave
+  // way: it comes back by itself after the line, from where it was, at the volume it had. False: nothing to bring
+  // back (a stream, a sound that is fading out, nothing playing).
+  bool give_way_to_line();
+  bool line_over_sound() const { return interlude_.on(); }
   // Everything off after so many minutes, as at the end of a schedule's length (0: not any more). A tap on the
   // top, another favourite or a stop cancels it.
   void off_after(uint32_t minutes) { scheduler_.off_after(minutes); }
@@ -525,6 +531,8 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   // What the player says is playing, for the checks made on every pass of the main loop: asked for at most a few
   // times a second, and again at once when the player starts or stops or the controller changes the sound (the
   // answer is a string made anew on every call).
+  Interlude interlude_;
+  void interlude_loop_();
   const std::string &playing_uri_();
   std::string playing_uri_cache_;
   Since playing_uri_read_{};

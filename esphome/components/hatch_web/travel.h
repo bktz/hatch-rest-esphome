@@ -31,7 +31,8 @@ constexpr uint32_t LOOK_EVERY_MS = 2 * 60 * 1000, LOOK_FIRST_MS = 10 * 1000;   /
 constexpr uint32_t SETTLE_MS = 1500;
 // The hold is the original firmware's gesture for its Bluetooth pairing mode, which is how this firmware gets
 // installed: someone who has just done that may do it again while the Hatch starts. So for the first QUIET_MS of
-// every start the hold is nothing (no change, no save, no restart). Every start, not only one on trial after an
+// every start the hold is nothing (no change, no save, no restart). Every start but one that follows leaving
+// travel mode or Bluetooth mode (begin()'s own_restart: nothing was installed there), not only one on trial after an
 // update: a start that went back to an older firmware, or one whose trial was never written down, looks the same to
 // the person at the button, and the page and Home Assistant still switch travel mode at any time.
 constexpr uint32_t QUIET_MS = 3 * 60 * 1000;
@@ -68,14 +69,17 @@ class Travel {
  public:
   // At the start: what was kept, and whether this board has travel mode at all (a Hatch Rest has none). The radio
   // was left off before anything else started when travel mode was kept on.
-  Acts begin(bool kept_on, bool kept_armed, bool capable, uint32_t now) {
+  // `own_restart`: this start follows a restart that the Hatch's own button asked for by leaving travel mode or
+  // Bluetooth mode. Such a start has no quiet time (see QUIET_MS): the person at the button has just used this
+  // firmware's gestures, and may use the next one at once.
+  Acts begin(bool kept_on, bool kept_armed, bool capable, uint32_t now, bool own_restart = false) {
     capable_ = capable;
     on_ = kept_on && capable;
     armed_ = on_ && kept_armed;
     radio_ = kept_on ? Radio::OFF : Radio::HOME;
     looked_at_ = now;
     begun_at_ = now;
-    quiet_ = true;
+    quiet_ = !own_restart;
     if (on_) return {Act::SHOW_ON};
     if (kept_on) { radio_ = Radio::HOME; return {Act::SAVE, Act::RADIO_ON}; }   // kept by a board that has none
     return {};

@@ -12,6 +12,7 @@ void LightSound::start_sound(float volume, const std::string &uri, bool repeat) 
   });
 }
 void LightSound::fade_out_and_stop() {
+  ++changes_;
   if (fade_ == Fade::IDLE && !this->audible()) {
     // Nothing to fade out: stopped at once, without touching the volume (or a mute).
     out_.out_stop_sound();
@@ -33,6 +34,7 @@ void LightSound::fade_out_and_stop() {
 // A new favourite or a stop during a fade replaces it: a sound change that was still waiting for
 // its fade-out is dropped (the new one supersedes it) and the ramp continues from the current level.
 void LightSound::crossfade(float volume, bool expect_sound, std::function<void()> &&change) {
+  ++changes_;
   fade_target_ = volume;
   fade_expect_sound_ = expect_sound;
   fade_change_ = std::move(change);

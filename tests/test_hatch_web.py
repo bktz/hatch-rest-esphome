@@ -510,9 +510,10 @@ def test_the_page_in_a_browser(tmp_path):
 
 
 def test_the_hatch_speaks_only_while_it_is_set_up_or_for_a_button_on_it(tmp_path):
-    """A Hatch stands in a bedroom: it speaks its set-up lines, and otherwise only in answer to a button on the Hatch
-    itself with "Spoken messages" on; never over something that plays, never for the page, Home Assistant, a schedule
-    or a time limit. The rule is run; the device's code is read for who is said to have pressed a button."""
+    """A Hatch stands in a bedroom: it speaks its set-up lines (never over something that plays), and otherwise only
+    in answer to a button on the Hatch itself with "Spoken messages" on, whatever plays; never for the page, Home
+    Assistant, a schedule or a time limit. The rule is run; the device's code is read for who is said to have pressed
+    a button. (What happens to the sound a line is spoken over: tests/host/hatch_plus/interlude_test.cpp.)"""
     exe = tmp_path / "voice_test"
     subprocess.run([shutil.which("c++"), "-std=c++20", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "esphome/components/hatch_web"),
                     str(ROOT / "tests/host/hatch_web/voice_test.cpp"), "-o", str(exe)], check=True)
@@ -522,6 +523,10 @@ def test_the_hatch_speaks_only_while_it_is_set_up_or_for_a_button_on_it(tmp_path
     say = src[src.index("void HatchWeb::say_(const char *name, bool by_button) {"):src.index("void HatchWeb::on_shutdown()")]
     # One way to the speaker, and the rule stands in front of it.
     assert say.index("if (!voice::may_say(name, by_button, spoken_on,") < say.index("make_call()") and say.count("set_media_url") == 1
+    # Over a sound from the card the controller is asked to keep it, before the line goes to the player; it then
+    # brings the volume back with the sound, so the put-back here is not armed.
+    assert say.index("const bool comes_back = playing && this->controller_->give_way_to_line();") < say.index("make_call()")
+    assert "if (!comes_back && this->volume_back_at_ == 0) {" in say
     assert sum(text.count('"hatch-voice://"') for text in (f.read_text() for f in web.glob("*.cpp"))) == 1
     # Every line that is not the set-up's, and who is named as its cause: only these three are a button's.
     said = {}

@@ -237,6 +237,26 @@ def test_resume_after_a_restart_and_clock_feedback(tmp_path):
     subprocess.run([str(exe)], check=True)
 
 
+def test_a_spoken_line_over_a_card_sound_gives_the_sound_back(tmp_path):
+    """A line spoken for a button over a sound from the card: the line is heard, then the sound goes on from where it
+    was at the volume and repeat it had; a restart inside the line still goes back to the sound; whoever turns
+    everything off or chooses another sound during the line is obeyed; music from elsewhere is not brought back."""
+    compiler = shutil.which("c++")
+    assert compiler, "a host C++ compiler is required"
+    host = ROOT / "tests/host/hatch_plus"
+    component = ROOT / "esphome/components/hatch_plus"
+    exe = tmp_path / "interlude_test"
+    subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-DUSE_HATCH_PLUS_PRESETS",
+                    "-I", str(host), "-I", str(component),
+                    str(host / "interlude_test.cpp"), *sorted(str(source) for source in component.glob("*.cpp")),
+                    "-o", str(exe)], check=True)
+    assert "interlude ok" in subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout
+    # A plan does not look at the player while a line has a sound's place, and the note for a restart is not retaken.
+    loop = (component / "hatch_plus.cpp").read_text()
+    assert "if (!interlude_.on()) runner_.loop();" in loop
+    assert "if (interlude_.on()) return;" in (component / "hatch_plus_resume.cpp").read_text()
+
+
 def test_night_light_button_and_repeat_delay(tmp_path):
     """The night-light button's own light, kept on the device; a held adjustment button with its own repeat delay."""
     compiler = shutil.which("c++")

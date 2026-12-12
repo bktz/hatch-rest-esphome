@@ -189,6 +189,17 @@ int main() {
     now += 4000;                                         // let go 2 s after the quiet time
     assert(t.button(false, now).empty() && !t.on());
     assert(hold(t, now, 3500) == (Acts{Act::SAVE, Act::SHOW_ON, Act::SAY_ON}) && t.on());   // begun after it: taken
+    // A start that follows leaving travel mode or Bluetooth mode by the Hatch's own button has no quiet time: the
+    // hold is taken at once, on and off.
+    Travel own;
+    now = 900;
+    assert(own.begin(false, false, true, now, true).empty());
+    assert(hold(own, now, 3500) == (Acts{Act::SAVE, Act::SHOW_ON, Act::SAY_ON}) && own.on());
+    Travel kept_own;
+    now = 900;
+    assert(kept_own.begin(true, true, true, now, true) == Acts{Act::SHOW_ON});
+    assert(hold(kept_own, now, 3200) == (Acts{Act::SAVE, Act::SHOW_OFF, Act::SAY_OFF, Act::RADIO_ON}) || !kept_own.on());
+    assert(!kept_own.on());
     // Kept on through a restart: the hold does not switch it off in the quiet time; a press opens the page; the
     // page or Home Assistant switch it off.
     Travel k;

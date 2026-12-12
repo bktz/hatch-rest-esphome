@@ -252,7 +252,10 @@ def test_the_bluetooth_build_is_the_release_image_with_the_speaker_mode_on_top(b
     assert len(presses) == 1
     downs = [step for step in presses[0]["timing"] if step["state"] is True]
     assert [(step["min_length"], step["max_length"]) for step in downs] == [("0ms", "600ms")] * 3
-    assert "if (!id(hatch_controller).get_child_lock()) id(hatch_bt).switch_mode(true);" in lambdas(presses[0])
+    way = lambdas(presses[0])
+    assert way.index("if (id(hatch_controller).get_child_lock()) return;") < way.index("id(hatch_bt).switch_mode(true);")
+    # Leaving by the button: the start that follows takes the travel-mode hold at once (no three minutes' wait).
+    assert way.index("if (id(hatch_bt).is_bluetooth()) id(hatch_web_page).no_wait_at_next_start();") < way.index("id(hatch_bt).switch_mode(true);")
     # While the speaker has the radio: the page leaves the Wi-Fi alone, a firmware on trial waits, the nightly update
     # does not look.
     assert "if (id(hatch_bt).is_bluetooth()) id(hatch_web_page).set_radio_taken(true);" in lambdas(bluetooth["esphome"]["on_boot"])

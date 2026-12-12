@@ -39,6 +39,46 @@ void HatchPlus::stop_sound() {
   touched_ = true;
   light_sound_.fade_out_and_stop();
 }
+bool HatchPlus::give_way_to_line() {
+  if (interlude_.on()) return true;  // a second line inside the first one's time: the same sound comes back
+  // A sound change that is still fading out (a stop, or another sound about to start) is made now, so that it
+  // cannot land on the line; nothing is brought back then.
+  if (!light_sound_.fade_idle() && !light_sound_.fading_in()) {
+    light_sound_.finish_fade();
+    return false;
+  }
+  if (!playing_() || player_->is_muted() || !resume_uri_) return false;
+  const std::string uri = resume_uri_();
+  if (!resumable_uri(uri)) return false;
+  // A sound still fading in comes back at the volume it was heading for.
+  const float volume = light_sound_.volume_heading();
+  light_sound_.finish_fade();
+  interlude_.begin(uri, volume, loop_switch_ == nullptr || loop_switch_->state,
+                   resume_position_ ? resume_position_() : -1, light_sound_.changes(), millis());
+  ESP_LOGI(TAG, "A spoken line over %s: it comes back after the line", uri.c_str());
+  return true;
+}
+void HatchPlus::interlude_loop_() {
+  if (!interlude_.on()) return;
+  const bool playing = playing_();
+  const std::string now_uri = playing && resume_uri_ ? resume_uri_() : std::string();
+  switch (interlude_.tick(playing && line_uri(now_uri), playing && now_uri == interlude_.uri(), millis())) {
+    case Interlude::Do::BRING_BACK:
+      // Someone chose or stopped a sound during the line: theirs stands.
+      if (light_sound_.changes() != interlude_.changes() || (playing && !line_uri(now_uri))) {
+        interlude_.end();
+        break;
+      }
+      ESP_LOGI(TAG, "The line is over: %s again", interlude_.uri().c_str());
+      light_sound_.start_sound(interlude_.volume(), interlude_.uri(), interlude_.repeat());
+      break;
+    case Interlude::Do::SEEK:
+      if (!resume_seek_ || resume_seek_(interlude_.position_ms())) interlude_.sought();
+      break;
+    case Interlude::Do::NOTHING:
+      break;
+  }
+}
 uint32_t HatchPlus::out_now_ms() const { return millis(); }
 void HatchPlus::out_repeat(bool repeat) {
   player_->make_call().set_command(repeat ? media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE

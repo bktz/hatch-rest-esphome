@@ -71,7 +71,10 @@ binary_sensor:
     - OFF for at least 0.3s
     then:
     - lambda: |-
-        if (!id(hatch_controller).get_child_lock()) id(hatch_bt).switch_mode(true);
+        if (id(hatch_controller).get_child_lock()) return;
+        // Leaving by the button: the start that follows takes the travel-mode hold at once.
+        if (id(hatch_bt).is_bluetooth()) id(hatch_web_page).no_wait_at_next_start();
+        id(hatch_bt).switch_mode(true);
 button:
 - platform: template
   name: Bluetooth Speaker

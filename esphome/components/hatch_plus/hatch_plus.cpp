@@ -429,7 +429,10 @@ void HatchPlus::loop() {
   }
   light_sound_.fade_loop();  // Before the lock check: Home Assistant can apply a favourite on a locked Hatch.
   scheduler_.snooze_loop();
-  runner_.loop();
+  interlude_loop_();
+  // While a spoken line has taken a sound's place, a plan does not look at the player: a step that ends with its
+  // track would take the line for the track's end.
+  if (!interlude_.on()) runner_.loop();
   resume_loop_();
   correct_restart_gap_();
   light_sound_.ramp_loop();

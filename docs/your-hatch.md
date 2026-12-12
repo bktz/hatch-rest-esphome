@@ -54,7 +54,8 @@ allowed now", for 5 minutes. Updates, starting over, the page password and recor
 - **Spoken messages:** the Hatch says a few words when you press something on it: "Travel mode on" and "off",
   "Changes are allowed now", "Starting over". Settings, Sound and buttons, Spoken messages turns them off (in Home
   Assistant: the switch Spoken Messages). It never speaks by itself, for a schedule, or for anything done from the
-  page or Home Assistant, and never over a sound that is playing. The lines of set-up are always said.
+  page or Home Assistant. A sound that is playing stops for the line and goes on afterwards from where it was. The
+  lines of set-up are always said.
 - **Time zone:** Settings, Clock, Timezone. Without a choice there it uses Home Assistant's, else your phone's from
   set-up. "Automatic" takes a choice off again.
 - **Home Assistant** (optional) finds it as an ESPHome device. The
@@ -74,7 +75,8 @@ For taking a Rest+ away from home. The Hatch leaves Wi-Fi alone and runs from it
 
 1. **On:** hold the two-arrows button underneath 3 to 6 seconds and let go. The clock shows `trvL` and the Hatch
    says "Travel mode on". Or: Settings, Wi-Fi, Travel mode. Keep off the power button: with it pressed, the hold is
-   ignored. So is a hold in the first 3 minutes after the Hatch starts.
+   ignored. So is a hold in the first 3 minutes after the Hatch starts (a start that follows leaving travel mode is
+   not counted).
 2. **The page while away:** press the two-arrows button once. The clock shows `PAGE`. Join the `hatch-xxxxxx` Wi-Fi
    within 5 minutes and the page opens, with changes allowed. It sets the Hatch's clock from your phone.
 3. **Off:** the same hold again. The clock shows `hoME` and the Hatch restarts onto your Wi-Fi. Back home on its

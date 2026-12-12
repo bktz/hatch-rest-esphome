@@ -1,5 +1,5 @@
-// When the Hatch speaks: the set-up's lines always, every other line only for a button on the Hatch and with
-// "Spoken messages" on, nothing over something that plays.
+// When the Hatch speaks: the set-up's lines whatever the switch says but never over something that plays; every
+// other line only for a button on the Hatch and with "Spoken messages" on, and then whatever plays.
 #include "voice.h"
 
 #include <cassert>
@@ -22,7 +22,8 @@ int main() {
     assert(voice::may_say(line, true, true, false));         // a button, the switch on, nothing playing
     assert(!voice::may_say(line, false, true, false));       // asked from the page, Home Assistant, or by itself
     assert(!voice::may_say(line, true, false, false));       // "Spoken messages" off
-    assert(!voice::may_say(line, true, true, true));         // something is playing
+    assert(voice::may_say(line, true, true, true));          // over whatever plays: it was asked for at the Hatch
+    assert(!voice::may_say(line, false, true, true) && !voice::may_say(line, true, false, true));
     assert(!voice::may_say(line, false, false, false) && !voice::may_say(line, false, false, true));
   }
   assert(!voice::setup_line("") && !voice::setup_line("ready2") && !voice::may_say("no such line", false, true, false));

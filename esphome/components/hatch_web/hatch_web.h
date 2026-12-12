@@ -179,6 +179,9 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   // Travel mode (travel.h). The generated set-up code calls travel_early() before anything is set up: a Hatch that
   // was left in travel mode does not start its Wi-Fi at all.
   void travel_early(wifi::WiFiComponent *wifi);
+  // The restart that is about to be asked for is the Hatch's own (leaving travel mode, leaving Bluetooth mode by
+  // its button): the next start takes the travel-mode hold at once instead of after its first three minutes.
+  void no_wait_at_next_start();
   void set_travel_power(hatch_plus_power::HatchPlusPower *v) { travel_power_ = v; }
   void set_travel_button(binary_sensor::BinarySensor *v) { travel_button_ = v; }
   bool travel() const { return travel_.on(); }

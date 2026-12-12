@@ -72,6 +72,8 @@ class LightSound {
   // Something can be heard, so there is something to fade out.
   bool audible() const { return this->playing() && !out_.out_muted() && out_.out_volume() > FADE_FLOOR; }
   bool fade_idle() const { return fade_ == Fade::IDLE; }
+  // How many times a sound was started or stopped through here (a count to compare, nothing more).
+  uint32_t changes() const { return changes_; }
   bool fading_out() const { return fade_ == Fade::OUT; }
   bool fading_in() const { return fade_ == Fade::IN; }
   // The sound change under way ends with a sound playing (not with silence).
@@ -168,6 +170,7 @@ class LightSound {
   bool quick_{false};
   float volume_limit_{1.0f};
   Fade fade_{Fade::IDLE};
+  uint32_t changes_{0};
   bool fade_expect_sound_{false};
   uint32_t fade_started_{0}, fade_stepped_{0};
   uint32_t fade_out_ms_{0}, fade_in_ms_{0};

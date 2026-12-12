@@ -3,9 +3,10 @@
 //
 // A Hatch stands in a bedroom, so it never speaks by itself: not for a schedule, an update, a time limit, a lost
 // network, nor for anything asked from its page or from Home Assistant. It speaks
-//   - while it is being set up (a Hatch with no network of its people's has no settings of theirs either), and
-//   - in answer to a button on the Hatch itself, when "Spoken messages" is on,
-// and never over something that is playing.
+//   - while it is being set up (a Hatch with no network of its people's has no settings of theirs either): these
+//     lines come at the Hatch's own moment, so never over something that is playing; and
+//   - in answer to a button on the Hatch itself, when "Spoken messages" is on: whatever plays. A sound from the
+//     card gives way to the line and goes on afterwards from where it was (hatch_plus/interlude.h).
 #include <cstring>
 
 namespace esphome::hatch_web::voice {
@@ -19,8 +20,7 @@ inline bool setup_line(const char *name) {
 }
 
 inline bool may_say(const char *name, bool by_button, bool spoken_on, bool playing) {
-  if (playing) return false;
-  if (setup_line(name)) return true;
+  if (setup_line(name)) return !playing;
   return by_button && spoken_on;
 }
 

@@ -214,11 +214,14 @@ void HatchWeb::starter_ring_once_() {
 void HatchWeb::say_(const char *name, bool by_button) {
   if (!this->voice_ || this->player_ == nullptr) return;
   const bool spoken_on = this->voice_switch_ == nullptr || this->voice_switch_->state;
-  if (!voice::may_say(name, by_button, spoken_on, this->player_->state == media_player::MEDIA_PLAYER_STATE_PLAYING)) return;
+  const bool playing = this->player_->state == media_player::MEDIA_PLAYER_STATE_PLAYING;
+  if (!voice::may_say(name, by_button, spoken_on, playing)) return;
+  // Over a sound from the card: the controller keeps it and brings it back after the line, at its own volume.
+  const bool comes_back = playing && this->controller_->give_way_to_line();
   // Once, at a volume that is heard without startling; the Hatch's own volume comes back when the line is over.
   this->player_->make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_REPEAT_OFF).perform();
   if (!voice::own_volume_suits(this->player_->volume)) {
-    if (this->volume_back_at_ == 0) {
+    if (!comes_back && this->volume_back_at_ == 0) {
       this->volume_back_ = this->player_->volume;
       this->volume_back_at_ = (millis() + 3500u) | 1u;
     }

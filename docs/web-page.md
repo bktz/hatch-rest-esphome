@@ -74,8 +74,10 @@ for its people: [Your Hatch](your-hatch.md). Build and updates: [release.md](rel
    (with "Watch the clock for my address" until a Home Assistant has found it) and when it could not join: these
    are always said. "Travel mode on" and "off", "Starting over", "Changes are allowed now" (and "Bluetooth on" and
    "off" in the Bluetooth build) are said only for a button on the Hatch and with Spoken Messages on (Settings,
-   Sound and buttons; the switch Spoken Messages; state `spoken`, request `{"op":"spoken","on":false}`). Nothing is
-   said over a sound that plays, and the Hatch's volume is put back after a line (`hatch_web/voice.h`).
+   Sound and buttons; the switch Spoken Messages; state `spoken`, request `{"op":"spoken","on":false}`). A button's
+   line is said over whatever plays: a sound from the card gives way and goes on afterwards from where it was
+   (`hatch_plus/interlude.h`); the set-up's lines are not said over a sound. The Hatch's volume is put back after a
+   line (`hatch_web/voice.h`).
 
 ### Timezone
 
@@ -183,7 +185,7 @@ the schedules on the Hatch go on. Steps for its people: [your-hatch.md](your-hat
 
 | | |
 |---|---|
-| On / off | two-arrows button held 3 to 6 s and let go (ignored if the power button was pressed during the hold: that is starting over; ignored if it began in the first 3 minutes after a start: that hold is the original firmware's pairing gesture, used to install this one); Settings, Travel mode (`{"op":"travel","on":true}`); Home Assistant's **Travel Mode** switch |
+| On / off | two-arrows button held 3 to 6 s and let go (ignored if the power button was pressed during the hold: that is starting over; ignored if it began in the first 3 minutes after a start, other than the start that follows leaving travel mode or Bluetooth mode by the button: that hold is the original firmware's pairing gesture, used to install this one); Settings, Travel mode (`{"op":"travel","on":true}`); Home Assistant's **Travel Mode** switch |
 | Clock | `trvL` when it goes on and for 2 s at each start in travel mode; `hoME` when it goes off; `PAGE` and the address when the page's network opens |
 | Voice | "Travel mode on", "Travel mode off": for the button only (not from the page or Home Assistant, not when it ends by itself), and with Spoken messages on |
 | Radio | stopped (ESPHome `wifi.disable`); a Hatch that starts in travel mode never starts it |
