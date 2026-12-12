@@ -540,6 +540,11 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   static constexpr uint32_t PLAYING_URI_POLL_MS = 250;
   bool resume_decided_{false}, touched_{false};
   uint8_t resume_attempts_{0};
+  // The tries the note counts against this start. Two restarts in a row that began by going back to the same thing
+  // end it (what keeps making the Hatch restart). A restart that was asked for is not such a try: three of those
+  // inside a minute (into Bluetooth mode, out of it, out of travel mode) left a sound off that should have come back.
+  bool resume_asked_{false};
+  uint8_t resume_tries_() const { return resume_asked_ ? 0 : resume_->attempts; }
   uint32_t started_at_{0}, resume_noted_at_{0}, resumed_at_{0};
   // The decision waits until the card, the player and the light are up; the note is refreshed every second; a
   // resume counts as having worked once the Hatch has run a minute after it.

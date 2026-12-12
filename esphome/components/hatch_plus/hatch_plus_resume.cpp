@@ -21,7 +21,7 @@ void HatchPlus::resume_loop_() {
     // had got to. ESPHome has just put the light back where it was heading, which is all the way up.
     if (!early_hold_tried_) {
       early_hold_tried_ = true;
-      if (!touched_ && scheduler_.schedule_note() != nullptr && valid_resume(*resume_) && resume_->attempts < 2)
+      if (!touched_ && scheduler_.schedule_note() != nullptr && valid_resume(*resume_) && resume_tries_() < 2)
         scheduler_.hold_slow_light(*resume_, *scheduler_.schedule_note());
     }
     if (static_cast<uint32_t>(now - started_at_) < RESUME_DELAY_MS) return;
@@ -40,16 +40,16 @@ void HatchPlus::resume_loop_() {
     }
     // The light being on already says nothing: ESPHome puts the light back by itself after a restart, as it was,
     // without the rainbow. A button, a favourite or a sound since the start means someone was quicker.
-    if (touched_ || playing_() || !valid_resume(*resume_) || resume_->attempts >= 2) {
+    if (touched_ || playing_() || !valid_resume(*resume_) || resume_tries_() >= 2) {
       // Given up after two tries: nothing else may bring the same thing back at this start either (the Scheduler's catch-up).
-      resume_given_up_ = valid_resume(*resume_) && resume_->attempts >= 2;
+      resume_given_up_ = valid_resume(*resume_) && resume_tries_() >= 2;
       resume_->magic = 0;
       if (routine_resume_ != nullptr) routine_resume_->check = 0;
       scheduler_.restore_run(-1);
       return;
     }
     const ResumeRecord record = *resume_;
-    resume_attempts_ = record.attempts + 1;
+    resume_attempts_ = resume_tries_() + 1;
     resumed_at_ = now;
     // Counted before anything starts: if this is what makes the Hatch restart, the third start leaves it be.
     resume_->attempts = resume_attempts_;
@@ -149,6 +149,9 @@ void HatchPlus::carry_in_() {
   if (!valid_resume(*resume_)) ESP_LOGI(TAG, "What was on before the restart is taken from flash: the memory it is kept in came up empty");
   *resume_ = carry->resume;
   if (routine_resume_ != nullptr) *routine_resume_ = carry->routine;
+  // The restart was one that was asked for (an update, leaving travel mode or Bluetooth mode, the Restart button):
+  // going back to this did not cause it, so it is not one of the two tries (see resume_tries_).
+  resume_asked_ = true;
 }
 void HatchPlus::on_shutdown() {
   keep_clock_(true);

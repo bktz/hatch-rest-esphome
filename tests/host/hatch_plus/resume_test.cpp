@@ -149,6 +149,36 @@ int main() {
     assert(r.light.calls == 0 && !r.player.playing && r.player.queue.empty() && note.magic == 0);
   }
   {
+    // A restart that was asked for is not one of the two tries: into Bluetooth mode, out of it and out of travel
+    // mode inside one minute, and the sound that was on comes back each time.
+    note = ResumeRecord{}; note.magic = RESUME_MAGIC; note.light_on = 1; note.red = 1; note.brightness = 0.05f; note.color_brightness = 1;
+    note.volume = 0.3f; note.playing = 1; note.repeat = 1; std::strcpy(note.uri, ocean.c_str()); note.check = resume_check(note);
+    for (int restart = 1; restart <= 4; restart++) {
+      clock_ms += 20000;
+      Rig r;
+      r.player.volume = 0.3f;
+      r.run(6200);
+      assert(r.light.calls == 1 && note.attempts == 1);
+      r.run(2000);
+      assert(r.player.playing && r.player.uri == ocean);
+      r.run(3000);
+      r.controller.on_shutdown();                    // ... and someone asks for the next restart
+    }
+    // One that was not asked for (the Hatch fell over) still counts, and two in a row still end it.
+    for (int attempt = 1; attempt <= 2; attempt++) {
+      clock_ms += 20000;
+      Rig r;
+      r.player.volume = 0.3f;
+      r.run(6200);
+      assert(r.light.calls == 1 && note.attempts == attempt);
+      r.run(3000);
+    }
+    clock_ms += 20000;
+    Rig r;
+    r.run(9000);
+    assert(r.light.calls == 0 && !r.player.playing && r.player.queue.empty() && note.magic == 0);
+  }
+  {
     // A schedule's "off" still to come is kept.
     clock_ms += 20000;
     Rig r;
