@@ -95,7 +95,7 @@ version the flasher showed.
 | | Where it stands |
 |---|---|
 | Going back to Hatch's app | Hatch's recovery reset puts Hatch's firmware back; setting the Hatch up in Hatch's app after it is not confirmed yet |
-| Bluetooth speaker | a build of its own runs on a test Hatch; not paired with a phone yet, not in the release |
+| Bluetooth speaker | a build of its own (`hatch-release-bluetooth.yaml`): three quick presses of the two-arrows button, then it pairs with a phone and plays; not in the release image |
 | An installer that needs no Python | not started |
 | Shake gestures | switched off |
 | Recording on the Hatch's own page | browsers need https for the microphone; the page is http |

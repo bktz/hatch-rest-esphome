@@ -98,9 +98,11 @@ inline int title_for_clock(const uint8_t *text, int length, char *out, int limit
   return n;
 }
 
-// Bluetooth mode can end by itself after a while (0: never), so a test of it always comes back to the network.
-inline bool time_is_up(uint32_t now_ms, uint32_t started_ms, uint32_t limit_ms) {
-  return limit_ms != 0 && static_cast<uint32_t>(now_ms - started_ms) >= limit_ms;
+// Bluetooth mode ends by itself after a while without sound (0: never), so a Hatch left in it comes back to the
+// network, and never in the middle of a song: the count starts again for as long as a phone is sending sound.
+inline uint32_t quiet_since(uint32_t now_ms, bool sending, uint32_t since_ms) { return sending ? now_ms : since_ms; }
+inline bool time_is_up(uint32_t now_ms, uint32_t since_ms, uint32_t limit_ms) {
+  return limit_ms != 0 && static_cast<uint32_t>(now_ms - since_ms) >= limit_ms;
 }
 
 }  // namespace esphome::hatch_bluetooth

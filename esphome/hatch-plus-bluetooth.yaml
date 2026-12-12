@@ -15,7 +15,8 @@
 # radio_taken), a firmware on trial waits, and the nightly update does not look.
 substitutions:
   bluetooth_name: Hatch
-  # Bluetooth mode ends by itself after this long (0s: it stays until the presses or a restart).
+  # Bluetooth mode ends by itself after this long without sound from a phone (0s: it stays until the presses or a
+  # restart).
   bluetooth_timeout: 30min
 external_components:
 - source:

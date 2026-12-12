@@ -63,7 +63,7 @@ class HatchBluetooth : public Component {
   std::string name_{"Hatch"};
   uint32_t timeout_ms_{0};
   uint32_t buffer_bytes_{65536};
-  uint32_t started_ms_{0};
+  uint32_t started_ms_{0}, quiet_since_ms_{0};
   uint32_t restart_at_ms_{0};
   bool restart_pending_{false};
   bool shown_start_{false};

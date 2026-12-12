@@ -129,6 +129,7 @@ void HatchBluetooth::setup() {
   this->last_phone_pref_ = global_preferences->make_preference<uint8_t[6]>(0x48425032);  // HBP2
   if (!this->last_phone_pref_.load(&this->last_phone_)) memset(this->last_phone_, 0, 6);
   this->started_ms_ = millis();
+  this->quiet_since_ms_ = this->started_ms_;
   this->running_ = this->start_bluetooth_();
   if (!this->running_) {
     // No Bluetooth and no Wi-Fi is no use to anyone: back to normal mode (the note is already used up).
@@ -236,6 +237,7 @@ void HatchBluetooth::loop() {
     const bool sending = this->sending_.load();
     if (sending && !this->was_sending_) this->ask_title();
     this->was_sending_ = sending;
+    this->quiet_since_ms_ = quiet_since(now, sending, this->quiet_since_ms_);
     if (this->title_ready_.load()) {
       const std::string title = this->title_;
       this->title_ready_ = false;
@@ -245,8 +247,8 @@ void HatchBluetooth::loop() {
       }
     }
   }
-  if (time_is_up(now, this->started_ms_, this->timeout_ms_)) {
-    ESP_LOGI(TAG, "Bluetooth mode's time is up");
+  if (time_is_up(now, this->quiet_since_ms_, this->timeout_ms_)) {
+    ESP_LOGI(TAG, "Bluetooth mode's time without sound is up");
     this->switch_mode();
   }
 }

@@ -74,5 +74,23 @@ int main() {
   assert(!time_is_up(5000000, 0, 0));
   assert(!time_is_up(1000 + 1799999, 1000, 1800000) && time_is_up(1000 + 1800000, 1000, 1800000));
   assert(!time_is_up(100, 0xfffffff0u, 1000) && time_is_up(1000, 0xfffffff0u, 1000));
+  // The limit counts time without sound: 40 minutes of music, then quiet, ends 30 minutes after the music did.
+  {
+    const uint32_t limit = 1800000;
+    uint32_t since = 5000;   // the mode's start
+    bool ended_while_playing = false;
+    uint32_t now = 5000;
+    for (; now < 5000 + 2400000; now += 1000) {   // a phone plays for 40 minutes
+      since = quiet_since(now, true, since);
+      ended_while_playing = ended_while_playing || time_is_up(now, since, limit);
+    }
+    assert(!ended_while_playing);
+    const uint32_t stopped = now - 1000;
+    for (; !time_is_up(now, since, limit); now += 1000) since = quiet_since(now, false, since);
+    assert(now - stopped == limit);
+    // Nobody ever plays: it ends that long after the start. A pause shorter than the limit does not end it.
+    assert(quiet_since(900000, false, 5000) == 5000 && time_is_up(5000 + limit, quiet_since(5000 + limit, false, 5000), limit));
+    assert(!time_is_up(since + limit - 1, since, limit) && !time_is_up(since + limit + 5, quiet_since(since + limit + 5, true, since), limit));
+  }
   return 0;
 }
