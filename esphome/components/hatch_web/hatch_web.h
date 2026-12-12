@@ -89,6 +89,9 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   void set_start_count(sensor::Sensor *v) { start_count_ = v; }
   // Where the timezone in use and who said it are told to Home Assistant ("Central (Chicago), chosen on the page").
   void set_time_zone(text_sensor::TextSensor *v) { zone_sensor_ = v; }
+  void set_music_source(media_source::MediaSource *v) { music_source_ = v; }
+  void set_music_title(text_sensor::TextSensor *v) { music_title_ = v; }
+  void set_music_artist(text_sensor::TextSensor *v) { music_artist_ = v; }
   // The clock's timezone is looked at: written by anyone but this component since it was last put there, that was
   // Home Assistant's report (ESPHome writes it into the clock with every time Home Assistant gives). It is kept,
   // and the clock gets the timezone in use again (zone_book.h). Cheap, and called before every reading of the local
@@ -323,6 +326,9 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
 #endif
   binary_sensor::BinarySensor *amplifier_problem_{nullptr};
   text_sensor::TextSensor *restart_reason_{nullptr}, *zone_sensor_{nullptr};
+  // Music from another app: the source that plays it and the track it names (see sound()).
+  media_source::MediaSource *music_source_{nullptr};
+  text_sensor::TextSensor *music_title_{nullptr}, *music_artist_{nullptr};
   // The timezone: who said which (zone_book.h), what was last put into the clock, and where the part of it that is
   // not the page's own choice is kept.
   zones::Keeper zone_{*this};

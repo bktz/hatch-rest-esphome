@@ -118,6 +118,8 @@ Reply Api::state_(const access::Where &where) {
   sound["uri"] = s.uri;
   if (s.position >= 0) sound["pos"] = std::lround(s.position * 10.0f) / 10.0;
   if (s.duration > 0) sound["dur"] = std::lround(s.duration * 10.0f) / 10.0;
+  if (!s.title.empty()) sound["title"] = cut_text(s.title, MUSIC_TEXT_MAX);
+  if (!s.artist.empty()) sound["artist"] = cut_text(s.artist, MUSIC_TEXT_MAX);
   const auto k = dev_.clock();
   auto clock = doc["clock"].to<JsonObject>();
   clock["show"] = k.show;

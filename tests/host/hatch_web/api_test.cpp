@@ -205,6 +205,16 @@ int main() {
     assert(std::string(s["wifi"]["ssid"] | "") == "home-wifi" && std::string(s["wifi"]["ip"] | "") == "192.168.1.50" && s["wifi"]["rssi"] == -57);
     assert(s["clock"]["show"] == true && s["clock"]["follow"] == true && s["clock"]["held"] == false && s["lock"] == false);
     assert(s["fav"] == 9 && s["off_in"] == 62 && s["up"] == 1234);   // seconds, rounded up: never "0" while a timer runs
+    assert(s["sound"]["title"].isNull() && s["sound"]["artist"].isNull());   // the Hatch's own sound: its name comes from the file
+    // Music from another app: the track it names, cut to a length without ending inside a character.
+    r.dev.sound_now.uri.clear(); r.dev.sound_now.title = "Clair de lune"; r.dev.sound_now.artist = "Claude Debussy";
+    auto &music = r.get("/api/state");
+    assert(std::string(music["sound"]["uri"] | "x").empty() && std::string(music["sound"]["title"] | "") == "Clair de lune" && std::string(music["sound"]["artist"] | "") == "Claude Debussy");
+    r.dev.sound_now.artist.clear();
+    r.dev.sound_now.title = std::string(MUSIC_TEXT_MAX - 1, 'a') + "\xC3\xA9" + "tail";   // an "é" across the limit
+    auto &lng = r.get("/api/state");
+    assert(std::string(lng["sound"]["title"] | "") == std::string(MUSIC_TEXT_MAX - 1, 'a') && lng["sound"]["artist"].isNull());
+    assert(cut_text("abc", 3) == "abc" && cut_text("ab\xC3\xA9", 4) == "ab\xC3\xA9" && cut_text("ab\xC3\xA9", 3) == "ab" && cut_text("\xE2\x82\xAC", 2).empty());
     r.dev.sound_now = SoundNow{};
     auto &idle = r.get("/api/state");
     assert(std::string(idle["sound"]["state"] | "") == "idle" && idle["sound"]["pos"].isNull() && idle["sound"]["dur"].isNull());

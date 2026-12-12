@@ -8,7 +8,8 @@ const toggle = (a, on, label, extra = "") => `<button class="sw-t ${on ? "on" : 
 function soundNow() {
   const s = S.s.sound;
   if (s.state === "idle") return "";
-  return s.uri ? entryOf(s.uri).name : "Playing from another app";
+  // Music from another app: its track where the app names it.
+  return s.uri ? entryOf(s.uri).name : s.title ? [s.title, s.artist].filter(Boolean).join(" · ") : "Playing from another app";
 }
 function progress() {
   const s = S.s.sound;

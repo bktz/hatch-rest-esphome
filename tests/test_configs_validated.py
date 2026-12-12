@@ -139,6 +139,19 @@ def test_the_hatch_tells_home_assistant_its_address(release, bluetooth):
         assert len(found) == 1 and found[0]["name"] == "IP Address" and found[0]["entity_category"] == "diagnostic"
 
 
+@pytest.mark.parametrize("which", ["release", "bluetooth", "gift"])
+def test_the_page_is_told_the_track_of_music_from_another_app(which, request):
+    """Music Assistant names the track it sends: the Hatch's page shows it, from the source that plays that music and
+    the two texts that source's hub keeps. Neither text is an entity in Home Assistant, which has the player's own."""
+    config = request.getfixturevalue(which)
+    web = config["hatch_web"]
+    assert web["music_source_id"] == "sendspin_source" and web["music_title_id"] == "music_title" and web["music_artist_id"] == "music_artist"
+    assert [m["id"] for m in config["media_source"] if m["platform"] == "sendspin"] == ["sendspin_source"]
+    kinds = {e["id"]: e for e in config["text_sensor"] if e.get("platform") == "sendspin"}
+    assert kinds["music_title"]["type"] == "title" and kinds["music_artist"]["type"] == "artist"
+    assert all(e["internal"] is True for e in kinds.values())
+
+
 def test_the_player_reports_where_it_is_and_can_be_moved(example):
     seek = action(example, "media_seek")
     assert "id(sd_cache_source).seek(" in lambdas(seek)

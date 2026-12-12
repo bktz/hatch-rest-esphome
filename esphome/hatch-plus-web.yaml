@@ -48,7 +48,19 @@ hatch_web:
   restart_reason_id: restart_reason
   start_count_id: start_count
   time_zone_id: hatch_web_time_zone
+  music_source_id: sendspin_source
+  music_title_id: music_title
+  music_artist_id: music_artist
 text_sensor:
+# Music sent from another app (Music Assistant): the track it says is playing. For the Hatch's page only.
+- platform: sendspin
+  type: title
+  id: music_title
+  internal: true
+- platform: sendspin
+  type: artist
+  id: music_artist
+  internal: true
 # The timezone the Hatch's clock runs on and who said it: "Central (Chicago), chosen on the page", or a rule such as
 # "<+01>-1<+02>-2,M3.5.0,M10.5.0/3, from Home Assistant" (a timezone Home Assistant reports comes without a name).
 - platform: template

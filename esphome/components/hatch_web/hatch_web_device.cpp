@@ -68,6 +68,12 @@ SoundNow HatchWeb::sound() {
     const int32_t position = this->source_->position_ms();
     if (position >= 0) now.position = position / 1000.0f;
     now.duration = this->source_->duration_ms() / 1000.0f;
+    // The track's name only while the music source itself plays: what it said last stays with it after it stops, and
+    // a sound sent some other way must not be given that name.
+    if (now.uri.empty() && this->music_source_ != nullptr && this->music_source_->get_state() != media_source::MediaSourceState::IDLE) {
+      if (this->music_title_ != nullptr && this->music_title_->has_state()) now.title = this->music_title_->get_state();
+      if (this->music_artist_ != nullptr && this->music_artist_->has_state()) now.artist = this->music_artist_->get_state();
+    }
   }
   return now;
 }

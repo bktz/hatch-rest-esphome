@@ -210,11 +210,12 @@ class FakeDevice : public Device {
     if (!hatch_plus::valid_uri(uri) || uri.empty()) return false;
     sound_now.uri = uri; sound_now.volume = volume; sound_now.loop = loop; sound_now.state = Playing::PLAYING; sound_now.muted = false;
     sound_now.position = 0; sound_now.duration = uri.find(".mp3") != std::string::npos ? 600 : 0;
+    sound_now.title.clear(); sound_now.artist.clear();
     lag_until = std::chrono::steady_clock::now() + std::chrono::milliseconds(sound_lag_ms);
     log.push_back(std::string(by_hand ? "play by hand " : "play ") + uri);
     return true;
   }
-  void stop_sound() override { sound_now.state = Playing::IDLE; sound_now.uri.clear(); sound_now.position = -1; sound_now.duration = 0; log.push_back("stop"); }
+  void stop_sound() override { sound_now.state = Playing::IDLE; sound_now.uri.clear(); sound_now.position = -1; sound_now.duration = 0; sound_now.title.clear(); sound_now.artist.clear(); log.push_back("stop"); }
   void pause(bool paused) override {
     if (sound_now.state != Playing::IDLE) sound_now.state = paused ? Playing::PAUSED : Playing::PLAYING;
     log.push_back(paused ? "pause" : "resume");

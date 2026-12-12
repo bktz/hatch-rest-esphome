@@ -2,7 +2,7 @@
 in the house. See web_api.h for what the page asks and hatch_web.h for how it is answered on the device."""
 from esphome.components import socket
 import esphome.codegen as cg
-from esphome.components import binary_sensor, light, media_player, number, sensor, switch, text_sensor, web_server_base, wifi
+from esphome.components import binary_sensor, light, media_player, media_source, number, sensor, switch, text_sensor, web_server_base, wifi
 from esphome.components.web_server_base import CONF_WEB_SERVER_BASE_ID
 import esphome.config_validation as cv
 import esphome.final_validate as fv
@@ -39,7 +39,11 @@ OPTIONAL = {"battery_id": sensor.Sensor, "external_power_id": binary_sensor.Bina
             "volume_limit_id": number.Number, "pulse_strength_id": number.Number, "amplifier_problem_id": binary_sensor.BinarySensor,
             "restart_reason_id": text_sensor.TextSensor, "start_count_id": sensor.Sensor,
             # Where the timezone in use, and who said it, is told to Home Assistant.
-            "time_zone_id": text_sensor.TextSensor}
+            "time_zone_id": text_sensor.TextSensor,
+            # Music sent from another app (Music Assistant, over Sendspin): the source that plays it and what it says is
+            # playing, so the page can name the track.
+            "music_source_id": media_source.MediaSource, "music_title_id": text_sensor.TextSensor,
+            "music_artist_id": text_sensor.TextSensor}
 
 CONFIG_SCHEMA = cv.Schema({
     cv.GenerateID(): cv.declare_id(HatchWeb),

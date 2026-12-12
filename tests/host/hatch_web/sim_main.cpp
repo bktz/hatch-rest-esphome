@@ -50,6 +50,11 @@ int main() {
       // "own" puts the page there, "window" presses the bottom button.
       else if (what == "own") { dev.setup_network = on; dev.wifi_kept = true; window = false; }
       else if (what == "window") window = on;
+      // Music from another app: /__sim/music?title=...&artist=... (no title: it plays without naming the track).
+      else if (what == "music") {
+        dev.sound_now.state = on ? Playing::PLAYING : Playing::IDLE; dev.sound_now.uri.clear(); dev.sound_now.position = -1; dev.sound_now.duration = 0;
+        dev.sound_now.title = on ? internal::query_value(query, "title") : ""; dev.sound_now.artist = on ? internal::query_value(query, "artist") : "";
+      }
       else if (what == "tick") { if (dev.sound_now.state == Playing::PLAYING && dev.sound_now.position >= 0) dev.sound_now.position += 30; }
       else if (what == "log") {
         JsonDocument d;

@@ -60,7 +60,17 @@ struct SoundNow {
   bool muted{false}, loop{true};
   std::string uri;           // what the Hatch's own player is playing ("" for nothing, or something sent from elsewhere)
   float position{-1}, duration{0};  // seconds; -1 and 0 when not known
+  // Music sent from another app, where that app names the track ("" when it does not, and for the Hatch's own sounds).
+  std::string title, artist;
 };
+constexpr size_t MUSIC_TEXT_MAX = 96;  // of a title or an artist, in bytes, as the page is told them
+// The first `max` bytes of a text, never ending inside a character (UTF-8).
+inline std::string cut_text(const std::string &text, size_t max) {
+  if (text.size() <= max) return text;
+  size_t end = max;
+  while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80) end--;
+  return text.substr(0, end);
+}
 constexpr size_t CLOCK_TEXT_MAX = 128;  // as Home Assistant's "Display Text"
 struct ClockNow {
   bool show{true}, follow{true}, held{false};
