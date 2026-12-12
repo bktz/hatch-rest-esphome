@@ -23,6 +23,15 @@ external_components:
     path: components
   components:
   - hatch_bluetooth
+esp32:
+  framework:
+    sdkconfig_options:
+      # With Bluetooth compiled in (and external memory configured) the framework switches off the two options that
+      # keep the Wi-Fi's send and receive code in fast memory. In normal mode this image is a Wi-Fi device like the
+      # release image, so they stay on (about 26 KB of free memory). Without them a Spotify session started soon
+      # after Music Assistant reloaded its Spotify plugin lost its timing again and again; with them it did not.
+      CONFIG_ESP_WIFI_IRAM_OPT: y
+      CONFIG_ESP_WIFI_RX_IRAM_OPT: y
 esphome:
   on_boot:
   # After everything is set up, before the first loop: in Bluetooth mode the page component leaves the radio alone.
