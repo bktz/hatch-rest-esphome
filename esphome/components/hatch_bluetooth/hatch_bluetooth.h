@@ -33,6 +33,7 @@ class HatchBluetooth : public Component {
   void set_source(HatchBluetoothSource *source) { this->source_ = source; }
   // What to show on the clock when the mode changes (" on " style texts are the config's business).
   void set_show_text(std::function<void(const std::string &)> &&show) { this->show_ = std::move(show); }
+  void set_say(std::function<void(const std::string &)> &&say) { this->say_ = std::move(say); }
   // Scroll each new track's title across the clock once.
   void set_show_titles(bool show) { this->show_titles_ = show; }
 
@@ -40,7 +41,8 @@ class HatchBluetooth : public Component {
   bool is_running() const { return this->running_; }
   bool is_connected() const { return this->connected_.load(); }
   // The other mode, after a restart. Safe to call from a button.
-  void switch_mode();
+  // by_button: asked for with the button on the Hatch itself (the mode is then said aloud, where the build speaks).
+  void switch_mode(bool by_button = false);
 
   // For the source.
   void pause_phone();
@@ -75,7 +77,8 @@ class HatchBluetooth : public Component {
   ESPPreferenceObject last_phone_pref_;
   std::string last_title_;
   HatchBluetoothSource *source_{nullptr};
-  std::function<void(const std::string &)> show_;
+  std::function<void(const std::string &)> show_, say_;
+  bool by_button_{false};
 
  public:
   // Written by the Bluetooth tasks, read by the main loop.

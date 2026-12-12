@@ -327,6 +327,7 @@ let step = 1;
 let selected = '';
 let blockChoice = '';        // 'done' when a block rule was set for this install (Advanced)
 let installStarted = 0;      // Date.now() when this page asked for the install
+let installSeenRunning = false, audio = null;   // for the sound at the end of an install this page watched
 let imageLoadUnconfirmed = false;
 let differentSubnet = false;
 let listKey = '';
@@ -431,6 +432,34 @@ function installStages(install, transfer) {
     {label: 'Restarting on the new firmware', state: state(install.outcome === 'installed', false, install.stage === 'downloaded')},
   ];
 }
+// A short sound when an install this page watched running comes to its end: two rising notes when it is in, one low
+// note when it is not. (The person may be looking at the Hatch, not at this page.) A page opened on an install that
+// is already over stays quiet.
+function chimeKind(seenRunning, outcome) {
+  return !seenRunning || outcome === null || outcome === undefined ? null : outcome === 'installed' ? 'done' : 'failed';
+}
+// Made on the Install press: a browser lets a page sound only after the person has pressed something.
+function chimeReady() {
+  try {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    audio = audio || (Audio ? new Audio() : null);
+    if (audio && audio.state === 'suspended') audio.resume();
+  } catch (error) { audio = null; }
+}
+function chime(kind) {
+  if (!audio || !kind) return;
+  try {
+    for (const [hertz, after] of kind === 'done' ? [[660, 0], [880, 0.18]] : [[220, 0]]) {
+      const tone = audio.createOscillator(), level = audio.createGain(), at = audio.currentTime + after;
+      tone.frequency.value = hertz;
+      level.gain.setValueAtTime(0.0001, at);
+      level.gain.exponentialRampToValueAtTime(0.2, at + 0.02);
+      level.gain.exponentialRampToValueAtTime(0.0001, at + 0.4);
+      tone.connect(level); level.connect(audio.destination);
+      tone.start(at); tone.stop(at + 0.45);
+    }
+  } catch (error) { /* no sound here: the page says it in words */ }
+}
 // What to do when it does not go: the install guide's table, picked by what happened.
 // `mac` is the Hatch's Wi-Fi address (for a block rule), when known.
 function installAdvice(install, host, mac) {
@@ -439,7 +468,7 @@ function installAdvice(install, host, mac) {
   const block = 'If your network stops it, or the Hatch reaches Hatch\'s cloud and ignores the request: for the install, block it from the internet except time.hatchbaby.com (TCP 80), or use the Windows Mobile Hotspot route.';
   const extras = {copy: mac || null, copyLabel: 'Its Wi-Fi address', links: [{href: HOTSPOT, text: 'Mobile Hotspot route'}]};
   if (install.outcome === 'installed')
-    return {kind: 'ok done', title: 'Installed. The Hatch is restarting into its set-up Wi-Fi.', text: ''};
+    return {kind: 'ok done', title: 'Installed. The Hatch is restarting into its set-up Wi-Fi.', text: 'The Hatch says when it is ready to set up.'};
   if (install.outcome === 'refused') {
     const code = install.answer || 'an error';
     return {kind: 'bad', title: 'The Hatch answered ' + code,
@@ -697,6 +726,8 @@ function renderInstall() {
   setText(byId('i-image'), image ? fileName(image) + ' · ' + sizeText(Number(image.bytes) || 0) : 'none loaded (see Advanced)');
   const record = install();
   const running = Boolean(record && (record.outcome === null || record.outcome === undefined));
+  chime(chimeKind(installSeenRunning, record?.outcome));
+  installSeenRunning = running;
   byId('flash').disabled = !canInstall('esphome');
   setText(byId('flash'), record && record.outcome && record.outcome !== 'installed' ? 'Try again' : 'Install');
   byId('flash').hidden = running || record?.outcome === 'installed';
@@ -919,6 +950,7 @@ function confirmFlash(image) {
       + (override() !== 'auto' ? ' (set by hand)' : '') + '\nFile: ' + file
       + (i?.verdict === 'untested' ? '\n\nNo install has been run on stock ' + i.firmware + ' yet.' : '');
   if (!window.confirm(question)) return;
+  chimeReady();
   const payload = {address: d.address, image, image_sha256: status.images[image].sha256, confirm: true};
   if (override() !== 'auto' || i?.verdict !== 'ready') payload.protocol = chosen;
   installStarted = Date.now();

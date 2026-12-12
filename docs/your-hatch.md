@@ -7,11 +7,11 @@ It's a hobby project, and there's no definite way back to Hatch's software.
 
 ## Set-up
 
-1. Plug it in. It opens a Wi-Fi network called `hatch-xxxxxx`, with no password.
+1. Plug it in. It opens a Wi-Fi network called `hatch-xxxxxx`, with no password, and says that it is ready to set up.
 2. Join it with your phone (or scan the QR code on the card). The set-up page opens; if it doesn't, go to
    `http://192.168.4.1`.
-3. Pick your Wi-Fi, enter the password, save. The Hatch restarts, joins, and takes its clock and time zone from
-   your phone.
+3. Pick your Wi-Fi, enter the password, save. The Hatch restarts, joins, says "Connected", and takes its clock and
+   time zone from your phone. Its address then crosses its clock.
 4. Its page is then at `http://hatch-xxxxxx.local` or its IP address. Bookmark it.
 
 Wrong password: it reopens its own network after a minute or two. Try again.
@@ -19,8 +19,8 @@ Wrong password: it reopens its own network after a minute or two. Try again.
 No Wi-Fi at all: choose "Use without Wi-Fi". Buttons, touch and schedules still work.
 
 Once the Hatch has a Wi-Fi, its own `hatch-xxxxxx` network (which it opens when it cannot find yours) only shows
-what is on. To change something there, press the two-arrows button underneath twice: that allows changes for 5
-minutes. Updates, starting over, the page password and recordings are taken only over your home Wi-Fi.
+what is on. To change something there, press the two-arrows button underneath twice: the Hatch says "Changes are
+allowed now", for 5 minutes. Updates, starting over, the page password and recordings are taken only over your home Wi-Fi.
 
 ## Using it
 
@@ -51,6 +51,10 @@ minutes. Updates, starting over, the page password and recordings are taken only
   battery is one cylindrical 3.7 V lithium-ion cell in blue wrap, with a three-wire plug (red, black, white), in
   the centre column under the shade. The way in is the [teardown](teardown.md); the last two pages of the FCC
   filing's internal photos ([2AFYZHBRESTPLUS2](https://fccid.io/2AFYZHBRESTPLUS2)) show the cell and its plug.
+- **Spoken messages:** the Hatch says a few words when you press something on it: "Travel mode on" and "off",
+  "Changes are allowed now", "Starting over". Settings, Sound and buttons, Spoken messages turns them off (in Home
+  Assistant: the switch Spoken Messages). It never speaks by itself, for a schedule, or for anything done from the
+  page or Home Assistant, and never over a sound that is playing. The lines of set-up are always said.
 - **Time zone:** Settings, Clock, Timezone. Without a choice there it uses Home Assistant's, else your phone's from
   set-up. "Automatic" takes a choice off again.
 - **Home Assistant** (optional) finds it as an ESPHome device. The

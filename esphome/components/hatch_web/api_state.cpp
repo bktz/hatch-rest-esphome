@@ -141,6 +141,7 @@ Reply Api::state_(const access::Where &where) {
   doc["snoozed_minutes"] = dev_.snoozed_minutes();
   doc["off_in"] = (dev_.off_in_ms() + 999) / 1000;
   doc["loudest"] = dev_.loudest();
+  if (const int spoken = dev_.spoken(); spoken >= 0) doc["spoken"] = spoken != 0;
   const auto hl = dev_.health();
   auto health = doc["health"].to<JsonObject>();
   health["card"] = hl.card_problem;

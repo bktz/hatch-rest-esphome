@@ -70,6 +70,12 @@ for its people: [Your Hatch](your-hatch.md). Build and updates: [release.md](rel
 4. **Sign-in.** None by default. A password set in Settings makes the page use HTTP digest sign-in as `hatch`.
 5. **Starting over.** Settings, Start over; or hold power and the two-arrows button about 6 seconds (Rest+), or the
    two-arrows button 10 seconds (Rest). Everything saved is erased and set-up begins again.
+6. **Spoken lines.** The Hatch says when it is ready to set up, when it has the Wi-Fi's details, when it has joined
+   (with "Watch the clock for my address" until a Home Assistant has found it) and when it could not join: these
+   are always said. "Travel mode on" and "off", "Starting over", "Changes are allowed now" (and "Bluetooth on" and
+   "off" in the Bluetooth build) are said only for a button on the Hatch and with Spoken Messages on (Settings,
+   Sound and buttons; the switch Spoken Messages; state `spoken`, request `{"op":"spoken","on":false}`). Nothing is
+   said over a sound that plays, and the Hatch's volume is put back after a line (`hatch_web/voice.h`).
 
 ### Timezone
 
@@ -179,7 +185,7 @@ the schedules on the Hatch go on. Steps for its people: [your-hatch.md](your-hat
 |---|---|
 | On / off | two-arrows button held 3 to 6 s and let go (ignored if the power button was pressed during the hold: that is starting over; ignored if it began in the first 3 minutes after a start: that hold is the original firmware's pairing gesture, used to install this one); Settings, Travel mode (`{"op":"travel","on":true}`); Home Assistant's **Travel Mode** switch |
 | Clock | `trvL` when it goes on and for 2 s at each start in travel mode; `hoME` when it goes off; `PAGE` and the address when the page's network opens |
-| Voice | "Travel mode on", "Travel mode off" (not when it ends by itself) |
+| Voice | "Travel mode on", "Travel mode off": for the button only (not from the page or Home Assistant, not when it ends by itself), and with Spoken messages on |
 | Radio | stopped (ESPHome `wifi.disable`); a Hatch that starts in travel mode never starts it |
 | The page while away | one short press of the two-arrows button opens the Hatch's own network alone, for 5 minutes from the last request, with changes allowed; `/api/state` has `"travel":{"on":true,"page_s":<seconds left>}` and the page shows a Travel mode line with Off |
 | Leaving | always with a restart; the light and sound that were on come back with it |

@@ -35,6 +35,20 @@ int main() {
     ModeNote n{0, 0};
     ask_for_bluetooth(n); forget(n);
     assert(take(n, false) == Mode::NORMAL);
+    // Asked for with the Hatch's own button: Bluetooth mode, and the start knows it was the button. Asked for any
+    // other way, after a power cut, or with the note damaged: not the button.
+    bool button = true;
+    ask_for_bluetooth(n);
+    assert(take(n, false, &button) == Mode::BLUETOOTH && !button);
+    ask_for_bluetooth(n, true);
+    assert(take(n, false, &button) == Mode::BLUETOOTH && button && n.magic == 0);
+    assert(take(n, false, &button) == Mode::NORMAL && !button);
+    ask_for_bluetooth(n, true);
+    assert(take(n, true, &button) == Mode::NORMAL && !button);
+    ask_for_bluetooth(n, true); n.check ^= 1;
+    assert(take(n, false, &button) == Mode::NORMAL && !button);
+    n.magic = 0x12345678; n.check = ~n.magic;
+    assert(take(n, false, &button) == Mode::NORMAL && !button);
   }
   // The sample rate a phone picked, from the codec's 4-bit field.
   assert(sbc_sample_rate(0x1) == 48000 && sbc_sample_rate(0x2) == 44100 && sbc_sample_rate(0x4) == 32000 && sbc_sample_rate(0x8) == 16000);

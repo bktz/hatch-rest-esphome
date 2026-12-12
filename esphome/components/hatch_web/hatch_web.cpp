@@ -4,6 +4,7 @@
 #include "hatch_web.h"
 #include "restart_gate.h"
 #include "stock_store.h"
+#include "voice.h"
 #ifdef USE_ESP32
 
 #include "page_gz.h"
@@ -102,6 +103,12 @@ void HatchWeb::loop() {
   if (!this->survived_ && millis() > GUARD_SURVIVED_MS) {
     this->survived_ = true;
     guard_survived(rtc_boot_guard);
+  }
+  // After a spoken line the Hatch's own volume comes back (not into the line: it waits for the player).
+  if (this->volume_back_at_ != 0 && static_cast<int32_t>(millis() - this->volume_back_at_) >= 0 && this->player_ != nullptr &&
+      this->player_->state != media_player::MEDIA_PLAYER_STATE_PLAYING) {
+    this->volume_back_at_ = 0;
+    this->player_->make_call().set_volume(this->volume_back_).perform();
   }
 #ifdef USE_HATCH_WEB_TRAVEL
   this->travel_loop_();
@@ -204,25 +211,29 @@ void HatchWeb::starter_ring_once_() {
   done = 1;
   marker.save(&done);
 }
-void HatchWeb::say_(const char *name, bool keep_volume) {
+void HatchWeb::say_(const char *name, bool by_button) {
   if (!this->voice_ || this->player_ == nullptr) return;
-  if (this->player_->state == media_player::MEDIA_PLAYER_STATE_PLAYING) return;
-  // Once, at a volume that is heard without startling: a Hatch that is being set up has no volume of its people's yet.
+  const bool spoken_on = this->voice_switch_ == nullptr || this->voice_switch_->state;
+  if (!voice::may_say(name, by_button, spoken_on, this->player_->state == media_player::MEDIA_PLAYER_STATE_PLAYING)) return;
+  // Once, at a volume that is heard without startling; the Hatch's own volume comes back when the line is over.
   this->player_->make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_REPEAT_OFF).perform();
-  if (this->player_->volume < 0.3f || this->player_->volume > 0.6f) {
-#ifdef USE_HATCH_WEB_TRAVEL
-    if (keep_volume && this->volume_back_at_ == 0) {
+  if (!voice::own_volume_suits(this->player_->volume)) {
+    if (this->volume_back_at_ == 0) {
       this->volume_back_ = this->player_->volume;
       this->volume_back_at_ = (millis() + 3500u) | 1u;
     }
-#else
-    (void) keep_volume;
-#endif
-    this->player_->make_call().set_volume(0.45f).perform();
+    this->player_->make_call().set_volume(voice::MIDDLING).perform();
   }
   this->player_->make_call().set_media_url(std::string("hatch-voice://") + name).perform();
 }
-void HatchWeb::start_over() {
+// A restart inside a spoken line's few seconds (leaving travel mode or Bluetooth mode): the Hatch's own volume is
+// put back first, because the player keeps its volume through a restart.
+void HatchWeb::on_shutdown() {
+  if (this->volume_back_at_ == 0 || this->player_ == nullptr) return;
+  this->volume_back_at_ = 0;
+  this->player_->make_call().set_volume(this->volume_back_).perform();
+}
+void HatchWeb::start_over(bool by_button) {
   if (this->start_over_at_ != 0) return;
   // Forgotten at once: with the power button held, the power chip cuts the power by itself a few seconds on (the
   // rc4 hold said "starting over" and then came back with everything still there). The words and the restart follow.
@@ -231,7 +242,8 @@ void HatchWeb::start_over() {
 #ifdef USE_HATCH_WEB_TRAVEL
   this->travel_.forget();   // (the restart brings the Wi-Fi back up)
 #endif
-  this->say_("new");
+  this->say_("new", by_button);
+  this->volume_back_at_ = 0;   // nothing of the volume it had is written again after the forgetting
   ESP_LOGW(TAG, "Forgetting everything kept on this Hatch and starting as new");
   this->display_->show_text_overlay("nEW", 0);
   this->start_over_at_ = (millis() + (this->voice_ ? 2500u : 1500u)) | 1u;

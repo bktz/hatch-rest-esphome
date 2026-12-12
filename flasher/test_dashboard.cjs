@@ -21,12 +21,20 @@ class FakeElement {
 const elements = new Map();
 const element = id => { if (!elements.has(id)) elements.set(id, new FakeElement('#' + id)); return elements.get(id); };
 let confirms = [];
+// A stand-in for the browser's sound: every note asked for is written down.
+let notes = [];
+class FakeAudio {
+  constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
+  resume() {}
+  createOscillator() { const tone = {frequency: {value: 0}, connect() {}, start() { notes.push(tone.frequency.value); }, stop() {}}; return tone; }
+  createGain() { return {gain: {setValueAtTime() {}, exponentialRampToValueAtTime() {}}, connect() {}}; }
+}
 let source = fs.readFileSync(__dirname + '/dashboard.html', 'utf8').split('<script>')[1].split('</script>')[0];
 source = source.replace(/updateControls\(\);\s*poll\(\);\s*$/, '');
 const context = vm.createContext({console, Intl, Date, JSON, Math, Number, String, Object, Array, Boolean, encodeURIComponent,
   document: {getElementById: element, createElement: tag => new FakeElement(tag), activeElement: null,
     querySelectorAll: () => [element('copy-mac'), element('copy-ap')]},
-  window: {addEventListener() {}, confirm(text) { confirms.push(text); return true; }},
+  window: {addEventListener() {}, confirm(text) { confirms.push(text); return true; }, AudioContext: FakeAudio},
   navigator: {}, Option: function (text, value) { this.text = text; this.value = value; },
   setTimeout() {}, fetch: async () => { throw Error('Unexpected request'); }});
 vm.runInContext(source, context);
@@ -214,6 +222,7 @@ const title = node => node.children[0]?.textContent;
     answer: null, time: null, cloud: false, outcome: null, error: null}, fields);
   const at = (fields, transfer) => { show(readings['RIOT Plus 7.1.650'], {install: record(fields), transfer: transfer || {sent: 0, total: 0}}); run(`step = 4; updateControls();`); };
   const stages = () => element('install-progress').children.filter(c => c.className !== 'elapsed').map(c => c.className);
+  run(`chimeReady()`); notes = [];   // (the Install press makes the sound ready)
   at({stage: 'downloading', answer: 'OK', time: true}, {sent: 600000, total: 1924112});
   assert.deepEqual(stages(), ['done', 'done', 'done', 'active', '']);
   assert.match(element('install-progress').text, /Downloading the firmware \(600 KB of 1\.9 MB\)/);
@@ -226,10 +235,20 @@ const title = node => node.children[0]?.textContent;
   assert.deepEqual(stages(), ['done', 'done', 'done', 'done', 'done']);
   assert.equal(title(element('install-outcome')), 'Installed. The Hatch is restarting into its set-up Wi-Fi.');
   assert.equal(element('install-outcome').className, 'note ok done');
+  assert.match(element('install-outcome').text, /The Hatch says when it is ready to set up/);
+  assert.deepEqual(notes, [660, 880], 'an install watched to its end: two rising notes, once');
+  run(`updateControls(); updateControls();`);
+  assert.deepEqual(notes, [660, 880], 'not again while the page stands');
   assert.equal(element('next').hidden, false);
   assert.equal(element('next').disabled, false);
   assert.equal(element('next').textContent, 'Next: set it up');
+  notes = [];
   at({answer: 'E01', outcome: 'refused', error: 'wsup update request rejected: E01.'});
+  assert.deepEqual(notes, [], 'a page shown an install that is already over stays quiet');
+  at({answer: null}); at({answer: 'E01', outcome: 'refused', error: 'wsup update request rejected: E01.'});
+  assert.deepEqual(notes, [220], 'an install watched until it failed: one low note');
+  assert.equal(run(`chimeKind(false, 'installed')`), null);
+  assert.equal(run(`chimeKind(true, null)`), null);
   assert.equal(title(element('install-outcome')), 'The Hatch answered E01');
   assert.match(element('install-outcome').text, /other route: choose it under Advanced/);
   assert.equal(element('flash').textContent, 'Try again');

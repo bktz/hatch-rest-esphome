@@ -16,7 +16,8 @@
 
 namespace esphome::hatch_bluetooth {
 
-inline constexpr uint32_t MODE_MAGIC = 0x48425431;  // HBT1
+inline constexpr uint32_t MODE_MAGIC = 0x48425431;         // HBT1
+inline constexpr uint32_t MODE_MAGIC_BUTTON = 0x48425432;  // HBT2: asked for with the button on the Hatch itself
 
 struct ModeNote {
   uint32_t magic;
@@ -25,18 +26,22 @@ struct ModeNote {
 
 enum class Mode : uint8_t { NORMAL, BLUETOOTH };
 
-inline void ask_for_bluetooth(ModeNote &note) {
-  note.magic = MODE_MAGIC;
-  note.check = ~MODE_MAGIC;
+inline void ask_for_bluetooth(ModeNote &note, bool by_button = false) {
+  note.magic = by_button ? MODE_MAGIC_BUTTON : MODE_MAGIC;
+  note.check = ~note.magic;
 }
 inline void forget(ModeNote &note) {
   note.magic = 0;
   note.check = 0;
 }
 // The mode for this start. Uses the note up, whatever it said. After a power-on the memory holds nothing meant.
-inline Mode take(ModeNote &note, bool power_on) {
-  const bool asked = !power_on && note.magic == MODE_MAGIC && note.check == ~MODE_MAGIC;
+// by_button: whether it was asked for with the Hatch's own button (the mode is then said aloud).
+inline Mode take(ModeNote &note, bool power_on, bool *by_button = nullptr) {
+  const bool whole = !power_on && note.check == ~note.magic;
+  const bool button = whole && note.magic == MODE_MAGIC_BUTTON;
+  const bool asked = button || (whole && note.magic == MODE_MAGIC);
   forget(note);
+  if (by_button != nullptr) *by_button = button;
   return asked ? Mode::BLUETOOTH : Mode::NORMAL;
 }
 

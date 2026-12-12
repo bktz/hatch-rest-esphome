@@ -141,6 +141,15 @@ int main() {
       fw.dev.up.early = 0;
       assert(fw.api.handle(Request{false, "/api/state", "", "", false}).body.find("\"early\":false") != std::string::npos);
       assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"update_early","on":true})", false}).status == 200 && fw.dev.up.early == 1);
+      // "Spoken messages": told and switched only where the build speaks.
+      assert(fw.api.handle(Request{false, "/api/state", "", "", false}).body.find("\"spoken\"") == std::string::npos);
+      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"spoken","on":false})", false}).status == 403);
+      fw.dev.spoken_now = 1;
+      assert(fw.api.handle(Request{false, "/api/state", "", "", false}).body.find("\"spoken\":true") != std::string::npos);
+      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"spoken"})", false}).status == 400 && fw.dev.spoken_now == 1);
+      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"spoken","on":false})", false}).status == 200 && fw.dev.spoken_now == 0);
+      assert(fw.api.handle(Request{false, "/api/state", "", "", false}).body.find("\"spoken\":false") != std::string::npos);
+      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"spoken","on":true})", false}).status == 200 && fw.dev.spoken_now == 1);
       // Where the page needs no password, the set-up goes without one; never from the home network.
       Rig open;
       open.dev.wifi_kept = false;
@@ -776,7 +785,7 @@ int main() {
     static const Try TRIES[] = {
         {R"({"op":"light","on":true})", 'u'}, {R"({"op":"vol","v":20})", 'u'}, {R"({"op":"off"})", 'u'}, {R"({"op":"stop"})", 'u'},
         {R"({"op":"lock","on":true})", 'u'}, {R"({"op":"label","text":"Den"})", 'u'}, {R"({"op":"timer","minutes":5})", 'u'},
-        {R"({"op":"restart"})", 'u'}, {R"({"op":"loudest","v":50})", 'u'}, {R"({"op":"light_depth","v":50})", 'u'}, {R"({"op":"travel","on":false})", 'u'},
+        {R"({"op":"restart"})", 'u'}, {R"({"op":"loudest","v":50})", 'u'}, {R"({"op":"spoken","on":false})", 'u'}, {R"({"op":"light_depth","v":50})", 'u'}, {R"({"op":"travel","on":false})", 'u'},
         {R"({"op":"ring_save","name":"Red","step":{"on":true,"rgbw":[255,0,0,0],"b":4,"vol":0,"uri":""}})", 'u'},
         {R"({"op":"sched_save","name":"Bed","h":19,"m":0,"days":127,"minutes":30,"step":{"on":true,"rgbw":[255,0,0,0],"b":4,"vol":0,"uri":""}})", 'u'},
         {R"({"op":"wifi_setup","ssid":"Elsewhere","password":"example-only"})", 'j'}, {R"({"op":"wifi_scan"})", 'j'},
@@ -798,7 +807,7 @@ int main() {
       Owning dev;
       Api api{dev};
       dev.wifi_kept = has_wifi;
-      dev.trip.supported = true; dev.trip.on = true;
+      dev.trip.supported = true; dev.trip.on = true; dev.spoken_now = 1;
       dev.up.supported = true; dev.up.has_address = true; dev.up.automatic = 0; dev.up.early = 0; dev.up.state = 2;
       const auto reply = api.handle(Request{true, "/api/do", "", t.body, on_ap, UploadStep::NONE, 0, window});
       const bool joining = t.kind == 'j' || std::string(t.body).find("first_setup") != std::string::npos;

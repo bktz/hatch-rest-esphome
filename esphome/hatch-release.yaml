@@ -113,6 +113,15 @@ update:
 # night and installs a newer firmware if there is one. The restart takes about half a minute; what was playing comes
 # back by itself afterwards.
 switch:
+# "Spoken messages" (the page's Settings, or Home Assistant): the Hatch says what a button on it has just done
+# (travel mode, Bluetooth mode, starting over, changes allowed). Off: only the set-up speaks.
+- platform: template
+  id: spoken_messages
+  name: Spoken Messages
+  icon: mdi:account-voice
+  entity_category: config
+  optimistic: true
+  restore_mode: RESTORE_DEFAULT_ON
 # Builds reach a Hatch with this on first.
 - platform: template
   id: early_updates
@@ -184,6 +193,7 @@ hatch_web:
   update_address_id: update_address
   optional_password: true
   voice_prompts: true
+  voice_switch_id: spoken_messages
   starter_ring: true
   forget_stock_data: true
   setup_ap: true
@@ -295,7 +305,7 @@ interval:
         static uint32_t down = 0;
         if (!id(btn_bottom).state) { down = 0; return; }
         if (down == 0) down = millis() | 1u;
-        if (millis() - down >= 10000) { down = 0; id(hatch_web_page).start_over(); }
+        if (millis() - down >= 10000) { down = 0; id(hatch_web_page).start_over(true); }
         return;
       }
       static uint32_t since = 0;
@@ -305,7 +315,7 @@ interval:
       if (since == 0) since = now | 1u;
       if (now - since < 1200) return;
       since = 0;
-      id(hatch_web_page).start_over();
+      id(hatch_web_page).start_over(true);
 # Shaking does nothing for now: the setting stays at "Off" (the motion sensor is then not read for it) and is not shown.
 select:
 - id: !extend shake_action

@@ -256,6 +256,9 @@ class Device {
   virtual std::string partitions() { return ""; }
   // The original firmware's namespace NVSC is still in the settings store (something of it, at least).
   virtual bool stock_identity() { return false; }
+  // "Spoken messages": -1 where the build has no spoken lines, else off (0) or on (1).
+  virtual int spoken() { return -1; }
+  virtual void set_spoken(bool) {}
   // Forget everything kept on the Hatch and restart it as new (only where the build offers it).
   virtual bool start_over_now() { return false; }
   // The firmware's own updates (where the build has them): what is known, look again, install the newer one.

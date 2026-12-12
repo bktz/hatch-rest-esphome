@@ -332,6 +332,9 @@ class FakeDevice : public Device {
     st.schedules.entries[index].skip = static_cast<uint8_t>(times); return true;
   }
   int loudest() override { return loud; }
+  int spoken_now{-1};   // -1: a build without spoken lines
+  int spoken() override { return spoken_now; }
+  void set_spoken(bool on) override { spoken_now = on ? 1 : 0; }
   bool set_loudest(int percent) override { loud = percent; return true; }
   int depth{80};
   int sound_depth() override { return depth; }

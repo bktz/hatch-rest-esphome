@@ -28,6 +28,9 @@ CONFIG_SCHEMA = cv.Schema({
     cv.Optional(CONF_SHOW_TEXT): cv.lambda_,
     # Give each new track's title to show_text (needs show_text).
     cv.Optional(CONF_SHOW_TITLES, default=False): cv.boolean,
+    # A lambda given `name` (std::string) that speaks the line of that name: bluetooth_on, bluetooth_off. Called
+    # only when the mode was switched with the button on the Hatch.
+    cv.Optional("say"): cv.lambda_,
 }).extend(cv.COMPONENT_SCHEMA)
 
 
@@ -41,6 +44,9 @@ async def to_code(config):
         show = await cg.process_lambda(config[CONF_SHOW_TEXT], [(cg.std_string.operator("const").operator("ref"), "text")], return_type=cg.void)
         cg.add(var.set_show_text(show))
     cg.add(var.set_show_titles(config[CONF_SHOW_TITLES]))
+    if "say" in config:
+        say = await cg.process_lambda(config["say"], [(cg.std_string.operator("const").operator("ref"), "name")], return_type=cg.void)
+        cg.add(var.set_say(say))
     # Classic Bluetooth only (the audio kind), no low-energy part, the host's memory in the external RAM first,
     # and the stack's own tables taken from the heap when it starts instead of sitting in memory in normal mode.
     esp32.include_builtin_idf_component("bt")

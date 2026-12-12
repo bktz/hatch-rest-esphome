@@ -117,7 +117,7 @@ static void on_phone_control(esp_avrc_tg_cb_event_t event, esp_avrc_tg_cb_param_
 // ---- the mode ----------------------------------------------------------------------------------------------
 void HatchBluetooth::setup() {
   instance = this;
-  this->mode_ = take(rtc_mode_note, esp_reset_reason() == ESP_RST_POWERON);
+  this->mode_ = take(rtc_mode_note, esp_reset_reason() == ESP_RST_POWERON, &this->by_button_);
   if (this->mode_ == Mode::NORMAL) {
     // Bluetooth will not be used until the next start: its reserved memory goes back to everything else.
     esp_bt_mem_release(ESP_BT_MODE_BTDM);
@@ -188,19 +188,26 @@ bool HatchBluetooth::start_bluetooth_() {
   ESP_LOGI(TAG, "Bluetooth speaker \"%s\" is on; Wi-Fi is off until the next start", this->name_.c_str());
   return true;
 }
-void HatchBluetooth::switch_mode() {
+void HatchBluetooth::switch_mode(bool by_button) {
   if (this->restart_pending_) return;
   // Not in the first seconds after a start: a finger still on the button from the switch that caused this start
   // must not switch straight back.
   if (millis() < SWITCH_GUARD_MS) return;
   if (this->mode_ == Mode::NORMAL) {
-    ask_for_bluetooth(rtc_mode_note);
+    ask_for_bluetooth(rtc_mode_note, by_button);
     if (this->show_) this->show_("bLUE");
     ESP_LOGI(TAG, "Restarting into Bluetooth mode");
   } else {
     forget(rtc_mode_note);
     if (this->show_) this->show_("HOME");
     ESP_LOGI(TAG, "Restarting into normal mode");
+    // Said before the restart, and only for the button (a phone still playing keeps the word unsaid).
+    if (by_button && this->say_) {
+      this->say_("bluetooth_off");
+      this->restart_pending_ = true;
+      this->restart_at_ms_ = millis() + 2200;
+      return;
+    }
   }
   this->restart_pending_ = true;
   this->restart_at_ms_ = millis() + 1500;  // long enough for the clock to show it
@@ -215,6 +222,8 @@ void HatchBluetooth::loop() {
   if (!this->shown_start_ && now - this->started_ms_ > 2500) {
     this->shown_start_ = true;
     if (this->show_) this->show_("bLUE");
+    // Said once, before a phone has connected: after that the speaker is the phone's.
+    if (this->by_button_ && this->say_ && !this->connected_.load()) this->say_("bluetooth_on");
   }
   if (this->running_) {
     // A phone has connected: remember it, so the next time Bluetooth mode starts the Hatch goes to it by itself.

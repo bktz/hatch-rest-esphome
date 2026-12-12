@@ -167,6 +167,7 @@ class Api {
   Reply op_local_controls_(const Ask &ask);
   Reply op_alarms_(const Ask &ask);
   Reply op_loudest_(const Ask &ask);
+  Reply op_spoken_(const Ask &ask);
   Reply op_light_depth_(const Ask &ask);
   Reply op_address_(const Ask &ask);
   Reply op_restart_(const Ask &ask);

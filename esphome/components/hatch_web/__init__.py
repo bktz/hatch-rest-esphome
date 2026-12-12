@@ -68,6 +68,8 @@ CONFIG_SCHEMA = cv.Schema({
     cv.Optional("starter_ring", default=False): cv.boolean,
     # Speak the set-up along (needs the sound source built with voice_prompts: true).
     cv.Optional("voice_prompts", default=False): cv.boolean,
+    # "Spoken messages": the switch that silences every line but the set-up's (voice.h). Without it they are on.
+    cv.Optional("voice_switch_id"): cv.use_id(cg.esphome_ns.namespace("switch_").class_("Switch")),
     cv.Optional(CONF_SETUP_AP, default=False): cv.boolean,
     # "generated": each unit makes its own set-up Wi-Fi password at its first start (8 digits, kept on the unit) and
     # scrolls it on its clock when the set-up is opened with the button: an image built once can go to anyone. The
@@ -145,6 +147,8 @@ async def to_code(config):
         cg.add(var.set_optional_password(True))
     if config["voice_prompts"]:
         cg.add(var.set_voice(True))
+    if "voice_switch_id" in config:
+        cg.add(var.set_voice_switch(await cg.get_variable(config["voice_switch_id"])))
     if config["starter_ring"]:
         cg.add(var.set_starter_ring(True))
     if config["forget_stock_data"]:

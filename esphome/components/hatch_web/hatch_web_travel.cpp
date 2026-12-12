@@ -62,11 +62,6 @@ void HatchWeb::travel_loop_() {
     this->travel_show_at_ = 0;
     if (this->travel_.on()) this->display_->show_text_overlay("trvL", 2000);
   }
-  if (this->volume_back_at_ != 0 && static_cast<int32_t>(now - this->volume_back_at_) >= 0 &&
-      this->player_->state != media_player::MEDIA_PLAYER_STATE_PLAYING) {
-    this->volume_back_at_ = 0;
-    this->player_->make_call().set_volume(this->volume_back_).perform();
-  }
   if (!this->travel_.capable() || this->radio_taken_) return;
   const uint32_t power_held = this->travel_power_->power_hold_at();
   if (power_held != 0 && now - power_held < 1500u) this->travel_.power_button();

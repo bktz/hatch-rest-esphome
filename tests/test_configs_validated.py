@@ -87,7 +87,7 @@ def test_travel_mode_is_wired_in_the_release_image(release):
     # Starting over is as it was: the Rest's ten seconds, and the Rest+'s power button with the bottom button; two
     # presses of the bottom button still show the address when not in travel mode.
     buttons = lambdas(release["binary_sensor"]) + lambdas(release.get("interval")) + lambdas(release.get("script"))
-    assert "if (millis() - down >= 10000) { down = 0; id(hatch_web_page).start_over(); }" in buttons
+    assert "if (millis() - down >= 10000) { down = 0; id(hatch_web_page).start_over(true); }" in buttons
     assert "const bool both = id(btn_bottom).state && held != 0 && now - held < 1500;" in buttons
     assert "id(hatch_web_page).open_setup();" in lambdas(entity(release, "binary_sensor", id="btn_bottom"))
 
@@ -130,6 +130,27 @@ def test_the_controller_is_given_the_clock_and_the_sensors_it_publishes(example)
     assert entity(example, "text_sensor", id="next_schedule")["device_class"] == "timestamp"
     assert entity(example, "text_sensor", id="turns_off")["device_class"] == "timestamp"
     assert "device_class" not in entity(example, "text_sensor", id="next_schedule_name")
+
+
+def test_spoken_messages_have_a_switch_and_only_a_button_makes_the_hatch_speak(release, bluetooth, example):
+    """The release image's "Spoken Messages" switch (on unless switched off, kept through a restart) is the one the
+    page's component asks; starting over speaks for the button hold and not for Home Assistant's action; the
+    Bluetooth build speaks for the three presses and not for Home Assistant's button."""
+    switch = entity(release, "switch", id="spoken_messages")
+    assert switch["name"] == "Spoken Messages" and switch["restore_mode"] == "RESTORE_DEFAULT_ON" and switch["optimistic"] is True
+    assert switch["entity_category"] == "config"
+    web = release["hatch_web"]
+    assert web["voice_prompts"] is True and web["voice_switch_id"] == "spoken_messages"
+    action = next(a for a in release["api"]["actions"] if a["action"] == "start_over")
+    assert "id(hatch_web_page).start_over();" in lambdas(action) and "start_over(true)" not in lambdas(action)
+    assert lambdas(release["binary_sensor"]).count("start_over(true)") + lambdas(release.get("interval")).count("start_over(true)") \
+        + lambdas(release.get("script")).count("start_over(true)") == 2
+    # Bluetooth mode's two lines go through the same rule (by a button), and only the three presses say "by a button".
+    mode = bluetooth["hatch_bluetooth"]
+    assert "id(hatch_web_page).say(name.c_str(), true);" in lambdas(mode["say"])
+    everything = lambdas(bluetooth)
+    assert everything.count("switch_mode(true)") == 1 and "switch_mode();" in lambdas(entity(bluetooth, "button", name="Bluetooth Speaker"))
+    assert "spoken_messages" not in str(example)
 
 
 def test_the_hatch_tells_home_assistant_its_address(release, bluetooth):
@@ -227,11 +248,11 @@ def test_the_bluetooth_build_is_the_release_image_with_the_speaker_mode_on_top(b
     assert "bluetooth_source" not in entity(release, "media_player", id="player")["media_pipeline"]["sources"]
     bottom = entity(bluetooth, "binary_sensor", id="btn_bottom")
     # Three quick presses (a hold of three seconds is travel mode's), never a hold; the lock stops the switch.
-    presses = [click for click in bottom["on_multi_click"] if "switch_mode()" in lambdas(click)]
+    presses = [click for click in bottom["on_multi_click"] if "switch_mode(true)" in lambdas(click)]
     assert len(presses) == 1
     downs = [step for step in presses[0]["timing"] if step["state"] is True]
     assert [(step["min_length"], step["max_length"]) for step in downs] == [("0ms", "600ms")] * 3
-    assert "if (!id(hatch_controller).get_child_lock()) id(hatch_bt).switch_mode();" in lambdas(presses[0])
+    assert "if (!id(hatch_controller).get_child_lock()) id(hatch_bt).switch_mode(true);" in lambdas(presses[0])
     # While the speaker has the radio: the page leaves the Wi-Fi alone, a firmware on trial waits, the nightly update
     # does not look.
     assert "if (id(hatch_bt).is_bluetooth()) id(hatch_web_page).set_radio_taken(true);" in lambdas(bluetooth["esphome"]["on_boot"])

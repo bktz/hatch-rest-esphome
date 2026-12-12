@@ -1,9 +1,9 @@
 # Spoken prompts
 
-The MP3 files here (the set-up prompts, and travel mode on and off) are compiled into a firmware that sets `voice_prompts: true` (see `scripts/build_voice.py`).
+The MP3 files here (the set-up prompts, starting over, travel mode and Bluetooth mode on and off, changes allowed) are compiled into a firmware that sets `voice_prompts: true` (see `scripts/build_voice.py`).
 Their words are in `lines.json`.
 
-They were made on 2026-12-05 (the two for travel mode on 2026-12-07) with Piper and its `en_US-ljspeech-medium` voice, which is trained on the LJ Speech
+They were made on 2026-12-05 (the two for travel mode on 2026-12-07; `ready` again and the five newest on 2026-12-12) with Piper and its `en_US-ljspeech-medium` voice, which is trained on the LJ Speech
 dataset (public domain). An earlier set from the `lessac` voice was replaced before any release: that voice's
 dataset is licensed for research only.
 

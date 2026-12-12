@@ -179,6 +179,7 @@ const Api::Op *Api::find_op_(const std::string &name) {
       {"sched_save", 0, &Api::op_sched_save_, nullptr},
       {"sched_skip", 0, &Api::op_sched_skip_, nullptr},
       {"loudest", 0, &Api::op_loudest_, nullptr},
+      {"spoken", 0, &Api::op_spoken_, nullptr},
       {"light_depth", 0, &Api::op_light_depth_, nullptr},
       {"sched_on", 0, &Api::op_sched_on_, nullptr},
       {"rec_delete", 0, &Api::op_recording_, nullptr},

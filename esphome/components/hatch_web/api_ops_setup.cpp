@@ -139,6 +139,14 @@ Reply Api::op_alarms_(const Ask &ask) {
   settings.alarms_enabled = doc["on"].as<bool>();
   return dev_.set_local_settings(settings) ? ok() : fail("The Hatch could not save the alarm setting", 500);
 }
+Reply Api::op_spoken_(const Ask &ask) {
+  using namespace internal;
+  JsonDocument &doc = ask.doc;
+  if (dev_.spoken() < 0) return fail("This Hatch has no spoken messages", 403);
+  if (!doc["on"].is<bool>()) return fail("Choose whether the Hatch speaks");
+  dev_.set_spoken(doc["on"].as<bool>());
+  return ok();
+}
 Reply Api::op_loudest_(const Ask &ask) {
   using namespace internal;
   JsonDocument &doc = ask.doc;

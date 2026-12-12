@@ -481,6 +481,19 @@ await section('a sound on repeat: no 22-second bar going round; "on repeat" on i
   ok(await p.locator('.prog').count() === 1, 'music on repeat keeps its position in the track');
   await p.unroute('**/api/state'); await doOp({ op: 'stop' }); await doOp({ op: 'timer', minutes: 0 }).catch(() => {});
 });
+await section('Settings, Sound and buttons: spoken messages can be switched off and on; a Hatch without them shows no switch', async () => {
+  await tap('[data-a="tab"][data-v="more"]'); await tap('[data-a="set"][data-v="sound"]');
+  const sw = p.locator('[data-a="spoken"]');
+  ok(await sw.count() === 1 && (await state()).spoken === true && /Spoken messages\s*On/.test(await txt()), 'the switch is there and on');
+  await tap('[data-a="spoken"]');
+  ok((await state()).spoken === false && /Spoken messages\s*Off/.test(await txt()), 'one tap: off on the Hatch and on the page');
+  await tap('[data-a="spoken"]');
+  ok((await state()).spoken === true, 'and on again');
+  await p.route('**/api/state', async (r) => { const res = await r.fetch(); const j = await res.json(); delete j.spoken; await r.fulfill({ response: res, json: j }); });
+  await look();
+  ok(!(await p.locator('[data-a="spoken"]').count()) && /Wake-up alarms/.test(await txt()), 'a Hatch that has no spoken lines: no switch');
+  await p.unroute('**/api/state'); await look(); await tap('[data-a="tab"][data-v="home"]');
+});
 await section('the battery in the top row: a bolt whenever the Hatch has power, full or not; none on battery', async () => {
   let power = { battery: 100, ext: false, wireless: true, charging: false };
   await p.route('**/api/state', async (r) => { const res = await r.fetch(); const j = await res.json(); j.power = power; await r.fulfill({ response: res, json: j }); });

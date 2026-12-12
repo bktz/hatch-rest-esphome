@@ -64,6 +64,7 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   explicit HatchWeb(web_server_base::WebServerBase *base) : base_(base) {}
   void setup() override;
   void loop() override;
+  void on_shutdown() override;
   void dump_config() override;
   float get_setup_priority() const override { return setup_priority::LATE; }
 
@@ -136,6 +137,11 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   void set_optional_password(bool v) { optional_password_ = v; }
   void set_forget_stock_data(bool v) { forget_stock_ = v; }
   void set_voice(bool v) { voice_ = v; }
+  void set_voice_switch(switch_::Switch *s) { voice_switch_ = s; }
+  // A spoken line (voice.h says when it is heard). by_button: someone pressed a button on the Hatch for it.
+  void say(const char *name, bool by_button) { this->say_(name, by_button); }
+  int spoken() override { return !voice_ || voice_switch_ == nullptr ? -1 : (voice_switch_->state ? 1 : 0); }
+  void set_spoken(bool on) override { if (voice_switch_ != nullptr) { if (on) voice_switch_->turn_on(); else voice_switch_->turn_off(); } }
   void set_starter_ring(bool v) { starter_ring_ = v; }
 #ifdef USE_HATCH_WEB_UPDATE
   void set_update(update::UpdateEntity *u) { updater_ = u; }
@@ -189,7 +195,8 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   std::string partitions() override;
   bool stock_identity() override;
   // Forgets everything kept on the Hatch and restarts it as new (the two-button hold; Home Assistant's action).
-  void start_over();
+  // by_button: the buttons were held for it (the page and Home Assistant ask without a word spoken).
+  void start_over(bool by_button = false);
   bool start_over_now() override { if (!optional_password_) return false; start_over(); return true; }
   bool first_login_required() override;
   bool set_browser_password(const std::string &password) override;
@@ -363,7 +370,10 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   access::Window window_;
   // A spoken prompt (hatch-voice://<name>), only while nothing else is playing.
   // keep_volume: the volume goes back to what it was once the words are out (a Hatch in use, not one being set up).
-  void say_(const char *name, bool keep_volume = false);
+  void say_(const char *name, bool by_button = false);
+  switch_::Switch *voice_switch_{nullptr};
+  uint32_t volume_back_at_{0};
+  float volume_back_{0};
   void starter_ring_once_();
   void forget_stock_data_();
 #ifdef HATCH_WEB_STOCK_SELFTEST
@@ -416,8 +426,7 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   // has_wifi() answers from while travel mode has taken the network away from ESPHome's Wi-Fi.
   std::string home_ssid_;
   bool travel_button_was_{false};
-  uint32_t travel_show_at_{0}, volume_back_at_{0};
-  float volume_back_{0};
+  uint32_t travel_show_at_{0};
   void read_home_();
   void travel_begin_();
   void travel_loop_();

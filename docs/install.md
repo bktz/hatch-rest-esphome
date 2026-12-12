@@ -57,7 +57,8 @@ The flasher's page takes you through the rest, one step at a time:
    clock shows `on`) and scan. Picking it shows its model, stock firmware and whether it can be installed.
 2. **Wi-Fi.** A Hatch that has never been set up in Hatch's app gets your network here.
 3. **Install.** About two minutes: the Hatch answers `OK`, fetches the time, downloads the firmware from your
-   computer (TCP 8000: allow the flasher if the firewall asks) and restarts.
+   computer (TCP 8000: allow the flasher if the firewall asks) and restarts. The page sounds two notes when it is
+   in; the Hatch then says that it is ready to set up.
 4. **Set it up.** The Hatch opens a Wi-Fi network called `hatch-xxxxxx`. Join it from a phone or the computer (no
    password), the set-up page opens (or go to `http://192.168.4.1`), pick your Wi-Fi and save. The page then finds
    the Hatch on your Wi-Fi by itself and gives you **Open its page**. More in [Your Hatch](your-hatch.md#set-up).

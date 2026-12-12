@@ -92,7 +92,8 @@ void HatchWeb::setup_loop_() {
     if (wifi::global_wifi_component->is_connected()) {
       this->join_pending_ = false;
       this->join_preference_.save(&tried);   // joined: the trial is over
-      this->say_("joined");
+      // No Home Assistant has found this Hatch: its address scrolls across the clock in a few seconds.
+      this->say_(this->address_at_start_ && !this->ha_seen_ ? "joined_address" : "joined");
     } else if (millis() > 75000u) {
       // Could not be joined: forget it and start again on the set-up Wi-Fi, where the page says which one it was.
       this->join_pending_ = false;
@@ -231,7 +232,9 @@ void HatchWeb::open_setup() {
   if (wifi != nullptr && !wifi->is_connected()) {
     const auto ip = wifi->wifi_soft_ap_ip();
     if (ip.is_set()) {
+      // Two presses of the bottom button on a Hatch that has a home Wi-Fi: its own network now takes changes.
       if (!this->has_wifi()) this->say_("ready");
+      else this->say_("changes_on", true);
       this->window_.open(millis());
       char text[network::IP_ADDRESS_BUFFER_SIZE];
       ip.str_to(text);

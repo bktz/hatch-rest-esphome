@@ -34,6 +34,7 @@ function more() {
       <div class="line"><span class="two">Lock by itself<small>${RULE.child_lock[c.child_lock.mode] || ""}</small></span><button class="small" data-a="controls" data-v="child_lock">Change</button></div></section>`;
   if (S.set === "sound") return `<section><div class="lbl">Loudest volume</div><div class="row">${I.vol}<input type="range" min="10" max="100" step="5" value="${held("loudest", s.loudest)}" style="--p:${held("loudest", s.loudest)}%" data-k="loudest" aria-label="Loudest volume"><span class="val">${held("loudest", s.loudest)}%</span></div>
       <div class="line"><span class="two">Wake-up alarms<small>${c.alarms_enabled ? "On" : "Paused"}</small></span>${toggle("alarms", c.alarms_enabled, "Wake-up alarms")}</div>
+      ${s.spoken !== undefined ? `<div class="line"><span class="two">Spoken messages<small>${s.spoken ? "On" : "Off"}</small></span>${toggle("spoken", s.spoken, "Spoken messages")}</div>` : ""}
       <div class="line"><span class="two">Night-light button<small>Saves the light as it is now</small></span><button class="small" data-a="night">Save</button></div>
       <div class="line"><span class="two">Sounds on the card<small>${S.files ? `${S.files.length} read` : "Not read yet"}</small></span><button class="small" data-a="readfiles" data-v="1">${S.reading ? "Reading…" : "Refresh"}</button></div>
       ${stockLines()}</section>`;

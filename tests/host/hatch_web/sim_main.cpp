@@ -13,6 +13,7 @@ using namespace esphome::hatch_web;
 
 int main() {
   FakeDevice dev;
+  dev.spoken_now = 1;   // a release image: it has spoken lines, and they are on
   Api api{dev};
   bool window = false;   // the bottom button's window for requests over the Hatch's own network
   std::string line;

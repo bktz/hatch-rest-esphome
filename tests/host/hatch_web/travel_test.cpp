@@ -1,6 +1,7 @@
 // Travel mode's decisions (esphome/components/hatch_web/travel.h): the bottom button's hold, the page's five minutes,
 // looking for the home network, and what is kept. Driven by tests/test_hatch_web.py.
 #include "travel.h"
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 
@@ -71,8 +72,18 @@ int main() {
     assert(run(u, now, 20000).empty() && !u.on() && u.button(false, now).empty());
     // On and off again inside the moment the radio waits: it never went off.
     assert(!hold(u, now, 3000).empty() && u.on());
-    assert(u.set(false, By::REQUEST, now) == (Acts{Act::SAVE, Act::SHOW_OFF, Act::SAY_OFF}));
+    assert(u.set(false, By::REQUEST, now) == (Acts{Act::SAVE, Act::SHOW_OFF}));
     assert(run(u, now, 5000).empty() && u.radio() == Radio::HOME);
+    {  // Said aloud only for the button: the page, Home Assistant and the Hatch itself switch it in silence.
+      for (const By by : {By::BUTTON, By::REQUEST, By::ITSELF}) {
+        Travel v;
+        v.begin(false, false, true, 0);
+        const Acts on = v.set(true, by, 100), off = v.set(false, by, 200);
+        const bool said_on = std::find(on.begin(), on.end(), Act::SAY_ON) != on.end(), said_off = std::find(off.begin(), off.end(), Act::SAY_OFF) != off.end();
+        assert(said_on == (by == By::BUTTON) && said_off == (by == By::BUTTON));
+        assert(on.size() >= 2 && on[0] == Act::SAVE && on[1] == Act::SHOW_ON && off[1] == Act::SHOW_OFF);
+      }
+    }
     std::printf("on and off: ok\n");
   }
   {  // A Hatch Rest has no travel mode: no hold, no request, and one kept by mistake is taken off again.
@@ -114,12 +125,12 @@ int main() {
     assert(run(t, now, 60000).empty() && t.radio() == Radio::OFF);
     // Off from the page while its network is open: answered first, then the Wi-Fi comes back.
     assert(hold(t, now, 200) == (Acts{Act::PAGE_OPEN, Act::SHOW_PAGE}));
-    assert(t.set(false, By::REQUEST, now) == (Acts{Act::SAVE, Act::SHOW_OFF, Act::SAY_OFF}));
+    assert(t.set(false, By::REQUEST, now) == (Acts{Act::SAVE, Act::SHOW_OFF}));
     assert(t.tick(now + 100, true, true).empty());
     now += SETTLE_MS;
     assert(t.tick(now, true, true) == Acts{Act::RADIO_ON} && t.radio() == Radio::HOME && !t.on());
     // A press right after switching on, before the radio has gone off, is left alone.
-    assert(t.set(true, By::REQUEST, now) == (Acts{Act::SAVE, Act::SHOW_ON, Act::SAY_ON}));
+    assert(t.set(true, By::REQUEST, now) == (Acts{Act::SAVE, Act::SHOW_ON}));
     assert(hold(t, now, 200).empty());
     std::printf("page: ok\n");
   }
@@ -159,7 +170,7 @@ int main() {
     assert(t.looked(true, now) == (Acts{Act::SAVE, Act::SHOW_OFF, Act::RADIO_ON}) && !t.on() && !t.armed() && t.radio() == Radio::HOME);
     assert(run(t, now, 10 * 60 * 1000, true).empty());
     // Switched on again: not armed any more.
-    assert(t.set(true, By::REQUEST, now).size() == 3 && !t.armed());
+    assert(t.set(true, By::REQUEST, now).size() == 2 && !t.armed());
     assert(run(t, now, SETTLE_MS + 100, true) == Acts{Act::RADIO_OFF});
     assert(run(t, now, LOOK_FIRST_MS + 100, true) == Acts{Act::LOOK});
     assert(t.looked(true, now).empty() && t.on());
@@ -185,11 +196,11 @@ int main() {
     assert(k.begin(true, true, true, now) == Acts{Act::SHOW_ON});
     assert(hold(k, now, 3200).empty() && k.on() && k.armed() && k.radio() == Radio::OFF);
     assert(hold(k, now, 300) == (Acts{Act::PAGE_OPEN, Act::SHOW_PAGE}));
-    assert(k.set(false, By::REQUEST, now) == (Acts{Act::SAVE, Act::SHOW_OFF, Act::SAY_OFF}) && !k.on());
+    assert(k.set(false, By::REQUEST, now) == (Acts{Act::SAVE, Act::SHOW_OFF}) && !k.on());
     Travel r;
     now = 50;
     r.begin(false, false, true, now);
-    assert(r.set(true, By::REQUEST, now) == (Acts{Act::SAVE, Act::SHOW_ON, Act::SAY_ON}));
+    assert(r.set(true, By::REQUEST, now) == (Acts{Act::SAVE, Act::SHOW_ON}));
     // Once over it stays over: a start counted from just before the millisecond count wraps.
     Travel w;
     now = 0xFFFFFFF0u;

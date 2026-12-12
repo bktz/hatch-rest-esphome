@@ -4,6 +4,7 @@ import shutil
 import subprocess
 
 import pytest
+import json
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -453,7 +454,7 @@ def test_travel_mode_on_the_hatch():
     # Travel mode leaves with a restart, every time: the radio is not handed back to ESPHome's Wi-Fi mid-run.
     leave = src[src.index("void HatchWeb::travel_radio_on_()"):src.index("void HatchWeb::travel_page_open_()")]
     assert "this->restart_at_ =" in leave and "enable()" not in leave and "clear_sta()" not in leave
-    over = src[src.index("void HatchWeb::start_over()"):src.index("std::string HatchWeb::partitions()")]
+    over = src[src.index("void HatchWeb::start_over(bool by_button)"):src.index("std::string HatchWeb::partitions()")]
     assert over.index("global_preferences->reset();") < over.index("this->travel_.forget();")
     radio = src[src.index("void HatchWeb::travel_radio_off_()"):src.index("TravelNow HatchWeb::travel_now()")]
     assert "wifi->disable();" in radio and "wifi->enable();" in radio and "esp_wifi_set_mode(WIFI_MODE_AP)" in radio
@@ -508,6 +509,50 @@ def test_the_page_in_a_browser(tmp_path):
     assert done.returncode == 0 and "ALL OK" in done.stdout, "\n".join(table + failed) or (done.stdout[-1500:] + done.stderr[-1500:])
 
 
+def test_the_hatch_speaks_only_while_it_is_set_up_or_for_a_button_on_it(tmp_path):
+    """A Hatch stands in a bedroom: it speaks its set-up lines, and otherwise only in answer to a button on the Hatch
+    itself with "Spoken messages" on; never over something that plays, never for the page, Home Assistant, a schedule
+    or a time limit. The rule is run; the device's code is read for who is said to have pressed a button."""
+    exe = tmp_path / "voice_test"
+    subprocess.run([shutil.which("c++"), "-std=c++20", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "esphome/components/hatch_web"),
+                    str(ROOT / "tests/host/hatch_web/voice_test.cpp"), "-o", str(exe)], check=True)
+    assert "voice ok" in subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout
+    web = ROOT / "esphome/components/hatch_web"
+    src = (web / "hatch_web.cpp").read_text()
+    say = src[src.index("void HatchWeb::say_(const char *name, bool by_button) {"):src.index("void HatchWeb::on_shutdown()")]
+    # One way to the speaker, and the rule stands in front of it.
+    assert say.index("if (!voice::may_say(name, by_button, spoken_on,") < say.index("make_call()") and say.count("set_media_url") == 1
+    assert sum(text.count('"hatch-voice://"') for text in (f.read_text() for f in web.glob("*.cpp"))) == 1
+    # Every line that is not the set-up's, and who is named as its cause: only these three are a button's.
+    said = {}
+    for part in web.glob("*.cpp"):
+        for call in re.findall(r'this->say_\(("[a-z_]+"(?:, [a-z_]+)?)\)', part.read_text()):
+            name, _, by = call.partition(", ")
+            said[name.strip('"')] = by
+    assert said == {"saved": "", "ready": "", "new": "by_button", "travel_on": "true", "travel_off": "true", "changes_on": "true"}
+    # (Travel mode's two come only from travel.h's button branch, which travel_test.cpp runs; "joined", "joined_address"
+    # and "failed" are picked by a condition and are the set-up's.)
+    assert 'this->say_(this->address_at_start_ && !this->ha_seen_ ? "joined_address" : "joined");' in (web / "hatch_web_setup.cpp").read_text()
+    assert 'this->say_(this->join_failed_.empty() ? "ready" : "failed");' in (web / "hatch_web_setup.cpp").read_text()
+    # Two presses of the bottom button: "ready" only on a Hatch with no home Wi-Fi.
+    opened = (web / "hatch_web_setup.cpp").read_text()
+    assert 'if (!this->has_wifi()) this->say_("ready");\n      else this->say_("changes_on", true);' in opened
+    # The Hatch's own volume comes back after a line, and before a restart that falls inside it.
+    assert "this->volume_back_at_ = (millis() + 3500u) | 1u;" in say
+    shut = src[src.index("void HatchWeb::on_shutdown() {"):src.index("void HatchWeb::start_over(bool by_button) {")]
+    assert "set_volume(this->volume_back_)" in shut
+    # Each line has its recording, and the recordings in the image are the ones in the folder.
+    lines = json.loads((ROOT / "esphome/components/sd_cache/voice/lines.json").read_text())
+    assert set(lines) >= set(said) | {"joined", "joined_address", "failed", "bluetooth_on", "bluetooth_off"}
+    for clip in lines:
+        assert (ROOT / f"esphome/components/sd_cache/voice/{clip}.mp3").stat().st_size > 1000, clip
+    assert subprocess.run(["python3", str(ROOT / "scripts/build_voice.py"), "--check"]).returncode == 0
+    # The switch reaches the page as state "spoken" and request "spoken"; a build without one shows no switch.
+    assert 'if (const int spoken = dev_.spoken(); spoken >= 0) doc["spoken"] = spoken != 0;' in (web / "api_state.cpp").read_text()
+    page = page_source()
+    assert 's.spoken !== undefined ?' in page and 'act("spoken", { on: !S.s.spoken }' in page
+
+
 def test_what_the_original_firmware_kept_stays_through_a_start(tmp_path):
     """What the original firmware kept in the settings store stays through ordinary starts. Starting over forgets a
     household's keys in its namespace NVSC (networks, time zone, night light, display) and leaves the rest of it:
@@ -519,7 +564,7 @@ def test_what_the_original_firmware_kept_stays_through_a_start(tmp_path):
     src = (ROOT / "esphome/components/hatch_web/hatch_web.cpp").read_text()
     setup = src[src.index("void HatchWeb::setup()"):src.index("void HatchWeb::dump_config()")]
     assert "forget_stock_data_" not in setup.replace("#ifdef HATCH_WEB_STOCK_SELFTEST\n  this->stock_selftest_();\n#endif", "")
-    over = src[src.index("void HatchWeb::start_over() {"):src.index("bool HatchWeb::stock_identity()")]
+    over = src[src.index("void HatchWeb::start_over(bool by_button) {"):src.index("bool HatchWeb::stock_identity()")]
     assert "if (this->forget_stock_) this->forget_stock_data_();" in over
     forget = src[src.index("void HatchWeb::forget_stock_data_() {"):src.index("#ifdef HATCH_WEB_STOCK_SELFTEST\n// A check")]
     # The other namespaces go whole; this one is never erased whole, only through the list.
@@ -539,7 +584,7 @@ def test_a_restart_waits_for_the_bottom_button_to_be_let_go(tmp_path):
                     str(ROOT / "tests/host/hatch_web/restart_gate_test.cpp"), "-o", str(exe)], check=True)
     assert "restart gate ok" in subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout
     src = (ROOT / "esphome/components/hatch_web/hatch_web.cpp").read_text()
-    loop = src[src.index("void HatchWeb::loop()"):src.index("void HatchWeb::start_over()")]
+    loop = src[src.index("void HatchWeb::loop()"):src.index("void HatchWeb::start_over(bool by_button)")]
     assert "restart_now(millis(), this->start_over_at_, button_down)" in loop
     assert "restart_now(millis(), this->restart_at_, button_down)" in loop
     assert loop.count("App.safe_reboot();") == 2

@@ -118,8 +118,9 @@ class Travel {
     misses_ = 0;
     change_ = true;
     change_at_ = now;
+    // Said aloud only for the button on the Hatch: the page, Home Assistant and the Hatch itself switch it in silence.
+    if (by != By::BUTTON) return {Act::SAVE, on ? Act::SHOW_ON : Act::SHOW_OFF};
     if (on) return {Act::SAVE, Act::SHOW_ON, Act::SAY_ON};
-    if (by == By::ITSELF) return {Act::SAVE, Act::SHOW_OFF};   // nobody asked: nothing is said aloud
     return {Act::SAVE, Act::SHOW_OFF, Act::SAY_OFF};
   }
   // Start over: everything kept is being erased.
