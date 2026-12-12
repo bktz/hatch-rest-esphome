@@ -28,6 +28,7 @@ svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .danger{color:var(--bad)}
 .warn{background:#2a2a1c;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px;display:flex;flex-direction:column;gap:10px}.warn.bad{background:#3a1d22}
 .nowp{background:var(--card);border-radius:16px;padding:10px 10px 6px;margin-bottom:8px}.nowp .prog{margin:0}
+.nowp.track{display:flex;align-items:center;gap:10px;padding:10px 12px}.nowp.track svg{flex:none;width:20px;height:20px;color:var(--mute)}.nowp.track span{min-width:0;display:flex;flex-direction:column;gap:2px}.nowp.track b{font-size:15px;overflow-wrap:anywhere}.nowp.track small{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
 .lamp{width:34px;height:34px;border-radius:50%;background:var(--raise);flex:none}.lamp.lit{background:var(--c);box-shadow:0 0 16px 1px var(--c)}
 .dn{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}.dn b{font-weight:650}.dn b,.dn small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dn small,.txt small{font-size:13px;color:var(--mute)}
 .prog{flex:1 0 100%;display:flex;align-items:center;gap:10px;padding:0 4px 2px;margin-top:-4px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}.prog input{flex:1;height:28px}.prog .pos{min-width:2.4em}

@@ -8,8 +8,8 @@ const toggle = (a, on, label, extra = "") => `<button class="sw-t ${on ? "on" : 
 function soundNow() {
   const s = S.s.sound;
   if (s.state === "idle") return "";
-  // Music from another app: its track where the app names it.
-  return s.uri ? entryOf(s.uri).name : s.title ? [s.title, s.artist].filter(Boolean).join(" · ") : "Playing from another app";
+  // Music from another app: its track where the app names it (the artist stands in the row under the top row).
+  return s.uri ? entryOf(s.uri).name : s.title || "Playing from another app";
 }
 function progress() {
   const s = S.s.sound;
@@ -32,6 +32,8 @@ function nowText() {
 function nowBar() {
   const s = S.s, sn = s.sound, snd = soundNow();
   const rep = snd && sn.loop && sn.uri && ![2, 3, 4, REC].includes(entryOf(sn.uri, (D.dirs.find(([d]) => sn.uri.startsWith(LIB + d + "/")) || [])[1]).kind), pr = snd && !rep ? progress() : null;
+  // Music from another app: the track in full, which the top row has no room for.
+  if (snd && !sn.uri && sn.title) return `<div class="nowp track">${I.note}<span><b>${esc(sn.title)}</b>${sn.artist ? `<small>${esc(sn.artist)}</small>` : ""}</span></div>`;
   return pr ? `<div class="nowp"><div class="prog"><span class="pos">${fmtClock(pr.pos)}</span><input type="range" min="0" max="${Math.round(pr.dur)}" step="1" value="${Math.round(pr.pos)}" style="--p:${(100 * pr.pos) / pr.dur}%" data-k="seek" aria-label="Position in the track"><span>${fmtClock(pr.dur)}</span></div></div>` : "";
 }
 // Under the top row, on every screen: a routine's step, a snoozed alarm, and the timer once its button is tapped.

@@ -481,16 +481,18 @@ await section('a sound on repeat: no 22-second bar going round; "on repeat" on i
   ok(await p.locator('.prog').count() === 1, 'music on repeat keeps its position in the track');
   await p.unroute('**/api/state'); await doOp({ op: 'stop' }); await doOp({ op: 'timer', minutes: 0 }).catch(() => {});
 });
-await section('music from another app: the track it names in the top row; "Playing from another app" when it names none', async () => {
-  await simSet('music?title=' + encodeURIComponent('Clair de <b>lune</b>') + '&artist=' + encodeURIComponent('Claude Debussy')); await look();
-  ok((await txt('.now')).includes('Clair de <b>lune</b> · Claude Debussy'), 'the title and the artist stand in the top row', (await txt('.now')).replace(/\n/g, ' '));
-  ok(!(await p.locator('.now b').count()), 'markup in a title is shown as text');
+await section('music from another app: the track it names, in the top row and in full under it; "Playing from another app" when it names none', async () => {
+  await simSet('music?title=' + encodeURIComponent('Clair de <b>lune</b>, L. 32 (from the Suite bergamasque, third movement)') + '&artist=' + encodeURIComponent('Claude Debussy')); await look();
+  ok((await txt('.now')).includes('Clair de <b>lune</b>'), 'the title stands in the top row', (await txt('.now')).replace(/\n/g, ' '));
+  ok((await txt('.nowp.track b')) === 'Clair de <b>lune</b>, L. 32 (from the Suite bergamasque, third movement)' && (await txt('.nowp.track small')) === 'Claude Debussy', 'the title in full and the artist stand in a row of their own', (await txt('.nowp.track')).replace(/\n/g, ' | '));
+  ok(!(await p.locator('.now b, .nowp.track b b').count()), 'markup in a title is shown as text');
+  ok(!(await overflow()), 'a long title does not widen the page');
   await simSet('music?title=' + encodeURIComponent('Weightless')); await look();
-  ok(/Weightless \d+%/.test(await txt('.now')), 'a title alone, with the volume after it', (await txt('.now')).replace(/\n/g, ' '));
+  ok(/Weightless \d+%/.test(await txt('.now')) && !(await p.locator('.nowp.track small').count()), 'a title alone, with the volume after it', (await txt('.now')).replace(/\n/g, ' '));
   await simSet('music'); await look();
-  ok((await txt('.now')).includes('Playing from another app'), 'no track named: "Playing from another app"');
+  ok((await txt('.now')).includes('Playing from another app') && !(await p.locator('.nowp.track').count()), 'no track named: "Playing from another app", and no row');
   await simSet('music?on=0'); await look();
-  ok(!/Weightless|another app/.test(await txt('.now')), 'nothing of it once the music stops');
+  ok(!/Weightless|another app/.test(await txt('.now')) && !(await p.locator('.nowp.track').count()), 'nothing of it once the music stops');
 });
 await section('pictures and titles from the card\'s catalogue: none offline, shown when it is reached', async () => {
   await tap('[data-a="tab"][data-v="play"]'); await sleep(1500);
