@@ -135,6 +135,8 @@ through actions (`hatch-plus-web.yaml`; each gives a reply, so they are called w
 
 A save stores values: nothing is lit or played. The answers are the page's, byte for byte.
 
+Every request with its fields, the lists' fields and scripts to copy: [another card or an automation](requests.md).
+
 **Next Schedule** and **Turns Off** are timestamps for dashboards and automations (when the next schedule starts,
 when what is on ends), and two buttons start or skip the next schedule:
 [entities](rest-plus-2-esphome.md#more-entities-and-actions).

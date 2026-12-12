@@ -26,6 +26,7 @@ over Bluetooth without opening the unit.
 | Put it on a stock Hatch | [Installing on a stock Hatch](docs/install.md) |
 | Use a Hatch that runs it | [Your Hatch](docs/your-hatch.md) |
 | Ask something first | [Questions](docs/faq.md) |
+| Work it from a card or an automation of your own | [Requests and entities](docs/requests.md) |
 | Build or publish the firmware | [Building and releasing](docs/release.md), [esphome/README.md](esphome/README.md) |
 
 ## Home Assistant

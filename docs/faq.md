@@ -19,7 +19,8 @@ on a dashboard; the Hatch's own page has the same.
 **Does it play from Music Assistant?**
 Yes. A Sendspin player is built in: Music Assistant finds the Hatch by itself, and Spotify, AirPlay and web radio
 play through it. There is one volume: Music Assistant's slider for the Hatch and the Hatch's own volume move
-together, and with Music Assistant's Spotify Connect the slider in the Spotify app is that same volume.
+together. For the slider in the Spotify app to be that same volume, set "Spotify app volume behavior" to "Sync
+Spotify app volume" in the settings of Music Assistant's Spotify Connect.
 
 **Does the Hatch app still work with it?**
 No. With this firmware on it the Hatch is out of Hatch's account and cloud.
