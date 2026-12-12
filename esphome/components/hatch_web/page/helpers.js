@@ -9,8 +9,8 @@ const svg = (d, f) => `<svg viewBox="0 0 24 24" aria-hidden="true"${f ? ' class=
 const battSvg = (pct, bolt) => { const n = Math.round(pct), wide = n > 99, x = bolt ? (wide ? 11.4 : 11) : 14; return `<svg class="bat" viewBox="0 0 31 15" aria-hidden="true"><rect class="bo" width="28" height="15" rx="4.6"/><svg width="${((28 * Math.max(8, Math.min(100, pct))) / 100).toFixed(1)}" height="15"><rect class="lv" width="28" height="15" rx="4.6"/></svg><rect class="bn" x="29.2" y="4.6" width="1.8" height="5.8" rx=".9"/><text x="${x}" y="11.3"${bolt && wide ? ' class="s"' : ""}>${n}</text>${bolt ? `<path class="bz" d="M${wide ? 23.6 : 22.4} 2.6l-3.5 5.6h2.5l-.9 4.2 3.7-5.8h-2.6z"/>` : ""}</svg>`; };
 // "about 40 min", "about 6 h 30 min": an estimate is not told to the minute.
 const fmtAbout = (min) => { const m = min < 90 ? Math.max(5, Math.round(min / 5) * 5) : Math.round(min / 30) * 30; return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`; };
-// The header shows the level always, green while the Hatch has power; Settings says which, and while it charges how
-// long a full charge is away (the Hatch's estimate).
+// The header shows the level always, green and with a bolt while the Hatch has power (full or not, as a phone
+// does); Settings says which, and while it charges how long a full charge is away (the Hatch's estimate).
 function powerOf(s) {
   const p = s.power || {}, n = p.battery;
   if (n == null) return null;
@@ -18,7 +18,7 @@ function powerOf(s) {
   if (p.ext || p.wireless) S.powerAt = Date.now();
   const on = !!(p.ext || p.wireless) || Date.now() - (S.powerAt || 0) < 30000;
   const more = p.full_min > 0 ? `Full in about ${fmtAbout(p.full_min)}` : on && p.charging === false && n < 100 ? "Not charging" : "";
-  return { icon: battSvg(n, p.charging === true || (on && p.charging === undefined)), text: `${p.ext ? "Plugged in" : p.wireless ? "On its base" : on ? "On power" : "On battery"} · ${n}%`, more, short: `${n}%`, low: !on && n <= 20, chg: on };
+  return { icon: battSvg(n, on), text: `${p.ext ? "Plugged in" : p.wireless ? "On its base" : on ? "On power" : "On battery"} · ${n}%`, more, short: `${n}%`, low: !on && n <= 20, chg: on };
 }
 const I = {
   mic: svg("M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z|M5 11a7 7 0 0 0 14 0|M12 18v3"),

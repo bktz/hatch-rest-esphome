@@ -481,6 +481,17 @@ await section('a sound on repeat: no 22-second bar going round; "on repeat" on i
   ok(await p.locator('.prog').count() === 1, 'music on repeat keeps its position in the track');
   await p.unroute('**/api/state'); await doOp({ op: 'stop' }); await doOp({ op: 'timer', minutes: 0 }).catch(() => {});
 });
+await section('the battery in the top row: a bolt whenever the Hatch has power, full or not; none on battery', async () => {
+  let power = { battery: 100, ext: false, wireless: true, charging: false };
+  await p.route('**/api/state', async (r) => { const res = await r.fetch(); const j = await res.json(); j.power = power; await r.fulfill({ response: res, json: j }); });
+  await look();
+  ok(await p.locator('.top .bat .bz').count() === 1 && (await p.locator('.top .bat text').textContent()) === '100', 'full on its base, the charger at rest: the bolt is there');
+  power = { battery: 58, ext: true, wireless: false, charging: true }; await look();
+  ok(await p.locator('.top .bat .bz').count() === 1, 'charging from a cable: the bolt');
+  power = { battery: 58, ext: false, wireless: false, charging: false }; await p.evaluate(() => { S.powerAt = 0; }); await look();
+  ok(!(await p.locator('.top .bat .bz').count()) && (await p.locator('.top .bat text').textContent()) === '58', 'on battery: no bolt');
+  await p.unroute('**/api/state'); await look();
+});
 await section('music from another app: the track it names, in the top row and in full under it; "Playing from another app" when it names none', async () => {
   await simSet('music?title=' + encodeURIComponent('Clair de <b>lune</b>, L. 32 (from the Suite bergamasque, third movement)') + '&artist=' + encodeURIComponent('Claude Debussy')); await look();
   ok((await txt('.now')).includes('Clair de <b>lune</b>'), 'the title stands in the top row', (await txt('.now')).replace(/\n/g, ' '));
