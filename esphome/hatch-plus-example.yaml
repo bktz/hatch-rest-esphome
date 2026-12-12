@@ -1220,6 +1220,12 @@ text_sensor:
     name: Restart Reason
     icon: mdi:restart-alert
     entity_category: diagnostic
+# The address the Hatch has on the network: Home Assistant's card links it to the Hatch's own page (Settings, About).
+- platform: wifi_info
+  ip_address:
+    name: IP Address
+    icon: mdi:ip-network
+    entity_category: diagnostic
 # Which motion sensor this board has: "DA213 at 0x27", or "MSA311 at 0x62" on hardware 8.0.1.
 - platform: template
   name: Motion Sensor Part

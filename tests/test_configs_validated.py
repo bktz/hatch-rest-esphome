@@ -132,6 +132,13 @@ def test_the_controller_is_given_the_clock_and_the_sensors_it_publishes(example)
     assert "device_class" not in entity(example, "text_sensor", id="next_schedule_name")
 
 
+def test_the_hatch_tells_home_assistant_its_address(release, bluetooth):
+    """Home Assistant's card links a Hatch's address to the Hatch's own page: the entity it reads is "IP Address"."""
+    for config in (release, bluetooth):
+        found = [e["ip_address"] for e in config["text_sensor"] if e.get("platform") == "wifi_info" and "ip_address" in e]
+        assert len(found) == 1 and found[0]["name"] == "IP Address" and found[0]["entity_category"] == "diagnostic"
+
+
 def test_the_player_reports_where_it_is_and_can_be_moved(example):
     seek = action(example, "media_seek")
     assert "id(sd_cache_source).seek(" in lambdas(seek)
