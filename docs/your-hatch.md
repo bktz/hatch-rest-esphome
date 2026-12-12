@@ -57,7 +57,7 @@ minutes. Updates, starting over, the page password and recordings are taken only
   [Hatch card](https://github.com/redi2001/hatch-rest-card) reads and saves the touch ring and schedules on the
   Hatch.
 - **Music Assistant** (optional) finds it by itself as a Sendspin player: Spotify, AirPlay and web radio play
-  through the Hatch.
+  through the Hatch, and the Hatch's page shows the track's title and artist.
 
   [![Add the Hatch to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=esphome)
 

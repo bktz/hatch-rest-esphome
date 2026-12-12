@@ -26,7 +26,8 @@ Hatch's IP address, its name, `<name>.local`, or a name a home router gives it (
 
 The top row of every screen says what is on now (tap it for the light and sound), with a timer (15 to 120 minutes)
 and a power button that turns everything off while something is on. On a Rest+ it shows the battery level, green
-while the Hatch has power; Settings, About says how long a full charge is away while it charges (an estimate).
+with a bolt while the Hatch has power; Settings, About says how long a full charge is away while it charges (an
+estimate).
 
 **My recordings.** A group in the sound list. An MP3 or WAV goes up as it is (up to 50 MB). Anything else the
 browser can play, a phone's voice memo or a video's sound included, is converted in the browser to a 16 kHz mono WAV
@@ -52,7 +53,8 @@ Touch-ring items and schedules:
   marked as alarms.
 - After a restart or a power cut an eligible routine comes back at its step and card playback position, and ends
   at its own end time.
-- Spotify and AirPlay come through Music Assistant: the Hatch is a Sendspin player, which it finds by itself.
+- Spotify and AirPlay come through Music Assistant: the Hatch is a Sendspin player, which it finds by itself. While
+  it plays, the top row shows the track's title and a row under it the title and the artist.
 
 ## Set-up and sign-in
 
