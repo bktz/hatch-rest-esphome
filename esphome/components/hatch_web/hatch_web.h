@@ -366,6 +366,9 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   void say_(const char *name, bool keep_volume = false);
   void starter_ring_once_();
   void forget_stock_data_();
+#ifdef HATCH_WEB_STOCK_SELFTEST
+  void stock_selftest_();
+#endif
 #ifdef USE_HATCH_WEB_UPDATE
   update::UpdateEntity *updater_{nullptr};
   Component *update_component_{nullptr};

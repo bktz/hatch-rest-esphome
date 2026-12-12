@@ -97,8 +97,9 @@ An update address of your own must start with `https://`.
 
 Rest+: hold the power button and the two-arrows button together about 6 seconds, until it says "Starting over".
 Rest: hold the two-arrows button 10 seconds. Or Settings, Start over. This wipes the Wi-Fi, favorites, schedules and
-settings. It does not touch the card: the sounds and your own recordings stay. Before giving the Hatch to someone
-else, delete your recordings (My recordings on its page), then start over.
+settings, and the Wi-Fi and settings the original Hatch firmware had saved. It does not touch the card: the sounds
+and your own recordings stay. Before giving the Hatch to someone else, delete your recordings (My recordings on its
+page), then start over.
 
 ## Trouble
 

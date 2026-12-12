@@ -508,16 +508,26 @@ def test_the_page_in_a_browser(tmp_path):
     assert done.returncode == 0 and "ALL OK" in done.stdout, "\n".join(table + failed) or (done.stdout[-1500:] + done.stderr[-1500:])
 
 
-def test_what_the_original_firmware_kept_stays_through_a_start():
-    """What the original firmware kept in the settings store stays through ordinary starts. Starting over forgets the
-    original's Wi-Fi and settings and keeps its namespace NVSC."""
+def test_what_the_original_firmware_kept_stays_through_a_start(tmp_path):
+    """What the original firmware kept in the settings store stays through ordinary starts. Starting over forgets a
+    household's keys in its namespace NVSC (networks, time zone, night light, display) and leaves the rest of it:
+    the pure routine is run against a pretend store; the device's code is read for where it is called."""
+    exe = tmp_path / "stock_store_test"
+    subprocess.run([shutil.which("c++"), "-std=c++20", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "esphome/components/hatch_web"),
+                    str(ROOT / "tests/host/hatch_web/stock_store_test.cpp"), "-o", str(exe)], check=True)
+    assert "stock store ok" in subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout
     src = (ROOT / "esphome/components/hatch_web/hatch_web.cpp").read_text()
-    setup = src[src.index("void HatchWeb::setup()"):src.index("void HatchWeb::loop()")]
-    assert "forget_stock_data_" not in setup
+    setup = src[src.index("void HatchWeb::setup()"):src.index("void HatchWeb::dump_config()")]
+    assert "forget_stock_data_" not in setup.replace("#ifdef HATCH_WEB_STOCK_SELFTEST\n  this->stock_selftest_();\n#endif", "")
     over = src[src.index("void HatchWeb::start_over() {"):src.index("bool HatchWeb::stock_identity()")]
     assert "if (this->forget_stock_) this->forget_stock_data_();" in over
-    forget = src[src.index("void HatchWeb::forget_stock_data_() {"):]
-    assert 'ns != "esphome" && ns != "phy" && ns != STOCK_IDENTITY' in forget and 'STOCK_IDENTITY = "NVSC"' in src
+    forget = src[src.index("void HatchWeb::forget_stock_data_() {"):src.index("#ifdef HATCH_WEB_STOCK_SELFTEST\n// A check")]
+    # The other namespaces go whole; this one is never erased whole, only through the list.
+    assert 'ns != "esphome" && ns != "phy" && ns != stock::NAMESPACE' in forget
+    assert forget.count("nvs_erase_all") == 1 and "stock::forget_household(keys)" in forget and "this->stock_identity() && nvs_open(stock::NAMESPACE" in forget
+    # The check that writes made-up keys is in no shipped build.
+    for config in (ROOT / "esphome").glob("*.yaml"):
+        assert "HATCH_WEB_STOCK_SELFTEST" not in config.read_text(), config.name
     assert 'doc["stock_identity"] = dev_.stock_identity();' in (ROOT / "esphome/components/hatch_web/api_state.cpp").read_text()
 
 

@@ -3,6 +3,7 @@
 // answered from), hatch_web_setup.cpp (the Hatch's own Wi-Fi and the first set-up), hatch_web_travel.cpp (travel mode).
 #include "hatch_web.h"
 #include "restart_gate.h"
+#include "stock_store.h"
 #ifdef USE_ESP32
 
 #include "page_gz.h"
@@ -80,6 +81,9 @@ void HatchWeb::setup() {
   }
   this->base_->init();
   this->base_->add_handler(this);
+#ifdef HATCH_WEB_STOCK_SELFTEST
+  this->stock_selftest_();
+#endif
 }
 
 void HatchWeb::dump_config() {
@@ -232,16 +236,22 @@ void HatchWeb::start_over() {
   this->display_->show_text_overlay("nEW", 0);
   this->start_over_at_ = (millis() + (this->voice_ ? 2500u : 1500u)) | 1u;
 }
-// Starting over also forgets what the original firmware kept in the settings store (its Wi-Fi name and password, its
-// settings): a Hatch handed on carries nobody's network. NOT the original's namespace NVSC: it holds nothing of a
-// household's, and nothing here can make it again. Nothing of the original's is touched at an ordinary start.
-static constexpr const char *STOCK_IDENTITY = "NVSC";
+// Starting over also forgets what the original firmware kept in the settings store: a Hatch handed on carries
+// nobody's network. Every namespace of the original's but NVSC is erased whole; in NVSC only the household's keys
+// (stock_store.h: its networks, time zone, night light, display), so that who the Hatch is to its maker's service
+// stays: nothing here can make that again. Nothing of the original's is touched at an ordinary start.
 bool HatchWeb::stock_identity() {
   nvs_iterator_t it = nullptr;
-  const bool there = nvs_entry_find(NVS_DEFAULT_PART_NAME, STOCK_IDENTITY, NVS_TYPE_ANY, &it) == ESP_OK;
+  const bool there = nvs_entry_find(NVS_DEFAULT_PART_NAME, stock::NAMESPACE, NVS_TYPE_ANY, &it) == ESP_OK;
   nvs_release_iterator(it);
   return there;
 }
+namespace {
+struct StockKeys {
+  nvs_handle_t handle;
+  bool erase(const char *key) { return nvs_erase_key(handle, key) == ESP_OK; }
+};
+}  // namespace
 void HatchWeb::forget_stock_data_() {
   std::vector<std::string> names;
   nvs_iterator_t it = nullptr;
@@ -250,7 +260,7 @@ void HatchWeb::forget_stock_data_() {
     nvs_entry_info_t info;
     nvs_entry_info(it, &info);
     const std::string ns = info.namespace_name;
-    if (ns != "esphome" && ns != "phy" && ns != STOCK_IDENTITY && std::find(names.begin(), names.end(), ns) == names.end()) names.push_back(ns);
+    if (ns != "esphome" && ns != "phy" && ns != stock::NAMESPACE && std::find(names.begin(), names.end(), ns) == names.end()) names.push_back(ns);
     err = nvs_entry_next(&it);
   }
   nvs_release_iterator(it);
@@ -262,6 +272,66 @@ void HatchWeb::forget_stock_data_() {
     nvs_close(handle);
     ESP_LOGW(TAG, "Erased what an earlier firmware kept under '%s'", ns.c_str());
   }
+  // Only where the original's namespace is there: opening it for writing would make it.
+  StockKeys keys{};
+  if (this->stock_identity() && nvs_open(stock::NAMESPACE, NVS_READWRITE, &keys.handle) == ESP_OK) {
+    const int gone = stock::forget_household(keys);
+    nvs_commit(keys.handle);
+    nvs_close(keys.handle);
+    ESP_LOGW(TAG, "Erased %d of a household's settings the original firmware kept; the rest of '%s' stays", gone, stock::NAMESPACE);
+  }
 }
+#ifdef HATCH_WEB_STOCK_SELFTEST
+// A check for a test build only (-DHATCH_WEB_STOCK_SELFTEST), on a Hatch whose settings store has NOTHING of the
+// original's: writes every key the original keeps under made-up values, runs the same forgetting as starting over,
+// reads what is left, and erases all it wrote. It refuses on a Hatch that still has the original's namespace.
+void HatchWeb::stock_selftest_() {
+  std::string told;
+  nvs_handle_t handle;
+  if (this->stock_identity()) {
+    told = "REFUSED: this Hatch has the original's namespace; nothing written";
+  } else if (nvs_open(stock::NAMESPACE, NVS_READWRITE, &handle) != ESP_OK) {
+    told = "FAILED: the namespace could not be opened";
+  } else {
+    const uint8_t blob[31] = {0x5e, 0x1f};
+    size_t wrote = 0;
+    for (const char *k : stock::HOUSEHOLD) wrote += nvs_set_str(handle, k, "self-test") == ESP_OK;
+    for (const char *k : stock::KEPT) wrote += (k[0] == 'P' ? nvs_set_blob(handle, k, blob, sizeof(blob)) : nvs_set_u32(handle, k, 7)) == ESP_OK;
+    nvs_set_str(handle, "LATER", "unknown");
+    nvs_commit(handle);
+    nvs_close(handle);
+    this->forget_stock_data_();
+    std::vector<std::string> left;
+    nvs_iterator_t it = nullptr;
+    esp_err_t err = nvs_entry_find(NVS_DEFAULT_PART_NAME, stock::NAMESPACE, NVS_TYPE_ANY, &it);
+    while (err == ESP_OK) {
+      nvs_entry_info_t info;
+      nvs_entry_info(it, &info);
+      left.emplace_back(info.key);
+      err = nvs_entry_next(&it);
+    }
+    nvs_release_iterator(it);
+    size_t right = 0, household_left = 0;
+    for (const auto &k : left) household_left += stock::household(k.c_str());
+    for (const char *k : stock::KEPT) right += std::find(left.begin(), left.end(), k) != left.end();
+    const bool later = std::find(left.begin(), left.end(), "LATER") != left.end();
+    uint32_t value = 0;
+    size_t size = 0;
+    bool whole = nvs_open(stock::NAMESPACE, NVS_READWRITE, &handle) == ESP_OK;
+    whole = whole && nvs_get_u32(handle, "CERT_VALID", &value) == ESP_OK && value == 7 && nvs_get_blob(handle, "PRV", nullptr, &size) == ESP_OK && size == sizeof(blob);
+    nvs_erase_all(handle);
+    nvs_commit(handle);
+    nvs_close(handle);
+    const bool ok = wrote == std::size(stock::HOUSEHOLD) + std::size(stock::KEPT) && household_left == 0 && right == std::size(stock::KEPT) &&
+                    later && whole && left.size() == std::size(stock::KEPT) + 1 && !this->stock_identity();
+    char line[200];
+    snprintf(line, sizeof(line), "%s: wrote %u, left %u (household's %u, the Hatch's %u of %u, unknown key %s, values %s), cleaned up %s", ok ? "OK" : "FAILED",
+             static_cast<unsigned>(wrote), static_cast<unsigned>(left.size()), static_cast<unsigned>(household_left), static_cast<unsigned>(right),
+             static_cast<unsigned>(std::size(stock::KEPT)), later ? "kept" : "GONE", whole ? "whole" : "CHANGED", this->stock_identity() ? "NO" : "yes");
+    told = line;
+  }
+  this->set_interval("stock_selftest", 10000, [told]() { ESP_LOGW(TAG, "Stock store self-test %s", told.c_str()); });
+}
+#endif
 }  // namespace esphome::hatch_web
 #endif  // USE_ESP32

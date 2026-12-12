@@ -254,7 +254,7 @@ class Device {
   virtual bool clear_browser_password() { return false; }
   // What the flash is divided into, for whoever looks after the firmware.
   virtual std::string partitions() { return ""; }
-  // The original firmware's namespace NVSC is still in the settings store.
+  // The original firmware's namespace NVSC is still in the settings store (something of it, at least).
   virtual bool stock_identity() { return false; }
   // Forget everything kept on the Hatch and restart it as new (only where the build offers it).
   virtual bool start_over_now() { return false; }

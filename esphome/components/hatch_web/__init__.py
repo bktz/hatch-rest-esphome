@@ -1,5 +1,7 @@
 """A web page served by the Hatch itself: light, sound, touch ring, schedules and settings, with nothing else needed
 in the house. See web_api.h for what the page asks and hatch_web.h for how it is answered on the device."""
+import os
+
 from esphome.components import socket
 import esphome.codegen as cg
 from esphome.components import binary_sensor, light, media_player, media_source, number, sensor, switch, text_sensor, web_server_base, wifi
@@ -58,8 +60,8 @@ CONFIG_SCHEMA = cv.Schema({
     # The page asks for no sign-in until its people choose a password on it (Settings); they can take it off again.
     cv.Optional(CONF_OPTIONAL_PASSWORD, default=False): cv.boolean,
     # For a Hatch that goes to another house: starting over also forgets what the original firmware kept in the
-    # flash's settings store (its Wi-Fi, its settings). Its namespace NVSC stays, and nothing of the original's is
-    # touched at an ordinary start.
+    # flash's settings store of a household's (its Wi-Fi, time zone, night light and display: stock_store.h). The
+    # rest of its namespace NVSC stays, and nothing of the original's is touched at an ordinary start.
     cv.Optional("forget_stock_data", default=False): cv.boolean,
     # A new Hatch gets a few touch ring items of its own (sounds every card has), so a tap on its top does something
     # before anyone has opened the page. Only once, and only onto an empty ring.
@@ -147,6 +149,9 @@ async def to_code(config):
         cg.add(var.set_starter_ring(True))
     if config["forget_stock_data"]:
         cg.add(var.set_forget_stock_data(True))
+        # A test build only (hatch_web.cpp, stock_selftest_): asked for from the shell, never from a config.
+        if os.environ.get("HATCH_WEB_STOCK_SELFTEST") == "1":
+            cg.add_define("HATCH_WEB_STOCK_SELFTEST")
     if CONF_PASSWORD in config or CONF_FIRST_LOGIN_PASSWORD in config or config[CONF_OPTIONAL_PASSWORD]:
         cg.add_define("USE_WEBSERVER_AUTH")
         cg.add_define("USE_WEBSERVER_AUTH_DIGEST")
