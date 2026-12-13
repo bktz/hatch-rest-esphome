@@ -198,6 +198,20 @@ int main() {
         "Rockabye": "Rockabye"}
 
 
+# ---------- the controller ----------
+def test_the_controller_is_given_the_clock_and_the_sensors_it_publishes(example):
+    ids = {key: value for key, value in example["hatch_plus"].items() if key.endswith("_id")}
+    assert ids == {"light_id": "night_light", "media_player_id": "player", "time_id": "ha_time",
+                   "current_favorite_sensor_id": "current_favorite_sensor", "routine_step_sensor_id": "routine_step_sensor",
+                   "alarm_snooze_sensor_id": "alarm_snooze_sensor", "alarm_snoozed_sensor_id": "alarm_snoozed_sensor",
+                   "schedule_decision_sensor_id": "schedule_decision", "next_schedule_sensor_id": "next_schedule",
+                   "next_schedule_name_sensor_id": "next_schedule_name", "turns_off_sensor_id": "turns_off"}
+    # The two moments are told as timestamps; the name beside the first is plain text.
+    assert entity(example, "text_sensor", id="next_schedule")["device_class"] == "timestamp"
+    assert entity(example, "text_sensor", id="turns_off")["device_class"] == "timestamp"
+    assert "device_class" not in entity(example, "text_sensor", id="next_schedule_name")
+
+
 def test_spoken_messages_have_a_switch_and_only_a_button_makes_the_hatch_speak(release, bluetooth, example):
     """The release image's "Spoken Messages" switch (on unless switched off, kept through a restart) is the one the
     page's component asks; starting over speaks for the button hold and not for Home Assistant's action; the
