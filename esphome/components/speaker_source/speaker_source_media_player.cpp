@@ -672,6 +672,10 @@ void SpeakerSourceMediaPlayer::handle_player_command_(media_player::MediaPlayerC
       ps.playlist_index = 0;
       if (target_source != nullptr) {
         target_source->handle_command(media_source::MediaSourceCommand::STOP);
+        // Hatch: what the speaker still holds is dropped, not played out. Turning off fades the volume down, stops,
+        // and puts the volume back once the player is idle (hatch_plus LightSound): played out, the speaker's
+        // buffer would be heard again at full volume.
+        ps.speaker->stop();
         if (active_source != nullptr && active_source->get_state() != media_source::MediaSourceState::IDLE) {
           this->expect_stop_(pipeline, active_source);  // Hatch: a stop must end with the player IDLE
         }
