@@ -63,6 +63,13 @@ From this repository. Tap Update on the Hatch's page, or switch on automatic upd
 are signed: the Hatch installs only what this firmware's publisher signed. A version that does not prove itself is
 replaced by the previous one.
 
+**After updating to 2026.12.63, an automation that chooses a sound stopped working.**
+Home Assistant's **Stock Sound** list has the names the page and the card use since that version. Pink Noise is now
+White Noise, Stream is Water, Brahms is Brahms Lullaby. Ocean, Rain and Birds are the newer recordings, quieter at the
+same volume; the ones they played before are "Ocean (older recording)", "Rain (older recording)" and
+"Birds (older recording)". Change the name in the automation. Favorites, schedules and presets saved on the Hatch are
+not affected: they keep their sound. With the Home Assistant card, use 1.15.0 or later.
+
 **The page says "Open the Hatch by its own address".**
 Open it by its IP address, `http://hatch-xxxxxx.local`, or the name your router gives it (`hatch-xxxxxx.lan`,
 `.home`, `.internal`, `.localdomain`, `.home.arpa`).
