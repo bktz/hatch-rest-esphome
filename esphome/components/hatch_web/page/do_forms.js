@@ -10,6 +10,9 @@ async function saveFirstSetup(ev) {
   if (!ssid) { status.textContent = "Choose your Wi-Fi."; return; }
   if (wifi && wifi.length < 8) { status.textContent = "A Wi-Fi password has at least 8 characters."; return; }
   S.passwordBusy = true; status.textContent = "Saving…";
+  // The address to open afterwards is copied at this tap: a second after the Wi-Fi is saved the Hatch's own Wi-Fi is
+  // gone, and a phone closes the window it showed this page in.
+  S.setupName = hostName(); S.copied = copyText(`http://${S.setupName}.local/`);
   const send = (body) => fetch("/api/do", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   let error = "";
   try {
@@ -27,8 +30,7 @@ async function saveFirstSetup(ev) {
     error = "";
   }
   if (error) { S.passwordBusy = false; status.textContent = error; return; }
-  // The Hatch's network name is its name in small letters with dashes ("Hatch a1b2c3" is hatch-a1b2c3.local).
-  S.setupDone = ssid; S.setupName = String((S.s && S.s.name) || "hatch").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  S.setupDone = ssid;
   render();
 }
 async function saveBrowserPassword(ev) {

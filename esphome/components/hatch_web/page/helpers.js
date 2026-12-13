@@ -2,6 +2,20 @@
 const D = /*DATA*/{}/*END*/;
 /* ---------- small things ---------- */
 const $ = (s, r = document) => r.querySelector(s);
+// The Hatch's network name is its name in small letters with dashes ("Hatch a1b2c3" is hatch-a1b2c3.local).
+const hostName = () => String((S.s && S.s.name) || "hatch").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// Text onto the clipboard, inside a tap. The page is served over plain http, where a browser does not offer its
+// clipboard API: a field off the screen is selected and copied the old way. True: the browser says it is copied.
+function copyText(text) {
+  const el = document.createElement("textarea");
+  el.value = text; el.readOnly = true; el.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px";
+  document.body.appendChild(el);
+  el.focus(); el.select(); el.setSelectionRange(0, text.length);
+  let done = false;
+  try { done = !!document.execCommand("copy"); } catch (e) { done = false; }
+  el.remove();
+  return done;
+}
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const svg = (d, f) => `<svg viewBox="0 0 24 24" aria-hidden="true"${f ? ' class="f"' : ""}>${d.split("|").map((p) => (p[0] === "c" ? `<circle ${p.slice(1).replace(/(\w+)=([\d.]+)/g, '$1="$2"')}/>` : `<path d="${p}"/>`)).join("")}</svg>`;
 // Where the Hatch gets its power: a cable, its charging base, or its battery (with the level). Null on a Hatch

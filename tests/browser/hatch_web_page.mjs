@@ -433,10 +433,23 @@ await section('a Hatch that Home Assistant looks after', async () => {
   ok(/8 to 63/.test(await txt('#setup-status')) && (await state()).first_login, 'a page password under 8 characters is refused, nothing saved');
   await p.getByLabel('Password for this page').fill('eightchr');
   await p.getByLabel('Name (optional)').fill('Nursery');
+  // What the page hands the clipboard, and what the browser answers (first "not copied", as a phone's sign-in window may).
+  await p.evaluate(() => { window.__copies = []; window.__copyWorks = false;
+    document.execCommand = (c) => { window.__copies.push(c + ' ' + document.activeElement.value); return window.__copyWorks; }; });
   await p.getByRole('button', { name: 'Connect' }).click();
   await p.getByRole('heading', { name: 'Connecting' }).waitFor();
   ok(/Home/.test(await txt()) && !(await state()).first_login && (await state()).label === 'Nursery',
     'one tap saves the name, the Wi-Fi and the password, and says what happens next');
+  const address = 'http://' + (await state()).name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.local/';
+  ok((await p.evaluate(() => window.__copies)).join() === 'copy ' + address,
+    'the tap on Connect hands the address to open afterwards to the clipboard', await p.evaluate(() => window.__copies));
+  ok(await p.getByRole('button', { name: 'Copy address' }).isVisible() && (await txt('.addr')) === address
+    && await p.evaluate(() => getComputedStyle(document.querySelector('.addr')).userSelect) === 'all',
+    'where the browser did not copy it: a button to copy it and the address as text that can be marked');
+  await p.evaluate(() => { window.__copyWorks = true; });
+  await p.getByRole('button', { name: 'Copy address' }).click();
+  await p.getByRole('button', { name: 'Address copied' }).waitFor();
+  ok((await p.evaluate(() => window.__copies)).length === 2 && await p.locator('.addr').count() === 0, 'the button copies it and says so');
   await simSet('first_login?on=0');
   await p.reload({ waitUntil: 'networkidle' });
   await tap('[data-a="tab"][data-v="more"]'); await tap('[data-a="set"][data-v="wifi"]');

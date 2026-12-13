@@ -133,6 +133,7 @@ async function click(ev) {
   else if (a === "startover") { if (await ask({ title: "Start over?", text: "The Hatch forgets its Wi-Fi, name, touch ring and schedules.", ok: "Start over", danger: true })) { if (await act("start_over", {})) say("Starting over"); } }
   else if (a === "password-clear") { if (await act("browser_password_clear", {})) say("Page password removed"); }
   else if (a === "skipsetup") S.skipSetup = true;
+  else if (a === "copyaddr") S.copied = copyText(`http://${S.setupName}.local/`);
   else if (a === "picknet") S.pickNet = v;
   else if (a === "showpw") S.showPw = !S.showPw;
   else if (a === "rescan") { if (await act("wifi_scan", {}, true)) { say("Looking…"); setTimeout(poll, 3500); } }

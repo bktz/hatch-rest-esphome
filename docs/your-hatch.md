@@ -12,7 +12,8 @@ It's a hobby project, and there's no definite way back to Hatch's software.
    `http://192.168.4.1`.
 3. Pick your Wi-Fi, enter the password, save. The Hatch restarts, joins, says "Connected", and takes its clock and
    time zone from your phone. Its address then crosses its clock.
-4. Its page is then at `http://hatch-xxxxxx.local` or its IP address. Bookmark it.
+4. Its page is then at `http://hatch-xxxxxx.local` or its IP address. The set-up page copies that address when you
+   tap Connect: back on your Wi-Fi, paste it into your browser. Bookmark it.
 
 Wrong password: it reopens its own network after a minute or two. Try again.
 

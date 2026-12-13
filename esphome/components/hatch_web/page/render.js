@@ -22,6 +22,8 @@ function render() {
       ? `<div class="hero"><span class="orb busy">${I.moon}</span><h2>Connecting</h2><p>${esc(S.setupDone)}</p></div>
           <section class="next"><p>Put this phone back on your Wi-Fi, then open</p>
           <a class="primary" href="http://${esc(S.setupName)}.local/">${esc(S.setupName)}.local</a>
+          <div class="links"><button data-a="copyaddr">${S.copied ? "Address copied" : "Copy address"}</button></div>
+          ${S.copied ? "" : `<p class="addr">http://${esc(S.setupName)}.local/</p>`}
           <p class="hint flat">The Hatch says when it is connected and shows its address on the clock. If it can't join, its own Wi-Fi comes back.</p></section>`
       : `<div class="hero"><span class="orb">${I.moon}</span><h2>Set up your Hatch</h2></div>
         ${s.join_failed ? `<div class="warn bad"><span>Couldn't join <strong>${esc(s.join_failed)}</strong>. Check the password.</span></div>` : ""}

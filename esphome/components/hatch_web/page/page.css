@@ -133,6 +133,7 @@ button{transition:transform .12s ease,background .15s ease,opacity .15s ease}but
 .pw{position:relative;display:block;margin-top:6px}.pw input{padding-right:72px}.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:36px;padding:0 12px;border-radius:99px;font-size:13px;color:var(--accent)}.eye:active{transform:translateY(-50%) scale(.97)}
 #first-setup-form .field{margin-top:14px}#first-setup-form .primary{margin-top:8px}
 .links{display:flex;justify-content:center;gap:8px;margin-top:6px}.links button{color:var(--mute);font-size:14px;padding:0 14px;border-radius:99px}
+.addr{user-select:all;-webkit-user-select:all;font-size:15px;margin:10px 0 0}
 .next{text-align:center;margin-top:18px}.next p{margin:4px 0 14px}.next .hint{margin-top:14px}
 .pth,.sic{position:relative}.sic{width:44px;height:44px;border-radius:10px;overflow:hidden;display:grid;place-items:center}.pth{overflow:hidden}
 .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}.pic.in{opacity:1}
