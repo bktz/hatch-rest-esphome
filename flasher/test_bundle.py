@@ -161,7 +161,15 @@ class Launchers(unittest.TestCase):
 
     def test_the_windows_launcher_uses_the_python_inside_before_any_other(self):
         text = (ROOT / "flash-hatch.cmd").read_text()
-        self.assertLess(text.index(r'set "PY=%~dp0python\python.exe"'), text.index("venv"))
+        self.assertLess(text.index(r'set "PY=%HERE%python\python.exe"'), text.index("venv"))
+
+    def test_the_windows_launcher_reads_its_own_folder_once_and_before_it_changes_folder(self):
+        # Started as "some folder\flash-hatch.cmd" (quoted, not a full path), cmd.exe works %~dp0 out again after a
+        # cd, against the new folder: the launcher then looked for its files in a folder that is not there and
+        # said "started from inside the ZIP". Seen on GitHub's Windows machine 2026-12-13.
+        text = (ROOT / "flash-hatch.cmd").read_text()
+        self.assertEqual(text.count("%~dp0"), 1)
+        self.assertLess(text.index('set "HERE=%~dp0"'), text.index("cd /d"))
 
     def test_the_shell_launcher_parses_and_passes_an_address_on(self):
         sh = shutil.which("sh")

@@ -1,9 +1,12 @@
 @echo off
 setlocal
 title Hatch installer - close this window to stop it
-cd /d "%~dp0"
+rem Where this file is, read once and before anything else: after a change of folder, cmd.exe works a file's own
+rem folder out anew, against the new folder, when the file was started by a quoted path that is not a full one.
+set "HERE=%~dp0"
+cd /d "%HERE%"
 rem Started from inside the ZIP (Windows then copies only this file to a temporary folder): nothing else is here.
-if not exist "%~dp0flasher\server.py" (
+if not exist "%HERE%flasher\server.py" (
   echo This was started from inside the ZIP. Unpack it first: right-click the ZIP, Extract All, Extract.
   echo Then open the unpacked folder and double-click flash-hatch.cmd there.
   pause
@@ -12,21 +15,21 @@ if not exist "%~dp0flasher\server.py" (
 
 rem The installer download carries its own Python (python\python.exe). A copy of the repository has none: the
 rem first run then makes a Python environment with the Python on this PC.
-set "PY=%~dp0python\python.exe"
-if not exist "%~dp0python\python.exe" set "PY=%~dp0.venv-flasher\Scripts\python.exe"
+set "PY=%HERE%python\python.exe"
+if not exist "%HERE%python\python.exe" set "PY=%HERE%.venv-flasher\Scripts\python.exe"
 if not exist "%PY%" (
   echo Setting up Python for the installer, first run only...
-  py -3 -m venv "%~dp0.venv-flasher" 2>nul || python -m venv "%~dp0.venv-flasher"
-  if not exist "%~dp0.venv-flasher\Scripts\python.exe" (
+  py -3 -m venv "%HERE%.venv-flasher" 2>nul || python -m venv "%HERE%.venv-flasher"
+  if not exist "%HERE%.venv-flasher\Scripts\python.exe" (
     echo Python was not found. Download hatch-installer-windows.zip from the project's releases page instead:
     echo it needs no Python. Or install Python 3.12 or newer from python.org and run this again.
     pause
     exit /b 1
   )
-  "%~dp0.venv-flasher\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r "%~dp0flasher\requirements.txt"
+  "%HERE%.venv-flasher\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r "%HERE%flasher\requirements.txt"
   if errorlevel 1 (
     echo The Bluetooth library could not be installed. Check the internet connection and run this again.
-    rmdir /s /q "%~dp0.venv-flasher"
+    rmdir /s /q "%HERE%.venv-flasher"
     pause
     exit /b 1
   )
@@ -40,7 +43,7 @@ set "ARGS=%*"
 if defined FIRST if not "%FIRST:~0,1%"=="-" set "ARGS=--advertise %*"
 echo Closing this window stops the installer.
 echo.
-"%PY%" -u "%~dp0flasher\server.py" %ARGS%
+"%PY%" -u "%HERE%flasher\server.py" %ARGS%
 set "CODE=%ERRORLEVEL%"
 echo.
 echo The installer stopped.
