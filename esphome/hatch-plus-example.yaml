@@ -723,30 +723,35 @@ select:
   - Everything off
   on_value:
   - lambda: id(accelerometer).set_shake_enabled(x != "Off");
+# The sounds that have a name of their own. The list, its order and the file behind each name are the table in
+# components/hatch_plus/stock_sounds.h (the Hatch's page and the Home Assistant card use the same names for the same
+# files; a test holds the three together). Choosing one plays it on repeat; "None" stops the sound. The list also
+# says what plays when something else started it (hatch_plus follows the player), so nothing is kept in flash.
 - platform: template
   id: stock_sound
   name: Stock Sound
   icon: mdi:music-note
   optimistic: true
-  restore_value: true
   initial_option: None
   options:
   - None
-  - Heartbeat
-  - Stream
-  - Pink Noise
-  - Dryer
+  - White Noise
   - Ocean
-  - Wind
   - Rain
   - Birds
-  - Crickets
-  - Brahms
-  - Twinkle
-  - Rockabye
-  # Added at the end: the choice is remembered by its place in this list, and a favorite by the name.
+  - Wind
+  - Water
+  - Dryer
+  - Heartbeat
   - Fan
   - Thunderstorm
+  - Brahms Lullaby
+  - Twinkle
+  - Rockabye
+  - Crickets
+  - Ocean (older recording)
+  - Rain (older recording)
+  - Birds (older recording)
   set_action:
   - lambda: |-
       // Sendspin (Music Assistant, Spotify) is not disconnected here any more. Saying goodbye on every local sound
@@ -756,26 +761,11 @@ select:
         id(player).make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform();
         return;
       }
-      // The file on the card, from its top folder.
-      std::string file;
-      if (x == "Heartbeat") file = "/Rest_Sounds/wav/001_heartbeat.wav";
-      if (x == "Stream") file = "/Rest_Sounds/wav/002_waterstreamsmallclose16.wav";
-      if (x == "Pink Noise") file = "/Rest_Sounds/wav/003_pinknoise16.wav";
-      if (x == "Dryer") file = "/Rest_Sounds/wav/004_dryerclothes16.wav";
-      if (x == "Ocean") file = "/Rest_Sounds/wav/005_oceanwaves16.wav";
-      if (x == "Wind") file = "/Rest_Sounds/wav/006_wind16.wav";
-      if (x == "Rain") file = "/Rest_Sounds/wav/007_rain16.wav";
-      if (x == "Birds") file = "/Rest_Sounds/wav/009_birdschorus16.wav";
-      if (x == "Crickets") file = "/Rest_Sounds/wav/010_crickets16.wav";
-      if (x == "Brahms") file = "/Rest_Sounds/wav/011_brahms16.wav";
-      if (x == "Twinkle") file = "/Rest_Sounds/wav/013_twinkle16.wav";
-      if (x == "Rockabye") file = "/Rest_Sounds/wav/014_rockabye16.wav";
-      if (x == "Fan") file = "/Sleep_Sounds/FanNoise_20191122.wav";
-      if (x == "Thunderstorm") file = "/Sleep_Sounds/Thunderstorm_20210412.wav";
-      if (file.empty()) return;
+      const std::string sound = hatch_plus::stock::address_of(x);
+      if (sound.empty()) return;
       id(loop_sound).turn_on();
       id(player).make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE).perform();
-      id(player).make_call().set_media_url("hatch-library://" + file).perform();
+      id(player).make_call().set_media_url(sound).perform();
 number:
 # The loudest the volume can be set, by anything: the buttons, an app, a favourite, a schedule, a phone's volume
 # through Spotify. 100 = no limit. Kept on the Hatch. Levels below it are unchanged.

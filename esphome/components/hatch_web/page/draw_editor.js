@@ -1,5 +1,5 @@
 function editor() {
-  const e = S.edit, s = e.step, ring = e.kind === "ring", hasSound = !!(s.uri || s.stock), mins = e.minutes || 0, listed = !mins || DURATIONS.includes(mins);
+  const e = S.edit, s = e.step, ring = e.kind === "ring", hasSound = !!s.uri, mins = e.minutes || 0, listed = !mins || DURATIONS.includes(mins);
   return `<section><label class="field">Name<input type="text" maxlength="32" data-k="e-name" value="${esc(e.name)}" placeholder="${ring ? "Bedtime" : "Time to rise"}"></label>
       ${ring ? "" : `<label class="field">Starts at<input type="time" data-k="e-time" value="${String(e.h).padStart(2, "0")}:${String(e.m).padStart(2, "0")}"></label>
       <div class="field">On<div class="days">${DAYS.map((l, d) => `<button class="day ${e.days & (1 << d) ? "sel" : ""}" data-a="e-day" data-v="${d}" aria-label="${DAY_NAMES[d]}" aria-pressed="${!!(e.days & (1 << d))}">${l}</button>`).join("")}</div></div>
@@ -37,5 +37,5 @@ function editor() {
 }
 function picker() {
   const s = S.edit.step;
-  return `<button class="nonebtn ${s.uri || s.stock ? "" : "sel"}" data-a="picknone">${I.mute}No sound</button>${soundList("pick", s.uri || (s.stock ? LIB + (D.stock[s.stock] || "") : ""))}`;
+  return `<button class="nonebtn ${s.uri ? "" : "sel"}" data-a="picknone">${I.mute}No sound</button>${soundList("pick", s.uri || "")}`;
 }

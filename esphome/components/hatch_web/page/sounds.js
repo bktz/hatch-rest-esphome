@@ -22,18 +22,14 @@ const entryOf = (uri, dirKind) => {
   if (c) return { uri, name: c[0], sec: c[1], kind: c[2], who: c[3] || "" };
   return { uri, name: prettyName(file), sec: 0, kind: dirKind == null ? guessKind(file) : dirKind, who: "" };
 };
-const soundName = (step) => {
-  if (step.uri) return entryOf(step.uri).name;
-  if (step.stock) return entryOf(LIB + (D.stock[step.stock] || "")).name || step.stock;
-  return "";
-};
+const soundName = (step) => (step.uri ? entryOf(step.uri).name : "");
 /* ---------- pictures and more titles: the Home Assistant card's public catalogue, when this browser reaches it ---------- */
 // Nothing waits for it: without internet (the Hatch's own Wi-Fi, a house offline) the page is as it is without it.
 // Its titles are kept in this browser for the next time; its pictures are shown only once it has been reached this
 // time. A picture is art/<file name>.jpg; the catalogue's "no_art" names the files that have none.
 const CDN = "https://cdn.jsdelivr.net/gh/redi2001/hatch-rest-card@main/", CAT_KEY = "hatch-cat";
 let CAT = null, artOk = false;
-const STOCK_FILES = new Set(D.basics.concat(D.classics).map(([, p]) => p).concat(Object.values(D.stock)).map((p) => p.split("/").pop()));
+const STOCK_FILES = new Set(D.basics.concat(D.classics).map(([, p]) => p.split("/").pop()));
 const takeCat = (j) => {
   if (!j || !j.catalog || typeof j.catalog !== "object") return false;
   CAT = { catalog: j.catalog, noArt: new Set(Array.isArray(j.no_art) ? j.no_art : []) }; entriesCache = []; stems = null;

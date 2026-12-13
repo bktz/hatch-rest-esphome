@@ -21,10 +21,6 @@ struct Rig {
     if (with_switch) controller.set_clock_follow_switch(&follow);
     controller.set_text(&text); controller.set_display(&display);
     repeat.on_control = [&](bool value) { player.make_call().set_command(value ? media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE : media_player::MEDIA_PLAYER_COMMAND_REPEAT_OFF).perform(); };
-    stock.on_control = [&](const std::string &value) {
-      if (value == "None") { player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform(); return; }
-      player.make_call().set_media_url("hatch-library:///" + value + ".wav").perform();
-    };
     clock.remote_values.on = true; clock.remote_values.brightness = 0.25f;   // where the display starts
     follow.state = true;
     controller.setup();

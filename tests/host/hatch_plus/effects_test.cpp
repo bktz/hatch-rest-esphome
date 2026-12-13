@@ -6,6 +6,8 @@
 #include <cstring>
 using namespace esphome;
 using namespace esphome::hatch_plus;
+// What the list's names stand for (stock_sounds.h): a preset holds the file.
+static const std::string OCEAN = stock::address_of("Ocean");
 static ResumeRecord note;
 struct Rig {
   light::LightState light, clock;
@@ -26,10 +28,6 @@ struct Rig {
     controller.set_rainbow_switch(&rainbow);
     if (with_effects) controller.set_night_light(&effect);
     repeat.on_control = [&](bool value) { player.make_call().set_command(value ? media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE : media_player::MEDIA_PLAYER_COMMAND_REPEAT_OFF).perform(); };
-    stock.on_control = [&](const std::string &value) {
-      if(value=="None") { player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform(); return; }
-      player.make_call().set_media_url("hatch-library:///"+value+".wav").perform();
-    };
     // As the night light does: the switch is on while the rainbow is the effect that plays.
     effect.on_set = [&](hatch_night_light::effects::Kind kind) { ++effect_calls; light_calls_at_effect = light.calls; rainbow.state = kind == hatch_night_light::effects::RAINBOW; };
     rainbow.on_control = [&](bool on) { ++rainbow_calls; if (on) effect.now = hatch_night_light::effects::RAINBOW; else if (effect.now == hatch_night_light::effects::RAINBOW) effect.now = hatch_night_light::effects::NONE; };

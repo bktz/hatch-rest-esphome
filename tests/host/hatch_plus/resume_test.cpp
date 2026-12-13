@@ -25,10 +25,6 @@ struct Rig {
     controller.set_text(&text); controller.set_display(&display); controller.set_rainbow_switch(&rainbow);
     repeat.state = true;
     repeat.on_control = [&](bool value) { player.make_call().set_command(value ? media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE : media_player::MEDIA_PLAYER_COMMAND_REPEAT_OFF).perform(); };
-    stock.on_control = [&](const std::string &value) {
-      if (value == "None") { player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform(); return; }
-      player.make_call().set_media_url("hatch-library:///Rest_Sounds/wav/" + value + ".wav").perform();
-    };
     rainbow.on_control = [&](bool on) { if (on) { ++rainbow_ons; light_calls_at_rainbow = light.calls; } };
     if (with_resume) {
       controller.set_resume_store(&note);

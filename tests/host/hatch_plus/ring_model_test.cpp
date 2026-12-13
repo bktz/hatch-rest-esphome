@@ -46,7 +46,7 @@ int main() {
     assert(std::string(f.uri) == s.uri && std::string(f.name) == "Bedtime");
     const auto back = spec_of_favorite(f);
     assert(back.light_on && back.rgbw[0] == 255 && back.rgbw[1] == 0 && back.rgbw[2] == 0 && back.rgbw[3] == 0);
-    assert(back.uri == s.uri && back.name == "Bedtime" && back.stock.empty() && back.clock == 0.0f && back.repeat);
+    assert(back.uri == s.uri && back.name == "Bedtime" && back.clock == 0.0f && back.repeat);
     // white alone: the colours at strength 0, as the light holds it
     s.rgbw[0] = 0; s.rgbw[3] = 255;
     assert(favorite_from_spec(s, f) && f.color_brightness == 0.0f && f.white == 1.0f && f.red == 1.0f && f.green == 1.0f);
@@ -93,13 +93,16 @@ int main() {
     assert(std::memcmp(&keep, &f, sizeof(f)) == 0);
     s.name = std::string(32, 'x');
     assert(favorite_from_spec(s, f) && std::strlen(f.name) == 32);
-    // a favourite saved as a preset elsewhere (Home Assistant) reads back with its stock sound
+    // a favourite saved as a preset elsewhere (Home Assistant) reads back with its sound's file: the one its name
+    // stood for when a name was all it held, the one it holds since
     Favorite preset{};
     preset.used = preset.snapshot = 1; preset.light_on = 1; preset.red = 1; preset.color_brightness = 1; preset.brightness = 0.4f;
     std::strcpy(preset.stock_sound, "Ocean"); std::strcpy(preset.name, "2");
     assert(valid_favorite(preset));
     const auto ps = spec_of_favorite(preset);
-    assert(ps.stock == "Ocean" && ps.uri.empty() && ps.name == "2");
+    assert(ps.uri == "hatch-library:///Rest_Sounds/wav/005_oceanwaves16.wav" && ps.name == "2");
+    std::strcpy(preset.uri, "hatch-library:///Sleep_Sounds/Crashing_Ocean_Waves_20210412.wav");
+    assert(valid_favorite(preset) && spec_of_favorite(preset).uri == preset.uri);
   }
 
   // ---- the ring ----

@@ -4,6 +4,8 @@
 #include <cmath>
 using namespace esphome;
 using namespace esphome::hatch_plus;
+// What the list's names stand for (stock_sounds.h): a preset holds the file.
+static const std::string OCEAN = stock::address_of("Ocean");
 static const float FLOOR = 0.02f;
 static bool near(float a, float b) { return std::fabs(a - b) < 1e-5f; }
 struct Rig {
@@ -20,11 +22,6 @@ struct Rig {
     controller.set_clock_switch(&show_clock); controller.set_clock_light(&clock);
     controller.set_text(&text); controller.set_display(&display);
     repeat.on_control = [&](bool value) { player.make_call().set_command(value ? media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE : media_player::MEDIA_PLAYER_COMMAND_REPEAT_OFF).perform(); };
-    stock.on_control = [&](const std::string &value) {
-      if (value == "None") { player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform(); return; }
-      player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE).perform();
-      player.make_call().set_media_url("hatch-library:///" + value + ".wav").perform();
-    };
     controller.setup();
   }
   // Time passes and loop() runs; the player does not move.
@@ -64,17 +61,17 @@ int main() {
     Rig r; r.seed(); r.start0();
     r.text.state = "old";
     assert(r.controller.apply_preset(1));
-    assert(r.player.queue.empty() && r.stock.state == "None" && near(r.player.volume, 0.6f));
+    assert(r.player.queue.empty() && r.player.asked != OCEAN && near(r.player.volume, 0.6f));
     assert(r.text.state == "two" && r.display.overlays.back() == "Two"); // clock and label do not wait for the sound
     assert(r.controller.current_favorite() == 1);
     r.wait(240);
-    assert(r.player.queue.empty() && r.stock.state == "None" && r.player.uri == "hatch-library:///a.wav");
+    assert(r.player.queue.empty() && r.player.asked != OCEAN && r.player.uri == "hatch-library:///a.wav");
     assert(falling(r.player.volumes) && r.player.volumes.size() >= 5 && r.player.volume < 0.1f && r.player.volume >= FLOOR);
     r.wait(20);
-    assert(r.stock.state == "Ocean" && !r.player.queue.empty() && near(r.player.volume, FLOOR));
+    assert(r.player.asked == OCEAN && !r.player.queue.empty() && near(r.player.volume, FLOOR));
     r.player.volumes.clear();
     r.run(1500);
-    assert(r.player.uri == "hatch-library:///Ocean.wav" && r.player.playing && near(r.player.volume, 0.3f) && rising(r.player.volumes));
+    assert(r.player.uri == OCEAN && r.player.playing && near(r.player.volume, 0.3f) && rising(r.player.volumes));
   }
   { // A second favourite during the fade-out replaces the first: the first one's sound is never started.
     preferences = Preferences{}; clock_ms = 9000;
@@ -84,7 +81,7 @@ int main() {
     assert(r.controller.play(2)); r.wait(100);
     const float level = r.player.volume; assert(level < 0.6f && level > FLOOR);
     assert(r.controller.apply_preset(1)); r.player.volumes.clear(); r.run(2500);
-    assert(r.player.starts == starts + 1 && r.player.uri == "hatch-library:///Ocean.wav" && near(r.player.volume, 0.3f));
+    assert(r.player.starts == starts + 1 && r.player.uri == OCEAN && near(r.player.volume, 0.3f));
     for (float v : r.player.volumes) assert(v <= level + 1e-6f); // no jump back up on the way
     assert(r.controller.current_favorite() == 1);
   }
@@ -106,11 +103,11 @@ int main() {
     preferences = Preferences{}; clock_ms = 30000;
     Rig r; r.seed(); r.start0();
     assert(r.controller.apply_preset(1)); r.wait(100);
-    assert(r.stock.state == "None" && r.player.volume < 0.6f);
+    assert(r.player.asked != OCEAN && r.player.volume < 0.6f);
     assert(r.controller.store_preset(5, "five"));
-    assert(r.stock.state == "Ocean" && near(r.player.volume, 0.3f));
+    assert(r.player.asked == OCEAN && near(r.player.volume, 0.3f));
     Rig again; assert(again.controller.apply_preset(5)); again.run(1500);
-    assert(again.stock.state == "Ocean" && near(again.player.volume, 0.3f));
+    assert(again.player.asked == OCEAN && near(again.player.volume, 0.3f));
   }
   { // Muted: the old sound is not ramped (that would unmute it); a favourite switches at once, stop() leaves the mute alone.
     preferences = Preferences{}; clock_ms = 35000;
@@ -121,8 +118,8 @@ int main() {
     assert(!r.player.playing && r.player.muted && r.player.volumes.empty() && near(r.player.volume, 0.6f));
     r.player.muted = false; r.start0(); r.player.muted = true;
     assert(r.controller.apply_preset(1));
-    assert(r.stock.state == "Ocean" && r.player.volumes.size() == 1 && near(r.player.volumes[0], FLOOR)); // no ramp of the old sound
-    r.run(1500); assert(r.player.uri == "hatch-library:///Ocean.wav" && near(r.player.volume, 0.3f) && !r.player.muted);
+    assert(r.player.asked == OCEAN && r.player.volumes.size() == 1 && near(r.player.volumes[0], FLOOR)); // no ramp of the old sound
+    r.run(1500); assert(r.player.uri == OCEAN && near(r.player.volume, 0.3f) && !r.player.muted);
   }
   { // A tap does not wait for flash. The label and the light come first, in the same call; the selection is written
     // once, two seconds after the last change. A file favourite shows its place on the ring (1, 2, 3 ...).
@@ -156,7 +153,7 @@ int main() {
     r.wait(150);
     r.controller.button_event("touch", true); clock_ms += 60; r.controller.button_event("touch", false);
     assert(r.controller.current_favorite() == 0 && r.display.overlays.back() == "1");
-    assert(r.stock.state == "None" && r.player.queue.empty()); // the favourite skipped over never started
+    assert(r.player.asked != OCEAN && r.player.queue.empty()); // the favourite skipped over never started
     r.wait(260); assert(!r.player.queue.empty());
     r.run(1500); assert(r.player.starts == starts + 1 && r.player.uri == "hatch-library:///a.wav" && near(r.player.volume, 0.6f));
   }
@@ -166,7 +163,7 @@ int main() {
     r.controller.add_button("up", "volume_up", "none");
     assert(r.controller.apply_preset(1)); r.wait(100);
     r.controller.button_event("up", true); clock_ms += 10; r.controller.button_event("up", false);
-    assert(near(r.player.volume, 0.35f) && r.stock.state == "Ocean");
+    assert(near(r.player.volume, 0.35f) && r.player.asked == OCEAN);
     r.run(1500); assert(near(r.player.volume, 0.35f));
   }
   { // The toddler lock stops the buttons, not a fade (Home Assistant can apply a favourite on a locked Hatch).
@@ -174,14 +171,14 @@ int main() {
     Rig r; r.seed(); r.start0();
     r.controller.set_child_lock(true);
     assert(r.controller.apply_preset(1)); r.run(1500);
-    assert(r.player.uri == "hatch-library:///Ocean.wav" && near(r.player.volume, 0.3f));
+    assert(r.player.uri == OCEAN && near(r.player.volume, 0.3f));
   }
   { // The millisecond clock wrapping mid-fade changes nothing.
     preferences = Preferences{}; clock_ms = UINT32_MAX - 150;
     Rig r; r.seed(); r.start0();
     clock_ms = UINT32_MAX - 150;
     assert(r.controller.apply_preset(1)); r.run(1500);
-    assert(r.player.uri == "hatch-library:///Ocean.wav" && near(r.player.volume, 0.3f));
+    assert(r.player.uri == OCEAN && near(r.player.volume, 0.3f));
   }
   { // If the new sound never starts, the volume is still restored (after a few seconds), not left near zero.
     preferences = Preferences{}; clock_ms = 60000;
@@ -195,7 +192,7 @@ int main() {
     r.player.volume = 0; r.stock.state = "Ocean"; assert(r.controller.store_preset(3, "mute")); r.stock.state = "None";
     r.player.volume = 0.6f; r.player.volumes.clear();
     assert(r.controller.apply_preset(3)); r.run(2000);
-    assert(r.player.volume == 0 && r.player.uri == "hatch-library:///Ocean.wav");
+    assert(r.player.volume == 0 && r.player.uri == OCEAN);
     assert(r.controller.configure_favorite(4, "", false)); r.player.volume = 0.45f; assert(r.controller.capture(4));
     r.player.volume = 0.6f; assert(r.controller.play(4)); r.run(2000);
     assert(!r.player.playing && near(r.player.volume, 0.45f));

@@ -420,7 +420,7 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   void write_cut_note_();
   // The passes of loop() that are not a part's own: the flash writes that wait, the stock sound's address.
   void save_loop_();
-  void select_sound_loop_();
+  void stock_sound_loop_();
   // Writes the favourites (stores.h: write_favorites), and says so in the log when that fails.
   bool persist_();
   bool presets_ready_() const;
@@ -456,14 +456,12 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   float clock_own_{0.0f};
   uint32_t clock_idle_since_{0};
   static constexpr uint32_t CLOCK_RELEASE_MS = 3000;
-  // Which sound the stock selector was last asked for by the controller, and the address the player then showed
-  // for it. The selector keeps its last option while other things play, so its state alone does not say what is
-  // playing; the address does.
-  void note_select_sound_(const char *sound);
-  bool select_sound_playing_(const char *sound) const;
-  std::string sel_sound_, sel_uri_, sel_before_;
-  bool sel_pending_{false};
-  uint32_t sel_at_{0};
+  // The sound list follows what plays (stock_sound_loop_()): the table's name for what the player showed last,
+  // and since when the list has said something else.
+  void tell_stock_sound_(const char *name);
+  const char *stock_shown_{nullptr};
+  Since stock_differs_{};
+  static constexpr uint32_t STOCK_FOLLOW_MS = 3000;
   // The night-light button's own light (action "night_light"; LightSound switches it).
   float night_default_{0.55f};
   // Its brightness was changed with the brightness buttons, and is written a little later (save_loop_()).

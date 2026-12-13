@@ -3,6 +3,8 @@
 #include <limits>
 using namespace esphome;
 using namespace esphome::hatch_plus;
+// What the list's names stand for (stock_sounds.h): a preset holds the file.
+static const std::string RAIN = stock::address_of("Rain");
 static_assert(sizeof(LegacyFavorite)==288);
 static_assert(sizeof(LegacyFavoriteStore)==2312);
 struct Rig {
@@ -13,18 +15,14 @@ struct Rig {
   text::Text text;
   hatch_display::HatchDisplay display;
   HatchPlus controller;
-  Rig() {
+  // `follow`: the controller can read what the player plays, as on the Hatch (the sound list then says it).
+  explicit Rig(bool follow = false) {
+    if (follow) controller.set_resume_uri([this]() { return player.playing ? player.uri : std::string(); });
     controller.set_light(&light); controller.set_media_player(&player);
     controller.set_stock_sound(&stock); controller.set_loop_switch(&repeat);
     controller.set_clock_switch(&show_clock); controller.set_clock_light(&clock);
     controller.set_text(&text); controller.set_display(&display);
     repeat.on_control = [&](bool value) { player.make_call().set_command(value ? media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE : media_player::MEDIA_PLAYER_COMMAND_REPEAT_OFF).perform(); };
-    stock.on_control = [&](const std::string &value) {
-      if(value=="None") { player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform(); return; }
-      repeat.turn_on();
-      player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE).perform();
-      player.make_call().set_media_url("hatch-library:///"+value+".wav").perform();
-    };
     show_clock.on_control = [&](bool) { display.underlying = "clock"; };
     text.on_control = [&](const std::string &value) { display.underlying = value; };
     controller.setup();
@@ -47,8 +45,8 @@ int main() {
   assert(restored.player.queue.empty() && restored.light.calls==0 && restored.clock.calls==0);
   assert(restored.display.overlays.empty());
   assert(restored.controller.apply_preset(9)); restored.drain();
-  assert(restored.stock.state=="Rain" && !restored.repeat.state && !restored.player.repeat);
-  assert(restored.player.volume==0 && restored.player.uri=="hatch-library:///Rain.wav");
+  assert(restored.player.asked == RAIN && !restored.repeat.state && !restored.player.repeat);
+  assert(restored.player.volume==0 && restored.player.uri==RAIN);
   // The clock's light is the Hatch's own setting: a favourite does not put back the one it was saved with.
   assert(restored.clock.calls==0 && restored.clock.remote_values.brightness==1.0f);
   assert(!restored.show_clock.state && restored.text.state==std::string(128,'t'));
@@ -60,7 +58,7 @@ int main() {
   assert(restored.controller.play(9)); restored.drain();
   assert(restored.text.state==std::string(128,'t') && restored.display.overlays.size()==overlays+1);
   assert(restored.controller.next()); restored.drain();
-  assert(restored.player.uri=="hatch-library:///Rain.wav" && restored.display.overlays.back()=="Bedtime");
+  assert(restored.player.uri==RAIN && restored.display.overlays.back()=="Bedtime");
   // A legacy capture on a named slot refreshes the complete snapshot and retains its name.
   restored.text.state="updated";
   restored.stock.state="Ocean";
@@ -116,4 +114,60 @@ int main() {
   auto current=preferences.make_preference<FavoriteStore>(STORAGE_KEY);
   assert(current.save(&corrupt) && preferences.sync());
   Rig invalid; assert(invalid.controller.current_favorite()==-1 && !invalid.controller.apply_preset(9));
+  const std::string LIB="hatch-library://";
+  { // A preset saved before the sound list became the table (stock_sounds.h) holds a name and no file. The name
+    // keeps the file it meant then, under whatever name that file has now.
+    preferences=Preferences{};
+    FavoriteStore before{};
+    const char *names[]={"Ocean","Pink Noise","Wind","None","Whale song"};
+    for(int i=0;i<5;++i) { auto &f=before.favorites[i]; f.used=f.snapshot=1; f.repeat=1; f.volume=0.3f; std::strcpy(f.stock_sound,names[i]); assert(valid_favorite(f)); }
+    assert(spec_of_favorite(before.favorites[0]).uri==LIB+"/Rest_Sounds/wav/005_oceanwaves16.wav");
+    assert(spec_of_favorite(before.favorites[3]).uri.empty() && spec_of_favorite(before.favorites[4]).uri.empty());
+    auto kept=preferences.make_preference<FavoriteStore>(STORAGE_KEY);
+    assert(kept.save(&before) && preferences.sync());
+    Rig old(true);
+    assert(old.controller.apply_preset(0)); old.drain();
+    assert(old.player.playing && old.player.uri==LIB+"/Rest_Sounds/wav/005_oceanwaves16.wav" && old.stock.state=="Ocean (older recording)");
+    assert(old.controller.apply_preset(1)); old.drain();
+    assert(old.player.uri==LIB+"/Rest_Sounds/wav/003_pinknoise16.wav" && old.stock.state=="White Noise");
+    assert(old.controller.apply_preset(2)); old.drain();
+    assert(old.player.uri==LIB+"/Rest_Sounds/wav/006_wind16.wav" && old.stock.state=="Wind");
+    assert(old.controller.apply_preset(3)); old.drain();
+    assert(!old.player.playing && old.stock.state=="None");
+    assert(!old.controller.apply_preset(4));  // a name nobody knows: not started
+    // One saved now holds the file: "Ocean" in the list is the newer recording, and stays that file.
+    old.stock.state="Ocean";
+    assert(old.controller.store_preset(5,"now"));
+    Rig next(true);
+    assert(next.controller.apply_preset(5)); next.drain();
+    assert(next.player.uri==LIB+"/Sleep_Sounds/Crashing_Ocean_Waves_20210412.wav" && next.stock.state=="Ocean");
+  }
+  { // The sound list says what plays, whoever started it.
+    preferences=Preferences{};
+    Rig r(true);
+    const auto pass=[&](int ms) { for(int t=0;t<ms;t+=20) { clock_ms+=20; r.player.tick(); if(r.player.stopping) r.player.finish_stop(); r.controller.loop(); } };
+    const auto play=[&](const std::string &uri) { r.player.make_call().set_media_url(uri).perform(); };
+    pass(500); assert(r.stock.state=="None");
+    // Straight to the player (Home Assistant's own "play media"): a named sound is told as soon as it plays.
+    play(RAIN); pass(600); assert(r.player.playing && r.stock.state=="Rain");
+    // A card file with no name in the table: "None", once the player has shown it for three seconds.
+    play(LIB+"/Stories/a.mp3"); pass(2000); assert(r.stock.state=="Rain");
+    pass(1500); assert(r.stock.state=="None");
+    // A choice made in the list stands while its sound starts...
+    r.stock.state="Wind"; pass(1000); assert(r.stock.state=="Wind");
+    play(LIB+"/Rest_Sounds/wav/006_wind16.wav"); pass(4000); assert(r.stock.state=="Wind");
+    // ... and is taken back when nothing of it ever plays.
+    r.stock.state="Dryer"; pass(2500); assert(r.stock.state=="Dryer");
+    pass(1000); assert(r.stock.state=="Wind");
+    // Stopped at the player: "None" after the wait, not in the gap before another sound.
+    r.player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform();
+    pass(1000); assert(!r.player.playing && r.stock.state=="Wind");
+    play(RAIN); pass(600); assert(r.stock.state=="Rain");
+    r.player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform();
+    pass(3500); assert(r.stock.state=="None");
+    // What the controller itself starts is told as it asks, before the player has taken it up.
+    r.stock.state="Birds"; assert(r.controller.store_preset(6,"birds")); r.stock.state="None";
+    assert(r.controller.apply_preset(6)); pass(3000);
+    assert(r.stock.state=="Birds" && r.player.uri==LIB+"/Sleep_Sounds/Morning_Birds_20210412.wav");
+  }
 }

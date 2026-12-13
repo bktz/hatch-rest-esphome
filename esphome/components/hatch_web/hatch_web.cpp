@@ -201,7 +201,7 @@ void HatchWeb::starter_ring_once_() {
   if (this->controller_->ring_count() == 0 && !this->ha_seen_) {
     static const char *const ITEMS[] = {
         R"({"op":"ring_save","name":"White noise","step":{"on":true,"rgbw":[255,169,0,0],"b":20,"vol":30,"uri":"hatch-library:///Rest_Sounds/wav/003_pinknoise16.wav"}})",
-        R"({"op":"ring_save","name":"Ocean","step":{"on":true,"rgbw":[0,235,255,0],"b":20,"vol":30,"uri":"hatch-library:///Rest_Sounds/wav/005_oceanwaves16.wav"}})",
+        R"({"op":"ring_save","name":"Ocean","step":{"on":true,"rgbw":[0,235,255,0],"b":20,"vol":50,"uri":"hatch-library:///Sleep_Sounds/Crashing_Ocean_Waves_20210412.wav"}})",
         R"({"op":"ring_save","name":"Lullaby","step":{"on":true,"rgbw":[255,0,0,0],"b":10,"vol":25,"uri":"hatch-library:///Rest_Sounds/wav/011_brahms16.wav"}})",
         R"({"op":"ring_save","name":"Night light","step":{"on":true,"rgbw":[0,0,0,255],"b":40,"vol":0,"uri":""}})",
     };

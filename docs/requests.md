@@ -68,20 +68,20 @@ The lists of the Hatch after the requests in [the touch ring](#the-touch-ring) a
   {"used": true,
    "name": "Brown noise", "on": false, "rgbw": [0,0,0,255], "b": 30, "rainbow": false, "effect": "none",
    "uri": "hatch-library:///Downloaded/RIOT_BrownNoise_CGV3_20240115.wav",
-   "stock": "", "vol": 30, "clock": 0, "loop": true,
+   "vol": 30, "clock": 0, "loop": true,
    "plan": {"child_lock": false, "wake_alarm": false, "wait_if_playing": false, "snooze_minutes": 0,
             "timing": {"end": 1, "seconds": 1800, "tap": 0, "fade_seconds": 1}, "extra": []}},
   {"used": true,
    "name": "Bedtime", "on": true, "rgbw": [255,60,0,0], "b": 10, "rainbow": false, "effect": "none",
    "uri": "hatch-library:///Sleep_Sounds/Crashing_Ocean_Waves_20210412.wav",
-   "stock": "", "vol": 25, "clock": 0, "loop": true}
+   "vol": 25, "clock": 0, "loop": true}
  ],
  "scheds": [
   {"i": 0, "h": 6, "m": 30, "days": 62, "minutes": 30, "enabled": true, "slot": 9,
    "fade_in": 10, "fade_out": 0, "sound_in": 5, "once": false, "sunrise": true, "skip": 1,
    "name": "Wake up", "on": true, "rgbw": [0,255,0,0], "b": 5, "rainbow": false, "effect": "none",
    "uri": "hatch-library:///Sleep_Sounds/Crashing_Ocean_Waves_20210412.wav",
-   "stock": "", "vol": 20, "clock": 0, "loop": true,
+   "vol": 20, "clock": 0, "loop": true,
    "plan": {"child_lock": false, "wake_alarm": true, "wait_if_playing": false, "snooze_minutes": 9,
             "timing": {"end": 0, "seconds": 0, "tap": 2, "fade_seconds": 1}, "extra": []}}
  ],
@@ -114,10 +114,10 @@ A ring item and a schedule both carry the step they start with: a light, a sound
 | `clock` | optional | the clock's brightness in this step, 1 to 100; 0 or left out: the clock follows the light |
 | `loop` | optional, default true | the sound repeats |
 
-A step has a light or a sound. Read from the lists, a step also has `name`, `rainbow` (true when the effect is the
-rainbow) and `stock` (the name of a sound of the original firmware, on a favorite captured from Home Assistant's
-Stock Sound select; its `uri` is empty). A request ignores fields it does not know, so a step can be sent back as
-it was read.
+A step has a light or a sound. Read from the lists, a step also has `name` and `rainbow` (true when the effect is
+the rainbow). A request ignores fields it does not know, so a step can be sent back as it was read. A sound is always
+its `uri`: a favorite saved from Home Assistant with `store_preset` reads the same way (before 2026.12.62 it had a
+`stock` name and an empty `uri`).
 
 The action `library_page` (`directory`, `offset`, `limit` up to 64) lists the files on the card with the `uri` of
 each; `directory` `/` lists the folders.

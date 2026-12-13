@@ -84,30 +84,17 @@ void HatchPlus::out_repeat(bool repeat) {
   player_->make_call().set_command(repeat ? media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE
                                           : media_player::MEDIA_PLAYER_COMMAND_REPEAT_OFF).perform();
 }
-void HatchPlus::out_play(const std::string &uri) { player_->make_call().set_media_url(uri).perform(); }
-void HatchPlus::out_stop_sound() { player_->make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform(); }
+void HatchPlus::out_play(const std::string &uri) {
+  tell_stock_sound_(stock::name_of_address(uri));
+  player_->make_call().set_media_url(uri).perform();
+}
+void HatchPlus::out_stop_sound() {
+  tell_stock_sound_(stock::NONE);
+  player_->make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform();
+}
 void HatchPlus::out_volume_step(bool up) {
   player_->make_call().set_command(up ? media_player::MEDIA_PLAYER_COMMAND_VOLUME_UP
                                       : media_player::MEDIA_PLAYER_COMMAND_VOLUME_DOWN).perform();
-}
-// "Is this stock sound the one playing?" The selector cannot say: it keeps its last option while a card file, the
-// app or Music Assistant plays something else. So when the controller asks the selector for a sound it notes the
-// address playing just then, and takes the first other address the player shows as that sound's (loop()). The
-// sound is "playing" only while the player still shows that address. Asked again for the sound that is playing,
-// the address does not change, and what was learnt is kept.
-void HatchPlus::note_select_sound_(const char *sound) {
-  if (!resume_uri_) return;
-  const std::string before = resume_uri_();
-  const bool again = !sel_pending_ && sel_sound_ == sound && !sel_uri_.empty() && before == sel_uri_;
-  sel_sound_ = sound;
-  if (again) return;
-  sel_uri_.clear();
-  sel_before_ = before;
-  sel_pending_ = true;
-  sel_at_ = millis();
-}
-bool HatchPlus::select_sound_playing_(const char *sound) const {
-  return resume_uri_ && !sel_pending_ && !sel_uri_.empty() && sel_sound_ == sound && resume_uri_() == sel_uri_;
 }
 const std::string &HatchPlus::playing_uri_() {
   const uint32_t now = millis();
@@ -120,17 +107,35 @@ const std::string &HatchPlus::playing_uri_() {
   }
   return playing_uri_cache_;
 }
-void HatchPlus::select_sound_loop_() {
-  // The address of the stock sound just asked for: the first one the player shows that is not the old sound's.
-  if (sel_pending_) {
-    const std::string now_uri = resume_uri_();
-    if (!now_uri.empty() && now_uri != sel_before_) {
-      sel_uri_ = now_uri;
-      sel_pending_ = false;
-    } else if (static_cast<uint32_t>(millis() - sel_at_) > 10000) {
-      sel_pending_ = false;  // it never started: nothing learnt, so it is started afresh next time
-      sel_sound_.clear();
-    }
+// Home Assistant's sound list says what plays, whoever started it: the name the table has for the card file that
+// is on (through a pause too), "None" for no sound, a file with no name in the table, or music from elsewhere.
+// What the controller itself starts or stops is told as it asks the player (tell_stock_sound_), so a preset saved
+// right after says the right sound. A named sound from anywhere else is told the moment the player shows it.
+// Everything else waits until list and player have disagreed for STOCK_FOLLOW_MS: a choice made in the list
+// stands while its sound starts, and the gap between one sound and the next is not told as "None".
+void HatchPlus::tell_stock_sound_(const char *name) {
+#ifdef USE_HATCH_PLUS_PRESETS
+  if (stock_sound_ == nullptr) return;
+  stock_differs_.clear();
+  if (!stock_sound_->has_state() || !(stock_sound_->current_option() == name)) stock_sound_->publish_state(name);
+#else
+  (void) name;
+#endif
+}
+void HatchPlus::stock_sound_loop_() {
+#ifdef USE_HATCH_PLUS_PRESETS
+  if (stock_sound_ == nullptr || !resume_uri_) return;
+  const char *name = stock::name_of_address(playing_uri_());  // one of the table's own names, or stock::NONE
+  const bool other = name != stock_shown_;                    // so the pointers tell them apart
+  stock_shown_ = name;
+  if (stock_sound_->has_state() && stock_sound_->current_option() == name) {
+    stock_differs_.clear();
+    return;
   }
+  const uint32_t now = millis();
+  if (other && name != stock::NONE) tell_stock_sound_(name);
+  else if (!stock_differs_.set || other) stock_differs_.start(now);
+  else if (stock_differs_.for_at_least(now, STOCK_FOLLOW_MS)) tell_stock_sound_(name);
+#endif
 }
 }  // namespace esphome::hatch_plus

@@ -43,9 +43,8 @@ bool HatchPlus::apply_preset(int index) {
   return start_favorite_(index, valid_index(index) && store_.favorites[index].used && !store_.favorites[index].snapshot);
 #endif
 }
-// Every start of a favourite. The two kinds differ in where the sound comes from and nothing else: a favourite's
-// own address goes to the player; a named preset's stock sound goes to the selector, which starts it (and a preset
-// has no plan, opens at its own volume, and sets the clock switch and the text).
+// Every start of a favourite. Either kind's sound is an address for the player (sound_of). A named preset differs
+// in this: it has no plan, opens at its own volume, and sets the repeat and clock switches and the text.
 bool HatchPlus::start_favorite_(int index, bool noted) {
   touched_ = true;
   if (!valid_index(index) || !store_.favorites[index].used) return false;
@@ -54,7 +53,7 @@ bool HatchPlus::start_favorite_(int index, bool noted) {
   const auto &f = store_.favorites[index];
   const bool preset = f.snapshot != 0;
 #ifdef USE_HATCH_PLUS_PRESETS
-  if (preset && (!presets_ready_() || !stock_sound_->has_option(f.stock_sound))) return false;
+  if (preset && (!presets_ready_() || !preset_sound_known(f))) return false;
 #else
   if (preset) return false;
 #endif
@@ -66,10 +65,10 @@ bool HatchPlus::start_favorite_(int index, bool noted) {
     return true;
   }
   show_favorite_(f, index);
-  const bool has_sound = preset ? std::strcmp(f.stock_sound, "None") != 0 : f.uri[0] != 0;
+  const std::string sound = sound_of(f);
+  const bool has_sound = !sound.empty();
   // The original does not start a sound again that is already playing: it only moves the volume.
-  if (has_sound && light_sound_.may_glide() &&
-      (preset ? select_sound_playing_(f.stock_sound) : resume_uri_ && resume_uri_() == f.uri) && light_sound_.glide_volume(f.volume)) {
+  if (has_sound && light_sound_.may_glide() && resume_uri_ && resume_uri_() == sound && light_sound_.glide_volume(f.volume)) {
 #ifdef USE_HATCH_PLUS_PRESETS
     if (preset) loop_switch_->control(f.repeat);
 #endif
@@ -93,23 +92,13 @@ void HatchPlus::start_favorite_sound_(int index, bool preset) {
   // Read the slot again: it may have been erased or changed while the old sound faded out.
   const auto &f = store_.favorites[index];
   const auto repeat = f.repeat ? media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE : media_player::MEDIA_PLAYER_COMMAND_REPEAT_OFF;
-  if (!preset) {
-    player_->make_call().set_command(repeat).perform();
-    if (f.used && !f.snapshot && f.uri[0] != 0) player_->make_call().set_media_url(f.uri).perform();
-    else player_->make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform();
-    return;
-  }
+  const std::string sound = f.used && (f.snapshot != 0) == preset ? sound_of(f) : std::string();
 #ifdef USE_HATCH_PLUS_PRESETS
-  if (!f.used || !f.snapshot || !stock_sound_->has_option(f.stock_sound)) {
-    player_->make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform();
-    return;
-  }
-  // The stock selector enables repeat itself. Restore the saved switch and command afterwards.
-  note_select_sound_(f.stock_sound);
-  stock_sound_->make_call().set_option(f.stock_sound).perform();
-  loop_switch_->control(f.repeat);
-  player_->make_call().set_command(repeat).perform();
+  if (preset && f.used && f.snapshot) loop_switch_->control(f.repeat);
 #endif
+  player_->make_call().set_command(repeat).perform();
+  if (!sound.empty()) out_play(sound);
+  else out_stop_sound();
 }
 bool HatchPlus::next() { return play(adjacent_favorite(store_, 1, schedules_.ring_count)); }
 bool HatchPlus::previous() { return play(adjacent_favorite(store_, -1, schedules_.ring_count)); }

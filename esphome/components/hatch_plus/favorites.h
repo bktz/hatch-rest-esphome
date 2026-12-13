@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include "stock_sounds.h"
 
 namespace esphome::hatch_plus {
 constexpr size_t FAVORITE_COUNT = 10;
@@ -173,7 +174,6 @@ struct FavoriteSpec {
   float volume{0.3f};
   float clock{0.0f};       // 0: the clock is left to the Hatch; else the clock light's own 0-1 while this is on
   std::string uri;         // the sound: a card file or a web address; "" for none
-  std::string stock;       // read only: the stock sound of a favourite saved as a preset ("" or "None": none)
   std::string name;
 };
 // False when the values cannot be a favourite (a light with no colour, an address that is not allowed, a name too
@@ -206,6 +206,17 @@ inline bool favorite_from_spec(const FavoriteSpec &s, Favorite &f) {
   f = n;
   return true;
 }
+// A favorite's sound: its address, "" for none. A named preset (`snapshot`) keeps the name the sound list had for
+// it (`stock_sound`) and, saved since the list became the table in stock_sounds.h, the address too. One saved
+// before has the name alone, which keeps meaning the file it meant then.
+inline std::string sound_of(const Favorite &f) {
+  if (!f.snapshot || f.uri[0] != 0) return f.uri;
+  return stock::address(stock::earlier_file_of(f.stock_sound));
+}
+// A preset can be started: it has no sound, or one that can be found.
+inline bool preset_sound_known(const Favorite &f) {
+  return f.uri[0] != 0 || std::strcmp(f.stock_sound, stock::NONE) == 0 || stock::earlier_file_of(f.stock_sound) != nullptr;
+}
 inline FavoriteSpec spec_of_favorite(const Favorite &f) {
   FavoriteSpec s;
   const auto level = [](float v) { return static_cast<uint8_t>(v <= 0.0f ? 0 : v >= 1.0f ? 255 : static_cast<int>(v * 255.0f + 0.5f)); };
@@ -220,7 +231,7 @@ inline FavoriteSpec spec_of_favorite(const Favorite &f) {
   s.brightness = f.brightness;
   s.volume = f.volume;
   s.clock = (f.flags & FLAG_CLOCK) ? f.clock_brightness : 0.0f;
-  if (f.snapshot) s.stock = f.stock_sound; else s.uri = f.uri;
+  s.uri = sound_of(f);
   s.name = f.name;
   return s;
 }

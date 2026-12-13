@@ -67,10 +67,6 @@ struct Rig {
     controller.set_night_light(&effects);
     controller.set_stock_interaction(true);
     controller.set_resume_uri([this]() { ++uri_reads; return player.playing ? player.uri : std::string(); });
-    stock.on_control = [this](const std::string &value) {
-      if (value == "None") { player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform(); return; }
-      player.make_call().set_media_url("hatch-library:///" + value + ".wav").perform();
-    };
     controller.add_button("touch", "next", "stop");
     controller.add_button("night", "night_light", "none");
     controller.add_button("brightness_up", "brightness_up", "none");

@@ -171,6 +171,9 @@ bool HatchPlus::store_preset(int index, const std::string &name) {
   std::memcpy(f.name, saved_name.data(), saved_name.size());
   std::memcpy(f.text, text_->state.data(), text_->state.size());
   std::memcpy(f.stock_sound, sound.data(), sound.size());
+  // The sound itself is the file: the name is kept for people, and for a firmware from before the table.
+  const std::string uri = stock::address_of(sound);
+  std::memcpy(f.uri, uri.data(), uri.size());
   if (!valid_favorite(f)) return false;
   if (runner_.slot() == index) cancel_routine_();
   stores_.set_favorite(index, f);

@@ -403,7 +403,8 @@ int main() {
     Rig r;
     assert(r.ok(std::string(R"({"op":"ring_save","name":"Bedtime",)") + STEP + "}"));
     assert(r.ok(std::string(R"({"op":"sched_save","name":"Wake","h":6,"m":0,"days":62,"minutes":60,)") + STEP + "}"));
-    // a ring item saved from Home Assistant as a preset: it shows with its stock sound
+    // a ring item saved from Home Assistant as a preset: it shows with its sound's file, like any other (one from
+    // before the sound list was a table holds a name alone: the file that name stood for)
     hp::Favorite preset{};
     preset.used = preset.snapshot = 1; preset.light_on = 1; preset.red = 1; preset.color_brightness = 1; preset.brightness = 0.4f; preset.volume = 0.3f; preset.flags = hp::FLAG_STOCK_SCALE;
     std::strcpy(preset.stock_sound, "Ocean"); std::strcpy(preset.name, "2");
@@ -411,13 +412,13 @@ int main() {
     r.dev.ha = true;
     const uint32_t rev = r.api.revision();
     auto &it = r.get("/api/items");
-    assert(it["edit"].isNull() && it["ring"].size() == 2 && std::string(it["ring"][1]["stock"] | "") == "Ocean" && std::string(it["ring"][1]["uri"] | "x").empty());
+    assert(it["edit"].isNull() && it["ring"].size() == 2 && it["ring"][1]["stock"].isNull() && std::string(it["ring"][1]["uri"] | "") == "hatch-library:///Rest_Sounds/wav/005_oceanwaves16.wav");
     assert(r.get("/api/state")["ha"] == true);
     assert(r.ok(std::string(R"({"op":"ring_save","name":"New",)") + STEP + "}") && r.get("/api/items")["ring"].size() == 3);
     assert(r.ok(std::string(R"({"op":"sched_save","name":"New","h":7,"m":0,"days":1,"minutes":0,)") + STEP + "}") && r.get("/api/items")["scheds"].size() == 2);
     assert(r.ok(R"({"op":"sched_on","i":0,"on":false})") && r.get("/api/items")["scheds"][0]["enabled"] == false);
     assert(r.ok(R"({"op":"sched_skip","i":1,"times":1})") && r.get("/api/items")["scheds"][1]["skip"] == 1);
-    assert(r.ok(R"({"op":"ring_move","i":0,"to":1})") && std::string(r.get("/api/items")["ring"][0]["stock"] | "") == "Ocean");
+    assert(r.ok(R"({"op":"ring_move","i":0,"to":1})") && std::string(r.get("/api/items")["ring"][0]["uri"] | "") == "hatch-library:///Rest_Sounds/wav/005_oceanwaves16.wav");
     assert(r.ok(R"({"op":"ring_delete","i":0})") && r.ok(R"({"op":"sched_delete","i":1})"));
     assert(r.get("/api/items")["ring"].size() == 2 && r.doc["scheds"].size() == 1 && r.api.revision() > rev);
     // With Home Assistant connected a timezone can still be chosen; what the page sends by itself (its phone's own)

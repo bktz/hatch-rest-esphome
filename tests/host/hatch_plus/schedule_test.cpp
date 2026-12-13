@@ -4,6 +4,8 @@
 #include <cmath>
 using namespace esphome;
 using namespace esphome::hatch_plus;
+// What the list's names stand for (stock_sounds.h): a preset holds the file.
+static const std::string OCEAN = stock::address_of("Ocean");
 static bool near(float a, float b) { return std::fabs(a - b) < 1e-5f; }
 struct Rig {
   light::LightState light, clock;
@@ -22,11 +24,6 @@ struct Rig {
     controller.set_clock_switch(&show_clock); controller.set_clock_light(&clock);
     controller.set_text(&text); controller.set_display(&display);
     repeat.on_control = [&](bool value) { player.make_call().set_command(value ? media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE : media_player::MEDIA_PLAYER_COMMAND_REPEAT_OFF).perform(); };
-    stock.on_control = [&](const std::string &value) {
-      if (value == "None") { player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform(); return; }
-      player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE).perform();
-      player.make_call().set_media_url("hatch-library:///" + value + ".wav").perform();
-    };
     trigger.callbacks.push_back([&](auto name, auto gesture) { events.push_back(name + ":" + gesture); });
     controller.add_button_trigger(&trigger);
     if (mark != nullptr) controller.set_minute_mark_store(mark);
@@ -74,7 +71,7 @@ int main() {
     reboot.controller.minute_tick(2, 6, 0);
     assert(reboot.controller.current_favorite() == 9 && reboot.light.remote_values.on);
     assert(reboot.display.overlays.empty());  // a schedule shows no label on the clock; a tap or the app does
-    reboot.run(1500); assert(reboot.stock.state == "Ocean" && reboot.player.playing && near(reboot.player.volume, 0.2f));
+    reboot.run(1500); assert(reboot.player.asked == OCEAN && reboot.player.playing && near(reboot.player.volume, 0.2f));
     // Two minutes later everything goes off again, with the fade.
     reboot.run(118000); assert(reboot.player.playing && reboot.light.remote_values.on);
     reboot.run(3000); assert(!reboot.player.playing && !reboot.light.remote_values.on && near(reboot.player.volume, 0.2f));
@@ -101,7 +98,7 @@ int main() {
     assert(r.controller.set_schedule(0, 127, 7, 0, 5, 0));  // slot 5 is empty
     assert(r.controller.set_schedule(1, 127, 7, 0, 9, 1) && r.controller.set_schedule(2, 127, 7, 0, 1, 0));
     r.controller.minute_tick(3, 7, 0); r.run(1500);
-    assert(r.controller.current_favorite() == 9 && r.stock.state == "Ocean");  // entry 0 skipped, entry 1 wins over entry 2
+    assert(r.controller.current_favorite() == 9 && r.player.asked == OCEAN);  // entry 0 skipped, entry 1 wins over entry 2
     r.run(62000); assert(!r.player.playing && !r.light.remote_values.on);       // its "off" ran although locked
     assert(r.controller.clear_schedule(1) && r.controller.clear_schedule(0) && r.controller.schedule_count() == 1);
     r.controller.minute_tick(3, 7, 0); r.run(1500); assert(r.controller.current_favorite() == 1);
@@ -115,10 +112,10 @@ int main() {
     assert(r.controller.configure_favorite(8, "hatch-library:///b.wav", true)); r.player.volume = 0.3f; assert(r.controller.capture(8));
     assert(r.controller.set_schedule(0, 127, 19, 30, 9, 2) && r.controller.set_schedule(1, 127, 19, 32, 8, 0));
     r.controller.refresh_local_settings(4, 19 * 60 + 30); r.controller.minute_tick(4, 19, 30); r.run(1500);
-    assert(r.controller.current_favorite() == 9 && r.stock.state == "Ocean");
+    assert(r.controller.current_favorite() == 9 && r.player.asked == OCEAN);
     r.controller.refresh_local_settings(4, 19 * 60 + 31); r.run(119000);          // its two minutes are over ...
-    assert(r.stock.state == "Ocean" && r.light.remote_values.on);                  // ... and it is still on: 19:32 is the next minute
-    r.run(3000); assert(r.stock.state == "Ocean" && r.light.remote_values.on);
+    assert(r.player.asked == OCEAN && r.light.remote_values.on);                  // ... and it is still on: 19:32 is the next minute
+    r.run(3000); assert(r.player.asked == OCEAN && r.light.remote_values.on);
     r.controller.refresh_local_settings(4, 19 * 60 + 32); r.controller.minute_tick(4, 19, 32); r.run(1500);
     assert(r.controller.current_favorite() == 8 && r.player.playing && r.player.uri == "hatch-library:///b.wav");
     r.run(300000); assert(r.player.playing && r.player.uri == "hatch-library:///b.wav");   // the first one's end never comes back

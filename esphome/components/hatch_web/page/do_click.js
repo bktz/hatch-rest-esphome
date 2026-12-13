@@ -2,7 +2,7 @@ function playUri(uri) { store.set("hatch-last", uri); return act("sound", { uri 
 function openEdit(kind, i, from) {
   const x = from || step0(), plan = x.plan;
   const copy = (s, timing) => ({ ...step0(), on: s.on, rgbw: s.rgbw.slice(), b: s.b || 30, rainbow: fx(s) === "rainbow", effect: fx(s) || "none",
-    uri: s.uri || (s.stock ? LIB + (D.stock[s.stock] || "") : ""), vol: s.vol, clock: s.clock || 0, loop: s.loop !== false,
+    uri: s.uri || "", vol: s.vol, clock: s.clock || 0, loop: s.loop !== false,
     timing: { ...step0().timing, ...timing } });
   S.edit = { kind, i, rev: S.items ? S.items.rev : null, name: (from && from.name) || "", h: from && from.h != null ? from.h : 19, m: from && from.m != null ? from.m : 0, days: from && from.days ? from.days : kind === "sched" ? 1 << S.day : 0,
     minutes: (from && from.minutes) || 0, enabled: from ? from.enabled !== false : true,
@@ -67,7 +67,7 @@ async function click(ev) {
   else if (a === "playlast") playUri(store.get("hatch-last"));
   else if (a === "mute") act("mute", { on: !S.s.sound.muted }, false, pathGuess("sound.muted", !S.s.sound.muted));
   else if (a === "readfiles") readFiles(true);
-  else if (a === "sound") { if (S.pick) { e.step.uri = v; e.step.stock = ""; S.pick = null; S.q = ""; } else playUri(v); }
+  else if (a === "sound") { if (S.pick) { e.step.uri = v; S.pick = null; S.q = ""; } else playUri(v); }
   else if (a === "preview") playUri(v);
   else if (a === "addrec") chooseRec();
   else if (a === "rec") startRec();
@@ -82,7 +82,7 @@ async function click(ev) {
     if (await ask({ title: `Delete "${entryOf(v).name}"?`, ok: "Delete", danger: true }) && await act("rec_delete", { path: v.slice(LIB.length) })) { await readRecs(); say("Deleted"); }
   }
   else if (a === "picknone") {
-    e.step.uri = ""; e.step.stock = "";
+    e.step.uri = "";
     if (e.step.timing.end === 2) Object.assign(e.step.timing, { end: 1, seconds: 300 });
     S.pick = null; S.q = "";
   }

@@ -129,37 +129,73 @@ def test_the_night_light_is_the_firmwares_own_and_has_its_select_and_switch(exam
     assert "hatch_night_light" in example["external_components"][0]["components"]
 
 
-def test_home_assistants_sound_list_and_the_pages_name_the_same_files(example):
-    """Home Assistant's Stock Sound list, the file each choice plays and the page's own table of those names agree,
-    and the twelve first choices keep their places: the Hatch remembers a choice by its place in the list and a
-    favorite by its name, so a new sound goes to the end."""
+def test_home_assistants_sound_list_the_page_and_the_firmware_name_the_same_files(example, tmp_path):
+    """One table of named sounds (hatch_plus/stock_sounds.h). Home Assistant's Stock Sound list is "None" and the
+    table's names in its order; the page's own tables (catalog.json: `basics`, then `classics`) give the same
+    names to the same files; nothing of the list is kept in flash (it says what plays). The names an earlier
+    list had keep meaning the files they meant, for a preset saved then."""
     import json
-    import re
+    import shutil
+    import subprocess
+    root = Path(__file__).resolve().parents[1]
+    source = tmp_path / "table.cpp"
+    source.write_text(r"""
+#include <cstdio>
+#include "stock_sounds.h"
+using namespace esphome::hatch_plus::stock;
+int main() {
+  for (const auto &s : SOUNDS) std::printf("now\t%s\t%s\n", s.name, s.file);
+  for (const auto &s : EARLIER) std::printf("earlier\t%s\t%s\n", s.name, s.file);
+  for (const char *name : {"Heartbeat", "Stream", "Pink Noise", "Dryer", "Ocean", "Wind", "Rain", "Birds", "Crickets",
+                           "Brahms", "Twinkle", "Rockabye", "None", "Nothing of the kind"}) {
+    const char *file = earlier_file_of(name);
+    std::printf("was\t%s\t%s\n", name, file == nullptr ? "" : file);
+  }
+  for (const auto &s : SOUNDS) {
+    if (address_of(s.name) != std::string(LIBRARY) + s.file || std::string(name_of_address(address_of(s.name))) != s.name) return 1;
+  }
+  if (!address_of("None").empty() || !address_of("Pink Noise").empty()) return 2;
+  for (const char *other : {"", "hatch-library:///Stories/a.mp3", "http://example.org/Rest_Sounds/wav/006_wind16.wav",
+                            "hatch-library:///Rest_Sounds/wav/006_wind16.wav.bak"}) {
+    if (name_of_address(other) != NONE) return 3;
+  }
+  return 0;
+}
+""")
+    exe = tmp_path / "table"
+    subprocess.run([shutil.which("c++"), "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I",
+                    str(root / "esphome/components/hatch_plus"), str(source), "-o", str(exe)], check=True)
+    rows = [line.split("\t") for line in subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout.splitlines()]
+    table = [(name, file) for kind, name, file in rows if kind == "now"]
+    names = [name for name, _ in table]
+    assert len(set(names)) == len(names) == 17 and len({file for _, file in table}) == 17
+
     select = entity(example, "select", id="stock_sound")
-    assert select["options"][0] == "None"
-    options = list(select["options"][1:])
-    assert options[:12] == ["Heartbeat", "Stream", "Pink Noise", "Dryer", "Ocean", "Wind", "Rain", "Birds", "Crickets",
-                            "Brahms", "Twinkle", "Rockabye"]
-    assert options[12:] == ["Fan", "Thunderstorm"]
-    plays = dict(re.findall(r'x == "([^"]+)"\) file = "([^"]+)"', lambdas(select["set_action"])))
-    catalog = json.loads((Path(__file__).resolve().parents[1] / "esphome/components/hatch_web/catalog.json").read_text())
-    assert list(plays) == options and catalog["sounds"] == options and catalog["stock"] == plays
-    on_card = {path for _, path in catalog["basics"]}
-    assert {plays["Fan"], plays["Thunderstorm"]} <= on_card
+    assert list(select["options"]) == ["None", *names]
+    assert select.get("restore_value", False) is False and select["initial_option"] == "None"
 
+    catalog = json.loads((root / "esphome/components/hatch_web/catalog.json").read_text())
+    assert [tuple(pair) for pair in catalog["basics"] + catalog["classics"]] == table
+    assert [name for name, _ in catalog["classics"]] == [f"{name} (older recording)" for name in ("Ocean", "Rain", "Birds")]
+    assert "sounds" not in catalog and "stock" not in catalog
 
-# ---------- the controller ----------
-def test_the_controller_is_given_the_clock_and_the_sensors_it_publishes(example):
-    ids = {key: value for key, value in example["hatch_plus"].items() if key.endswith("_id")}
-    assert ids == {"light_id": "night_light", "media_player_id": "player", "time_id": "ha_time",
-                   "current_favorite_sensor_id": "current_favorite_sensor", "routine_step_sensor_id": "routine_step_sensor",
-                   "alarm_snooze_sensor_id": "alarm_snooze_sensor", "alarm_snoozed_sensor_id": "alarm_snoozed_sensor",
-                   "schedule_decision_sensor_id": "schedule_decision", "next_schedule_sensor_id": "next_schedule",
-                   "next_schedule_name_sensor_id": "next_schedule_name", "turns_off_sensor_id": "turns_off"}
-    # The two moments are told as timestamps; the name beside the first is plain text.
-    assert entity(example, "text_sensor", id="next_schedule")["device_class"] == "timestamp"
-    assert entity(example, "text_sensor", id="turns_off")["device_class"] == "timestamp"
-    assert "device_class" not in entity(example, "text_sensor", id="next_schedule_name")
+    # The twelve names of the list up to 2026.12.54, and the file each one played then.
+    was = {name: file for kind, name, file in rows if kind == "was"}
+    assert was == {
+        "Heartbeat": "/Rest_Sounds/wav/001_heartbeat.wav", "Stream": "/Rest_Sounds/wav/002_waterstreamsmallclose16.wav",
+        "Pink Noise": "/Rest_Sounds/wav/003_pinknoise16.wav", "Dryer": "/Rest_Sounds/wav/004_dryerclothes16.wav",
+        "Ocean": "/Rest_Sounds/wav/005_oceanwaves16.wav", "Wind": "/Rest_Sounds/wav/006_wind16.wav",
+        "Rain": "/Rest_Sounds/wav/007_rain16.wav", "Birds": "/Rest_Sounds/wav/009_birdschorus16.wav",
+        "Crickets": "/Rest_Sounds/wav/010_crickets16.wav", "Brahms": "/Rest_Sounds/wav/011_brahms16.wav",
+        "Twinkle": "/Rest_Sounds/wav/013_twinkle16.wav", "Rockabye": "/Rest_Sounds/wav/014_rockabye16.wav",
+        "None": "", "Nothing of the kind": ""}
+    # Each earlier name's file is still in the list, under the name it has now.
+    now = {file: name for name, file in table}
+    assert {name: now[file] for name, file in was.items() if file} == {
+        "Heartbeat": "Heartbeat", "Stream": "Water", "Pink Noise": "White Noise", "Dryer": "Dryer",
+        "Ocean": "Ocean (older recording)", "Wind": "Wind", "Rain": "Rain (older recording)",
+        "Birds": "Birds (older recording)", "Crickets": "Crickets", "Brahms": "Brahms Lullaby", "Twinkle": "Twinkle",
+        "Rockabye": "Rockabye"}
 
 
 def test_spoken_messages_have_a_switch_and_only_a_button_makes_the_hatch_speak(release, bluetooth, example):

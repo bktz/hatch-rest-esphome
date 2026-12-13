@@ -1,8 +1,8 @@
 /* ---------- drawing ---------- */
-const step0 = () => ({ on: true, rgbw: [255, 0, 0, 0], b: 30, rainbow: false, effect: "none", uri: "", stock: "", vol: 30, clock: 0, loop: true,
+const step0 = () => ({ on: true, rgbw: [255, 0, 0, 0], b: 30, rainbow: false, effect: "none", uri: "", vol: 30, clock: 0, loop: true,
   timing: { end: 0, seconds: 0, tap: 0, fade_seconds: 1 } });
-const stepText = (s) => `${s.on ? `${fx(s) ? FX[fx(s)][0] : "Light"} ${s.b}%` : "Light off"} · ${s.uri || s.stock ? `${esc(soundName(s))} ${s.vol}%` : "No sound"}${s.clock ? ` · Clock ${s.clock}%` : ""}`;
-const art = (s) => `<span class="art"><span class="disc" style="${s.on ? lampCss(s) : "--c:#27447a"}"></span><span class="tile">${s.uri || s.stock ? I.note + picImg(s.uri || LIB + (D.stock[s.stock] || "")) : s.on ? I.bulb : I.power}</span></span>`;
+const stepText = (s) => `${s.on ? `${fx(s) ? FX[fx(s)][0] : "Light"} ${s.b}%` : "Light off"} · ${s.uri ? `${esc(soundName(s))} ${s.vol}%` : "No sound"}${s.clock ? ` · Clock ${s.clock}%` : ""}`;
+const art = (s) => `<span class="art"><span class="disc" style="${s.on ? lampCss(s) : "--c:#27447a"}"></span><span class="tile">${s.uri ? I.note + picImg(s.uri) : s.on ? I.bulb : I.power}</span></span>`;
 const range = (attrs, v, min = 1) => `<input type="range" min="${min}" max="100" value="${v}" style="--p:${((v - min) / (100 - min)) * 100}%" ${attrs}>`;
 const toggle = (a, on, label, extra = "") => `<button class="sw-t ${on ? "on" : ""}" role="switch" aria-checked="${!!on}" aria-label="${label}" data-a="${a}" ${extra}><i></i></button>`;
 function soundNow() {

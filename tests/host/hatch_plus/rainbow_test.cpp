@@ -4,6 +4,8 @@
 #include <cstring>
 using namespace esphome;
 using namespace esphome::hatch_plus;
+// What the list's names stand for (stock_sounds.h): a preset holds the file.
+static const std::string OCEAN = stock::address_of("Ocean");
 struct Rig {
   light::LightState light, clock;
   media_player::MediaPlayer player;
@@ -20,10 +22,6 @@ struct Rig {
     controller.set_text(&text); controller.set_display(&display);
     if (with_rainbow) controller.set_rainbow_switch(&rainbow);
     repeat.on_control = [&](bool value) { player.make_call().set_command(value ? media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE : media_player::MEDIA_PLAYER_COMMAND_REPEAT_OFF).perform(); };
-    stock.on_control = [&](const std::string &value) {
-      if(value=="None") { player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform(); return; }
-      player.make_call().set_media_url("hatch-library:///"+value+".wav").perform();
-    };
     show_clock.on_control = [&](bool) { display.underlying = "clock"; };
     text.on_control = [&](const std::string &value) { display.underlying = value; };
     rainbow.on_control = [&](bool on) { if (on) { ++rainbow_ons; light_calls_at_rainbow_on = light.calls; } else ++rainbow_offs; };
@@ -58,7 +56,7 @@ int main() {
     assert(r.rainbow.state && r.rainbow_ons==1 && r.rainbow_offs==0);
     assert(r.light_calls_at_rainbow_on==1);           // after the light was given its colour, not before
     assert(r.light.remote_values.on && r.light.remote_values.red==1.0f && r.light.remote_values.brightness==0.4f);
-    assert(r.player.uri=="hatch-library:///Ocean.wav");
+    assert(r.player.uri==OCEAN);
     // The same slot again: the switch is told once more (the light keeps its place in the round, see the
     // night light's own test), and nothing turns it off.
     assert(r.controller.apply_preset(1)); r.drain();

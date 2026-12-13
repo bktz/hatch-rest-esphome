@@ -22,10 +22,6 @@ struct Rig {
     controller.set_stock_sound(&stock); controller.set_loop_switch(&repeat);
     controller.set_clock_switch(&show_clock); controller.set_clock_light(&clock);
     controller.set_text(&text); controller.set_display(&display); controller.set_rainbow_switch(&rainbow);
-    stock.on_control = [&](const std::string &value) {
-      if (value == "None") { player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform(); return; }
-      player.make_call().set_media_url("hatch-library:///" + value + ".wav").perform();
-    };
     controller.setup();
   }
   void drain() { for (int i = 0; i < 250; ++i) { clock_ms += 20; if (!player.queue.empty()) { player.tick(); if (player.stopping) player.finish_stop(); } controller.loop(); } assert(player.queue.empty()); }

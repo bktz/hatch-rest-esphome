@@ -7,6 +7,8 @@
 #include <cstring>
 using namespace esphome;
 using namespace esphome::hatch_plus;
+// What the list's names stand for (stock_sounds.h): a preset holds the file.
+static const std::string OCEAN = stock::address_of("Ocean");
 static bool near(float a, float b, float tol = 0.0005f) { return std::fabs(a - b) < tol; }
 struct Rig {
   light::LightState light, clock;
@@ -24,10 +26,6 @@ struct Rig {
     controller.set_clock_switch(&show_clock); controller.set_clock_light(&clock);
     controller.set_text(&text); controller.set_display(&display); controller.set_rainbow_switch(&rainbow);
     repeat.state = true;
-    stock.on_control = [&](const std::string &value) {
-      if (value == "None") { player.make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform(); return; }
-      player.make_call().set_media_url("hatch-library:///" + value + ".wav").perform();
-    };
     controller.set_resume_uri([this]() { return player.playing ? player.uri : std::string(); });
     controller.set_stock_interaction(true);
     controller.set_tap_start_ms(tap_start);
@@ -273,8 +271,8 @@ int main() {
   }
   {
     // ---- a stock-sound favourite starts its sound when another sound is playing, whatever the selector says ----
-    // The selector keeps its last option ("Ocean") while a card file plays. Going back to the Ocean favourite must
-    // start Ocean, not take the card file for it.
+    // The sound list says what plays: "None" while a card file with no name of its own plays. Going back to the
+    // Ocean favourite starts Ocean, and the list says so again.
     preferences = Preferences{};
     Rig r;
     r.stock.state = "Ocean"; r.text.state = "x"; r.player.volume = 0.4f;
@@ -284,23 +282,23 @@ int main() {
     assert(r.controller.configure_favorite(1, "hatch-library:///a.wav", true) && r.controller.capture(1));
     r.light.remote_values.on = false; r.stock.state = "None";
     assert(r.controller.play(0)); r.run(3000);
-    assert(r.player.playing && r.player.uri == "hatch-library:///Ocean.wav" && r.stock.state == "Ocean");
+    assert(r.player.playing && r.player.uri == OCEAN && r.stock.state == "Ocean");
     int starts = r.player.starts;
     assert(r.controller.play(1)); r.run(4000);
-    assert(r.player.uri == "hatch-library:///a.wav" && r.player.starts == starts + 1 && r.stock.state == "Ocean");
+    assert(r.player.uri == "hatch-library:///a.wav" && r.player.starts == starts + 1 && r.stock.state == "None");
     assert(r.controller.play(0)); r.run(4000);
-    assert(r.player.playing && r.player.uri == "hatch-library:///Ocean.wav" && r.player.starts == starts + 2);
+    assert(r.player.playing && r.player.uri == OCEAN && r.player.starts == starts + 2 && r.stock.state == "Ocean");
     // Ocean again while Ocean plays: it plays on, and the volume goes back to the favourite's.
     starts = r.player.starts; r.player.volume = 0.8f;
     assert(r.controller.play(0)); r.run(100);
     assert(r.player.starts == starts && r.player.volume < 0.8f && r.player.volume > 0.7f);
-    r.run(3000); assert(r.player.starts == starts && near(r.player.volume, 0.4f) && r.player.uri == "hatch-library:///Ocean.wav");
+    r.run(3000); assert(r.player.starts == starts && near(r.player.volume, 0.4f) && r.player.uri == OCEAN);
     // Something else started from outside (the app plays a file): Ocean is started again.
     r.player.make_call().set_media_url("hatch-library:///story.mp3").perform(); r.run(500);
     assert(r.player.uri == "hatch-library:///story.mp3");
     starts = r.player.starts;
     assert(r.controller.play(0)); r.run(4000);
-    assert(r.player.uri == "hatch-library:///Ocean.wav" && r.player.starts == starts + 1);
+    assert(r.player.uri == OCEAN && r.player.starts == starts + 1);
     // The selector set from outside to the sound a favourite has, with nothing learnt for it: started, not assumed.
     r.controller.stop(); r.run(3000);
     assert(!r.player.playing);

@@ -87,7 +87,6 @@ inline void step_json(JsonObject o, const Favorite &f) {
   o["rainbow"] = s.rainbow;
   o["effect"] = hatch_plus::LIGHT_EFFECT_KEYS[s.effect < hatch_plus::LIGHT_EFFECT_COUNT ? s.effect : 0];
   o["uri"] = s.uri;
-  o["stock"] = s.stock == "None" ? "" : s.stock;
   o["vol"] = pct(s.volume);
   o["clock"] = pct(s.clock);
   o["loop"] = s.repeat;

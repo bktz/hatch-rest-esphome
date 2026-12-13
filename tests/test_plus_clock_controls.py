@@ -108,6 +108,8 @@ def test_stock_sound_selection_loops_and_custom_toggle(tmp_path):
 #include <cassert>
 #include <string>
 #include <vector>
+#include "stock_sounds.h"
+using namespace esphome;
 namespace media_player {
 enum Command { MEDIA_PLAYER_COMMAND_STOP, MEDIA_PLAYER_COMMAND_REPEAT_ONE,
                MEDIA_PLAYER_COMMAND_REPEAT_OFF };
@@ -154,7 +156,11 @@ int main() {
   const std::vector<std::string> options = {
 """ + ",".join('"' + option + '"' for option in select["options"] if option != "None") + r"""
   };
-  for (const auto &option : options) {
+  // The list is the table (stock_sounds.h): the same names, in its order, each playing the table's file.
+  assert(options.size() == sizeof(hatch_plus::stock::SOUNDS) / sizeof(hatch_plus::stock::SOUNDS[0]));
+  for (size_t at = 0; at < options.size(); ++at) {
+    const auto &option = options[at];
+    assert(option == hatch_plus::stock::SOUNDS[at].name);
     // Test both a switch transition and an already-on reselect with no callback.
     for (bool initially_on : {false, true}) {
       loop_sound.state = initially_on;
@@ -164,7 +170,8 @@ int main() {
       // The player asks it to stop like any other source.
       assert(events.size() == (initially_on ? 2 : 3));
       for (size_t i = 0; i + 1 < events.size(); ++i) assert(events[i] == "repeat_one");
-      // A file on the card, named from its top folder: the first twelve in one folder, the two added later in another.
+      // A file on the card, named from its top folder.
+      assert(events.back() == std::string("hatch-library://") + hatch_plus::stock::SOUNDS[at].file);
       assert(events.back().find("hatch-library:///Rest_Sounds/wav/") == 0 || events.back().find("hatch-library:///Sleep_Sounds/") == 0);
       assert(events.back().rfind(".wav") == events.back().size() - 4);
     }
@@ -176,6 +183,9 @@ int main() {
   }
   events.clear(); choose_stock("None");
   assert((events == std::vector<std::string>{"stop"}));
+  // A name the list does not have (one from before, say) starts nothing and stops nothing.
+  events.clear(); choose_stock("Pink Noise");
+  assert(events.empty());
 }
 """)
-    compile_run(tmp_path, "stock_sound", [source], [])
+    compile_run(tmp_path, "stock_sound", [source], [ROOT / "esphome/components/hatch_plus"])

@@ -105,12 +105,18 @@ Toddler Lock suppresses these.
 
 ## Audio
 
-- Selecting a Stock Sound (also reselecting it, or recalling a local preset) disconnects the current Sendspin
-  session, paused ones too, turns Loop Sound on and plays the sound repeatedly.
-- None disconnects Sendspin and stops playback. Sendspin stays enabled and discoverable.
+- Stock Sound is the list of the sounds that have a name of their own: White Noise, Ocean, Rain, Birds, Wind, Water,
+  Dryer, Heartbeat, Fan, Thunderstorm, Brahms Lullaby, Twinkle, Rockabye, Crickets, and the three recordings the
+  newer Ocean, Rain and Birds replaced ("Ocean (older recording)" and so on). The Hatch's page and the Home Assistant
+  card use the same names for the same files (`components/hatch_plus/stock_sounds.h`).
+- Selecting one (also reselecting it) turns Loop Sound on and plays it repeatedly. None stops playback.
+- The list also says what plays when something else started it (a favorite, a schedule, the page, the card): the
+  name of the file that is on, or None for no sound, a file with no name of its own, or music from elsewhere.
+- Music Assistant is asked to stop like any other source; it stays connected.
 - A new URI discards older queued requests for that pipeline.
 - Repeat mode is kept when switching from Sendspin or the internal playlist to local files.
-- Stock sounds use `hatch-library:///Rest_Sounds/wav/...` paths and must already be on the SD card.
+- The named sounds are files on the SD card (`hatch-library:///Rest_Sounds/wav/...` and
+  `hatch-library:///Sleep_Sounds/...`) and must already be there.
 
 Reading the card:
 

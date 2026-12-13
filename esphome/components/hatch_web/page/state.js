@@ -63,7 +63,7 @@ const soundGuess = (uri, vol) => ({
   done: (r) => (uri ? r.sound.state === "playing" && r.sound.uri === uri : r.sound.state === "idle") });
 const both = (...gs) => ({ apply: (s) => gs.forEach((g) => g.apply(s)), done: (r) => gs.every((g) => g.done(r)) });
 const itemGuess = (x, fav) => both(lightGuess(x.on ? { on: true, rgbw: x.rgbw, b: x.b, effect: fx(x) || "none" } : { on: false }),
-  soundGuess(x.uri || (x.stock ? LIB + (D.stock[x.stock] || "") : ""), x.vol), ...(fav == null ? [] : [pathGuess("fav", fav)]));
+  soundGuess(x.uri || "", x.vol), ...(fav == null ? [] : [pathGuess("fav", fav)]));
 const listGuess = (change) => { let was; return { now: () => { if (S.items) { was = JSON.stringify(S.items); change(S.items); } }, undo: () => { if (was && S.items) S.items = JSON.parse(was); } }; };
 async function poll() {
   // (While a recording goes up the Hatch answers nothing else: it takes one request at a time.)

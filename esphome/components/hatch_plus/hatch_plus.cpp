@@ -444,7 +444,7 @@ void HatchPlus::loop() {
   scheduler_.watch_run();
   keep_decision_();
   save_loop_();
-  select_sound_loop_();
+  stock_sound_loop_();
   input_.taps_loop();
   input_.buttons_loop();
 }

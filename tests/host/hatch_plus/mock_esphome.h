@@ -137,6 +137,7 @@ class MediaPlayer {
   MediaPlayerState state{MEDIA_PLAYER_STATE_IDLE};
   std::vector<float> volumes;  // every volume written, in order
   std::string uri; std::vector<Request> queue; int starts{0};
+  std::string asked;  // the sound last asked for, before the player has taken it up; "" once a stop is asked
   std::string broken;  // a sound that cannot be played (a card that failed): asked for, it never starts
   Call make_call() { return Call(this); }
   void tick() {
@@ -158,7 +159,11 @@ inline void Call::perform() {
   if (volume >= 0) { parent->volume=volume; parent->muted=volume<0.001f; parent->volumes.push_back(volume); }
   else if (request.command == MEDIA_PLAYER_COMMAND_VOLUME_UP) parent->volume=std::min(1.0f,parent->volume+0.05f);
   else if (request.command == MEDIA_PLAYER_COMMAND_VOLUME_DOWN) parent->volume=std::max(0.0f,parent->volume-0.05f);
-  else parent->queue.push_back(request);
+  else {
+    if (!request.uri.empty()) parent->asked = request.uri;
+    else if (request.command == MEDIA_PLAYER_COMMAND_STOP) parent->asked.clear();
+    parent->queue.push_back(request);
+  }
 }
 }
 namespace switch_ {
@@ -187,7 +192,8 @@ class Select {
   std::vector<std::string> options{"None", "Rain", "Ocean"};
   std::function<void(const std::string &)> on_control;
   bool has_state() const { return !state.empty(); }
-  struct Option { std::string value; std::string str() const { return value; } };
+  struct Option { std::string value; std::string str() const { return value; } bool operator==(const char *other) const { return value == other; } };
+  void publish_state(const char *value) { state = value; }  // tells the choice without running what a choice does
   Option current_option() const { return {state}; }
   bool has_option(const std::string &value) const { return std::find(options.begin(),options.end(),value)!=options.end(); }
   Call make_call() { return Call(this); }
