@@ -1,0 +1,108 @@
+name: Installer downloads
+# Builds the two files the install guide links (scripts/build_installer.py), starts each one the way a person does
+# on Windows, a Mac and Linux, and attaches them to a release when one is published.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Attach the downloads to this release (empty: build and try them only)'
+        required: false
+        default: ''
+  release:
+    types: [published]
+  push:
+    paths: ['flasher/**', 'flash-hatch.cmd', 'flash-hatch.sh', 'scripts/build_installer.py', '.github/workflows/installer.yml']
+  pull_request:
+    paths: ['flasher/**', 'flash-hatch.cmd', 'flash-hatch.sh', 'scripts/build_installer.py', '.github/workflows/installer.yml']
+permissions:
+  contents: read
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install packaging
+      - name: Build, with the published firmware inside
+        # For a release: the firmware inside is that release's. Its manifest was pushed a moment before the
+        # release was made and GitHub can hand out the older one for a few minutes: wait for the new one.
+        run: |
+          for attempt in $(seq 1 24); do
+            rm -rf .installer-build/published dist
+            python scripts/build_installer.py --out dist
+            if [ -z "$TAG" ] || tar tzf dist/hatch-installer.tar.gz | grep -qx "hatch-installer/release/hatch-rest-$TAG.ota.bin"; then
+              exit 0
+            fi
+            echo "The published firmware is not $TAG yet; looking again in 30 s"
+            sleep 30
+          done
+          echo "The published firmware never became $TAG: nothing is attached"
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/
+          if-no-files-found: error
+  windows:
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: dist
+      - name: Unpack into a folder with a space and brackets, start it with the Python inside
+        shell: cmd
+        run: |
+          mkdir "try it (1)" || exit /b 1
+          tar -xf dist\hatch-installer-windows.zip -C "try it (1)" || exit /b 1
+          set HATCH_INSTALLER_NO_PAUSE=1
+          call "try it (1)\flash-hatch.cmd" --self-check --no-fetch < NUL > out.txt 2>&1
+          type out.txt
+          findstr /c:"self-check ok: Python 3.14" out.txt || exit /b 1
+          findstr /c:"firmware loaded" out.txt || exit /b 1
+  mac:
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: dist
+      - name: Unpack and start it as the guide says
+        run: |
+          mkdir "try it" && tar xzf dist/hatch-installer.tar.gz -C "try it"
+          sh "try it/hatch-installer/flash-hatch.sh" --self-check --no-fetch | tee out.txt
+          grep -q "self-check ok" out.txt && grep -q "firmware loaded" out.txt
+  linux:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: dist
+      - name: Unpack and start it as the guide says
+        run: |
+          mkdir "try it" && tar xzf dist/hatch-installer.tar.gz -C "try it"
+          sh "try it/hatch-installer/flash-hatch.sh" --self-check --no-fetch | tee out.txt
+          grep -q "self-check ok" out.txt && grep -q "firmware loaded" out.txt
+  attach:
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    needs: [windows, mac, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: dist
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/hatch-installer-windows.zip dist/hatch-installer.tar.gz --clobber --repo "$GITHUB_REPOSITORY"

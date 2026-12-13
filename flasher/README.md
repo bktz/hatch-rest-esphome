@@ -13,7 +13,7 @@ block rule or the Windows hotspot route, another firmware file, restoring stock,
 
 - **Never put an image built from `esphome/hatch-rest.yaml` on a Rest+.** It is for the Rest only, and the
   Bluetooth route cannot check that an image fits the hardware. The release image (`hatch-rest.ota.bin`,
-  `firmware` branch) runs on both models; `flash-hatch.cmd` only ever picks that one.
+  `firmware` branch) runs on both models; started with nothing given, the flasher fetches that one.
 - Only the application-only `firmware.ota.bin`. A firmware slot holds 3 MB (0x300000 bytes); the flasher, like
   `scripts/scan_image.py`, refuses an image within 64 KB of that. Never `firmware.factory.bin`, a merged image or
   a full-flash backup.
@@ -23,8 +23,8 @@ block rule or the Windows hotspot route, another firmware file, restoring stock,
   port. No block is needed as a rule (a Rest+ registered with Hatch's cloud installed with none); if a Hatch
   ignores the request, block it from the internet except the time server for the install, or use
   [the Windows hotspot route](windows/README.md). See [the install guide](../docs/install.md#if-it-does-not-go).
-- The dashboard and its controls listen on `127.0.0.1` only and answer only to that name. The `--advertise`
-  address is opened for the firmware URL alone, while an install runs.
+- The dashboard and its controls listen on `127.0.0.1` only and answer only to that name. This computer's
+  address on the network is opened for the firmware URL alone, while an install runs.
 
 ## Stock versions
 
@@ -42,12 +42,14 @@ anything else it shows the reason and the route is chosen by hand.
 
 | File | For |
 |---|---|
-| `server.py`, `dashboard.html` | the flasher and its page (`http://127.0.0.1:8000`) |
+| `server.py`, `dashboard.html` | the flasher and its page (`http://127.0.0.1:8000`, or the next free port) |
+| `startup.py` | what the flasher finds for itself at its start: this computer's address, the published firmware (fetched from the `firmware` branch, checked against the manifest's hash, kept in `release/`), a free port |
 | `stock_protocol.py` | what a stock Hatch speaks over Bluetooth: framing, model and version, install routes; shared by the two below and above |
 | `improv.py` | gives a freshly installed Hatch its Wi-Fi over Bluetooth (Improv); the flasher runs it after an install when started with `--wifi-secrets` |
 | `stock_update.py` | reads a stock Hatch's model and version (`--dry-run`); can send the stock "requested firmware" request for a version of Hatch's own firmware (stock 7.1.345 accepts the request and does not act on it). It checks Hatch's server certificate; `--skip-certificate-check` turns that off, with a warning |
 | `windows/` | [the Windows PC's Mobile Hotspot as the Hatch's network](windows/README.md), with a recording of what the Hatch asks for |
-| `../flash-hatch.cmd [this PC's address]` | Windows: finds this PC's address (or takes it), sets up Python on first run, fetches the release image, starts the flasher and opens its page |
+| `../flash-hatch.cmd [this PC's address]`, `../flash-hatch.sh [address]` | Windows; Mac and Linux: start the flasher with the Python the download carries (`python\python.exe`), else with an environment made on the first run. Arguments that start with a dash go to `server.py` |
+| `../scripts/build_installer.py` | makes the two downloads a release carries: `hatch-installer-windows.zip` (with python.org's embeddable Python and the Bluetooth library inside) and `hatch-installer.tar.gz` (Mac, Linux) |
 
 ## Install
 
@@ -70,22 +72,25 @@ Needed for an install, not for Wi-Fi set-up.
 
 ## Run
 
-1. Find this computer's LAN IPv4 address, reachable from the Hatch: not localhost, a VPN address or an isolated
-   VLAN address. Allow inbound TCP 8000 from the Hatch.
-2. Start the server. Without `--esphome`, load an image in the dashboard before flashing.
+```sh
+.venv-flasher/bin/python flasher/server.py
+```
 
-   ```sh
-   .venv-flasher/bin/python flasher/server.py --advertise 192.0.2.20 --esphome /path/to/firmware.ota.bin
-   ```
+With nothing given the flasher finds this computer's address on the network (home-network ranges before a VPN's),
+takes the newest `hatch-release-*.ota.bin` in `release/` or else fetches the published firmware, takes the first
+free port from 8000 and opens its page in the browser. Nothing connects over Bluetooth at start-up.
 
-3. Open http://127.0.0.1:8000 on that computer and follow the steps. Nothing connects over Bluetooth at start-up.
-4. The page shows the address and port the Hatch fetches from. If the computer's address changes, restart the
-   server with the new one.
-5. Stop the server with Ctrl-C.
+| Option | |
+|---|---|
+| `--advertise <address>` | this computer's address the Hatch fetches from; it can also be changed on the page (Advanced, This computer's address) |
+| `--esphome <file>` | the application image to install |
+| `--port <n>` | the port for the page and the firmware |
+| `--no-fetch` | do not fetch the published firmware |
+| `--no-browser` | do not open the page |
 
-The image is served on the LAN only through a temporary unguessable URL, after an explicit flash command, and
-the `--advertise` address is listened on only for as long as that URL lives.
-`server.py --help` lists every option.
+The Hatch must reach this computer on that port: not a VPN address or an isolated VLAN. The image is served on
+the LAN only through a temporary unguessable URL, after an explicit install command, and the address is listened
+on only for as long as that URL lives. Stop the flasher with Ctrl-C. `server.py --help` lists every option.
 
 ### Subnet check (Advanced)
 

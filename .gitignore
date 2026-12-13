@@ -25,3 +25,6 @@ backups/
 flasher/windows/captures/
 flasher/windows/release/
 /release/
+# scripts/build_installer.py: its downloads and what it makes
+/.installer-build/
+/dist/

@@ -137,6 +137,8 @@ a.button.big{text-align:center;box-sizing:border-box}
 .progress li.failed{color:var(--bad)}
 .progress li.elapsed{font-size:14px;padding-left:30px}
 .progress li.elapsed::before{display:none}
+.progress li.wait{color:var(--text);padding-left:30px}
+.progress li.wait::before{display:none}
 .progress li.failed::before{border-color:var(--bad);background:var(--bad)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.progress li.active::before,.checks li.checking::before,.stage.working::before{animation:none}}
@@ -273,14 +275,20 @@ ol.plain li{margin:6px 0}
     <section>
       <h3>Route</h3>
       <label class="field">Install route<select id="update-protocol"><option value="auto">Automatic</option><option value="wsup">WSUP (7.1.645 and newer)</option><option value="state_rf">state.rF (7.1.503)</option></select></label>
-      <p class="small muted">Try the other one when the Hatch answers <code>E01</code>.</p>
+    </section>
+    <section>
+      <h3>This computer's address</h3>
+      <p class="mono-info" id="address-info"></p>
+      <label class="field">Use another<select id="address-choice"></select></label>
+      <label class="field">Or type it<input id="address-typed" type="text" inputmode="decimal" placeholder="192.168.1.20" autocomplete="off" spellcheck="false"></label>
+      <button id="address-use" type="button">Use</button>
     </section>
     <section>
       <h3>If the Hatch ignores the install</h3>
       <p class="small">A Hatch that reaches Hatch's cloud can ignore the request. For the install, block it from the internet except <code>time.hatchbaby.com</code> (TCP 80). Its Wi-Fi address:</p>
       <p class="copy"><code id="wifi-mac"></code><button id="copy-mac" type="button" class="copy-button" data-copy="wifi-mac">Copy</button></p>
       <p class="muted small" id="wifi-mac-note"></p>
-      <p class="small">Or, on Windows, make the PC the Hatch's network: <a href="https://github.com/redi2001/hatch-rest-esphome/blob/home/flasher/windows/README.md" target="_blank" rel="noopener">Mobile Hotspot route</a>, started with <code>flash-hatch.cmd 192.168.137.1</code>.</p>
+      <p class="small">Or, on Windows, make the PC the Hatch's network: <a href="https://github.com/redi2001/hatch-rest-esphome/blob/home/flasher/windows/README.md" target="_blank" rel="noopener">Mobile Hotspot route</a>, with <code>192.168.137.1</code> as this computer's address.</p>
       <label class="check small"><input type="checkbox" id="block-done"><span>I blocked it for this install</span></label>
     </section>
     <section>
@@ -289,12 +297,12 @@ ol.plain li{margin:6px 0}
       <label class="field">Load another (an <code>.ota.bin</code> app image under 3 MB, never a factory image)<input id="esphome-file" type="file" accept=".bin,application/octet-stream"></label>
       <button id="load-esphome" type="button">Load</button>
       <p class="small" id="image-selection"></p>
-      <p id="image-server-warning" class="error" hidden>This flasher is older than its page: stop it, start it again and reload the page.</p>
+      <p id="image-server-warning" class="error" hidden>This installer is older than its page: stop it, start it again and reload the page.</p>
     </section>
     <section>
       <h3>Restore stock</h3>
       <p class="mono-info" id="stock-info"></p>
-      <p class="small muted">Only while the Hatch still runs Hatch's firmware. Start the flasher with <code>--stock &lt;file&gt;</code> to enable it.</p>
+      <p class="small muted">Only while the Hatch still runs Hatch's firmware. Start the installer with <code>--stock &lt;file&gt;</code> to enable it.</p>
       <button id="restore" type="button">Restore stock</button>
     </section>
     <section>
@@ -419,11 +427,12 @@ function installStages(install, transfer) {
   const downloading = install.stage === 'downloading' || install.stage === 'downloaded';
   const live = install.outcome === null || install.outcome === undefined;
   const state = (done, failed, active) => done ? 'done' : failed ? 'failed' : active && live ? 'active' : '';
-  const sent = after.includes(install.stage) || Boolean(install.answer);
+  const sent = after.includes(install.stage) || Boolean(install.answer) || Boolean(install.switched);
   const okAnswer = install.answer === 'OK' || downloading;
   const sentBytes = Number(transfer?.sent) || 0, total = Number(transfer?.total) || 0;
   return [
-    {label: 'Sent the install request', state: state(sent, false, !sent)},
+    {label: 'Sent the install request' + (install.switched ? ' (' + routeLabel(install.route) + ', after E01)' : '')
+      + (install.asked > 1 && !install.switched ? ' (twice)' : ''), state: state(sent, false, !sent)},
     {label: install.answer && install.answer !== 'OK' ? 'The Hatch answered ' + install.answer
       : sent && !live && !install.answer && !downloading ? 'No answer from the Hatch' : 'The Hatch answered OK',
       state: state(okAnswer, Boolean(install.answer && install.answer !== 'OK') || (sent && !live && !install.answer), sent && !okAnswer)},
@@ -433,6 +442,13 @@ function installStages(install, transfer) {
       bytes: total ? [sentBytes, total] : null},
     {label: 'Restarting on the new firmware', state: state(install.outcome === 'installed', false, install.stage === 'downloaded')},
   ];
+}
+// While the Hatch has answered and fetches nothing: what to look at, after a while.
+const WAIT_HINT_SECONDS = 45;
+function installWait(install, seconds) {
+  if (!install || (install.outcome !== null && install.outcome !== undefined) || install.stage !== 'sent') return '';
+  if (seconds === null || seconds === undefined || seconds < WAIT_HINT_SECONDS) return '';
+  return "No download yet. Is the Hatch's light on? Switch it off." + (install.asked > 1 ? ' Asked once more.' : '');
 }
 // A short sound when an install this page watched running comes to its end: two rising notes when it is in, one low
 // note when it is not. (The person may be looking at the Hatch, not at this page.) A page opened on an install that
@@ -475,7 +491,7 @@ function installAdvice(install, host, mac) {
     const code = install.answer || 'an error';
     return {kind: 'bad', title: 'The Hatch answered ' + code,
       text: code === 'E01'
-        ? 'This version wants the other route: choose it under Advanced, then Install again. Older than 7.1.503: update it in Hatch\'s app first.'
+        ? 'Its stock firmware takes neither install request. Update the Hatch in Hatch\'s app, hold the two-arrows button and scan again.'
         : 'Put it back in pairing mode (hold the two-arrows button until the clock shows on), scan and try again.'};
   }
   if (install.outcome === 'not_fetched') {
@@ -484,7 +500,7 @@ function installAdvice(install, host, mac) {
     if (install.answer === 'OK') return {kind: 'bad', title: 'It answered OK, then did not download',
       text: (install.time === false ? 'It could not get the time: let time.hatchbaby.com (TCP 80) through.\n' : '')
         + 'The Hatch drops the request while its light is on and within ten minutes of a routine of its own: light off, then Install again.\n'
-        + 'Check the Hatch can reach this computer on TCP ' + port + ': allow the flasher in the firewall.\n' + block
+        + 'Check the Hatch can reach this computer on TCP ' + port + ': allow the installer in the firewall.\n' + block
         + (install.route === 'state_rf' ? '\nOn 7.1.503 a second try often works.' : ''), ...extras};
     return {kind: 'bad', title: 'No answer from the Hatch',
       text: 'Put it back in pairing mode (hold the two-arrows button until the clock shows on) and try again.\n'
@@ -510,10 +526,10 @@ function startChecks(st) {
   else if (addr?.state === 'problem') lines.push({state: 'problem', label: "Your computer's address: " + where, text: addr.text});
   else lines.push(running ? {state: 'checking', label: "Your computer's address"} : {state: 'todo', label: "Your computer's address" + (where ? ': ' + where : '')});
   lines.push(image ? {state: 'ok', label: 'Firmware: ' + fileName(image) + ' (' + sizeText(Number(image.bytes) || 0) + ')'}
-    : {state: 'problem', label: 'No firmware loaded', text: 'Start the flasher with the firmware file, or load one under Advanced.'});
+    : {state: 'problem', label: 'No firmware loaded', text: st?.image_note || 'Load a firmware file under Advanced.'});
   const port = Number.isInteger(st?.port) ? st.port : 8000;
   lines.push({state: 'todo', label: 'The Hatch will join the same Wi-Fi as this computer, and can reach it on TCP ' + port + '.',
-    text: 'If the firewall asks, allow the flasher on private networks.'});
+    text: 'If the firewall asks, allow the installer on private networks.'});
   lines.push({state: 'todo', label: 'The Hatch is plugged in and close by.', text: 'Checked in the next step.'});
   lines.push({state: 'todo', label: "It runs Hatch's own firmware, 7.1.503 or newer.", text: 'The next step reads it.'});
   return lines.map(line => ({...line, word: line.word || CHECK_WORD[line.state]}));
@@ -530,13 +546,21 @@ const PICTURES = {
 // Step 2: what it is doing now, or what went wrong. null when there is nothing to say.
 function findStage(st, action, name) {
   const working = Boolean(st?.busy);
-  if (working && action === '/api/scan') return {kind: 'working', text: 'Looking for Hatches nearby… (15 s)'};
+  if (working && action === '/api/scan') return {kind: 'working', text: st.operation === 'Reading its model and firmware' ? 'Reading its model and firmware…' : 'Looking for Hatches nearby…'};
   if (working && action === '/api/probe')
     return {kind: 'working', text: st.operation === 'Reading its model and firmware' ? 'Reading its model and firmware…' : 'Connecting to ' + (name || 'the Hatch') + '…'};
   if (!working && st?.error && action === '/api/probe')
     return {kind: 'bad', text: 'Could not connect: is it still in pairing mode? Hold the two-arrows button again.'};
   if (!working && st?.error && action === '/api/scan') return {kind: 'bad', text: 'Scan did not work: ' + st.error};
   return null;
+}
+// One Hatch heard, and nothing chosen yet: that is the one.
+function onlyHatch(list) {
+  const hatches = (Array.isArray(list) ? list : []).filter(d => d?.wsup_service);
+  return hatches.length === 1 ? hatches[0].address : '';
+}
+function deviceNote(dev) {
+  return dev.wsup_service ? '' : dev.reached === false ? 'not in pairing mode: hold the two-arrows button, then scan again' : 'not a stock Hatch';
 }
 function signalWord(rssi) { return rssi == null ? '' : rssi >= -65 ? 'strong signal' : rssi >= -80 ? 'good signal' : 'weak signal'; }
 
@@ -668,7 +692,7 @@ function renderFind() {
       radio.addEventListener('change', () => selectDevice(dev.address));
       const row = h('label', {class: 'device' + (dev.wsup_service ? '' : ' off')}, radio,
         h('span', {class: 'device-body'}, h('span', {class: 'device-name', textContent: dev.name || 'Unnamed'}),
-          h('span', {class: 'device-meta', textContent: [signalWord(dev.rssi), dev.wsup_service ? '' : 'not a stock Hatch'].filter(Boolean).join(' · ')})));
+          h('span', {class: 'device-meta', textContent: [signalWord(dev.rssi), deviceNote(dev)].filter(Boolean).join(' · ')})));
       if (focused === dev.address) setTimeout(() => radio.focus({preventScroll: true}), 0);
       return row;
     });
@@ -725,7 +749,8 @@ function renderWifi() {
 function renderInstall() {
   const d = device(), i = info(), image = status?.images?.esphome;
   setText(byId('i-hatch'), d ? (d.name || 'Unnamed') + (i ? ' · ' + modelName(i.model) + ' · stock ' + (i.firmware || '?') : '') : 'none chosen');
-  setText(byId('i-route'), route() ? routeLabel(route()) + (override() !== 'auto' ? ' (set by hand)' : '') : 'none');
+  const used = install()?.route;
+  setText(byId('i-route'), used ? routeLabel(used) : route() ? routeLabel(route()) + (override() !== 'auto' ? ' (set by hand)' : '') : 'none');
   setText(byId('i-image'), image ? fileName(image) + ' · ' + sizeText(Number(image.bytes) || 0) : 'none loaded (see Advanced)');
   const record = install();
   const running = Boolean(record && (record.outcome === null || record.outcome === undefined));
@@ -739,7 +764,8 @@ function renderInstall() {
   list.hidden = !record;
   const stages = installStages(record, status?.transfer);
   const seconds = running && installStarted ? Math.round((Date.now() - installStarted) / 1000) : null;
-  setChildren(list, JSON.stringify([stages, seconds]), () => {
+  const wait = installWait(record, seconds);
+  setChildren(list, JSON.stringify([stages, seconds, wait]), () => {
     const items = stages.map(s => {
       const label = h('span', {textContent: s.label});
       if (s.bytes && s.state === 'active') {
@@ -749,6 +775,7 @@ function renderInstall() {
       }
       return h('li', {class: s.state}, label);
     });
+    if (wait) items.push(h('li', {class: 'wait', textContent: wait}));
     if (seconds !== null)
       items.push(h('li', {class: 'elapsed', textContent: 'Time so far ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')}));
     return items;
@@ -792,7 +819,23 @@ async function lookForHatch() {
     if (answer?.name === setupNameOf()) { found = answer; updateControls(); }
   } catch (_) {}
 }
+function renderAddress() {
+  const list = Array.isArray(status?.addresses) ? status.addresses : [];
+  setText(byId('address-info'), 'The Hatch fetches from: ' + (host() || 'not known'));
+  const select = byId('address-choice');
+  const key = JSON.stringify([list, status?.advertise]);
+  if (select.dataset.key !== key) {
+    select.dataset.key = key;
+    select.replaceChildren(...list.map(address => new Option(address, address)));
+    select.value = list.includes(status?.advertise) ? status.advertise : '';
+  }
+  select.disabled = busy() || list.length < 2;
+  byId('address-typed').disabled = busy();
+  const wanted = byId('address-typed').value.trim() || select.value;
+  byId('address-use').disabled = busy() || !wanted || wanted === status?.advertise;
+}
 function renderAdvanced() {
+  renderAddress();
   byId('update-protocol').disabled = busy();
   setText(byId('esphome-info'), 'Loaded: ' + loadedImageText(status?.images?.esphome));
   setText(byId('stock-info'), 'Loaded: ' + loadedImageText(status?.images?.stock));
@@ -847,8 +890,12 @@ function updateControls() {
   byId('error').hidden = !error;
   setText(byId('error'), error || '');
 }
+let scanSeen = false;         // a scan this page asked for is running
 function render() {
   if (!devices().some(d => d.address === selected)) selected = '';
+  const scanning = Boolean(status?.busy && lastAction === '/api/scan');
+  if (scanSeen && !scanning && !selected && step === FIND && onlyHatch(devices())) selectDevice(onlyHatch(devices()));
+  scanSeen = scanning;
   // A page opened while an install runs follows it.
   if (status?.install && status.busy && status.install.outcome == null && !selected && devices().some(d => d.address === status.install.address)) {
     selected = status.install.address; step = INSTALL;
@@ -868,14 +915,14 @@ async function refresh() {
     const response = await fetch('/api/status', {cache: 'no-store'});
     if (!response.ok) throw new Error('HTTP ' + response.status);
     status = await response.json(); online = true;
-    setText(byId('connection'), 'Flasher running');
+    setText(byId('connection'), 'Installer running');
     byId('connection').dataset.online = 'true';
     render();
     lookForHatch();
     if (!checksAsked && status?.checks) { checksAsked = true; runChecks(); }
   } catch (error) {
     online = false;
-    setText(byId('connection'), 'Flasher not running');
+    setText(byId('connection'), 'Installer not running');
     byId('connection').dataset.online = 'false';
     updateControls();
   }
@@ -934,7 +981,7 @@ async function loadEsphomeImage() {
     }
     const loaded = await response.json();
     if (loaded.firmware_image_safety !== 1 || !loaded.images?.esphome?.sha256 || loaded.images.esphome.filename !== file.name || loaded.images.esphome.bytes !== file.size)
-      throw new Error('The flasher did not confirm this file. Start it again and load the file again.');
+      throw new Error('The installer did not confirm this file. Start it again and load the file again.');
     status = loaded;
     byId('esphome-file').value = '';
     imageLoadUnconfirmed = false;
@@ -986,6 +1033,14 @@ window.addEventListener('pagehide', () => { byId('wifi-password').value = ''; })
 byId('esphome-file').addEventListener('change', () => { imageLoadUnconfirmed = true; updateControls(); });
 byId('load-esphome').addEventListener('click', loadEsphomeImage);
 byId('update-protocol').addEventListener('change', updateControls);
+byId('address-choice').addEventListener('change', updateControls);
+byId('address-typed').addEventListener('input', updateControls);
+byId('address-use').addEventListener('click', async () => {
+  const wanted = byId('address-typed').value.trim() || byId('address-choice').value;
+  if (!wanted) return;
+  await post('/api/address', {address: wanted});
+  if (!requestError) { byId('address-typed').value = ''; runChecks(); }
+});
 for (const id of ['target-ip', 'target-prefix']) byId(id).addEventListener('input', updateControls);
 byId('flash').addEventListener('click', () => confirmFlash('esphome'));
 byId('restore').addEventListener('click', () => confirmFlash('stock'));

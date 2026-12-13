@@ -48,10 +48,18 @@ Hatches read a signed manifest in ESPHome's update format and the image it names
 | `manifest-early.json` | the early channel's signed manifest | Hatches with **Early Updates** on |
 | `manifest.json` | the stable channel's signed manifest | all others |
 | `hatch-rest-<version>.ota.bin` | the image of one version, named by the manifests | a Hatch installing that version |
-| `hatch-rest.ota.bin` | the stable image under a fixed name; no manifest names it | the [install guide](install.md) and `flash-hatch.cmd` |
+| `hatch-rest.ota.bin` | the stable image under a fixed name; no manifest names it | older copies of the installer (today's reads `manifest.json` and fetches the image it names) |
 
 Each image's file name holds its version, so a manifest only ever points at the bytes it was signed for, even while
 a server still hands out an older copy of one of the files.
+
+A release also carries the installer's two downloads, which the [install guide](install.md) links as
+`releases/latest/download/...`: `hatch-installer-windows.zip` (the installer, the firmware and python.org's
+embeddable Python with the Bluetooth library inside) and `hatch-installer.tar.gz` (Mac and Linux). The
+`Installer downloads` workflow builds them with `scripts/build_installer.py` when a release is published, starts
+each on Windows, a Mac and Linux, and attaches them; it waits until the published manifest names the release's
+version, so the firmware inside is that release's. Run by hand with a tag, it attaches them to that release. By
+hand on any computer: `python scripts/build_installer.py --out dist [--image <file>]`.
 
 In a checkout of the `firmware` branch, with the private key at hand:
 

@@ -16,7 +16,13 @@ import threading
 import time
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import webbrowser
+
+# Beside this file, wherever Python was started from (an embedded Python does not add the script's folder itself).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import improv
+import startup
 
 from stock_protocol import (JsonReplies, MAX_IMAGE_BYTES, NOTIFY, SERVICE, SLOT_BYTES, UART_NOTIFY, UART_WRITE,
                             WRITE, json_packets, read_device_info, requested_firmware)
@@ -34,6 +40,12 @@ FIRMWARE_DONE_SECONDS = 30      # after a complete download (a unit that fetches
 # done this long after the download ended; leaving Bluetooth is given at most BLE_LEAVE_SECONDS (on Windows,
 # disconnecting from a unit that has already gone can hang).
 INSTALL_SETTLE_SECONDS = 20
+# A Hatch on stock 7.1.645 or newer answers OK and then drops the request while its light is on or a routine of its
+# own is due: with no fetch by then, the request is sent once more over the same Bluetooth connection.
+ASK_AGAIN_SECONDS = 75
+SCAN_SECONDS = 15               # the longest a scan listens
+SCAN_SETTLE_SECONDS = 3         # after the first Hatch is heard: time for a second one to show
+HATCH_COMPANY = 0x0434          # the manufacturer id in a stock Hatch's advertisement
 BLE_LEAVE_SECONDS = 10
 # Step 6: looking for the Hatch on the home Wi-Fi once it is set up.
 FIND_INTERVAL_SECONDS = 3
@@ -179,8 +191,7 @@ def validate_application(payload):
 BLUETOOTH_CHECK_SECONDS = 2.5   # how long the Bluetooth check keeps a scanner running
 BLUETOOTH_CHECK_TIMEOUT = 10    # a check that has not finished by then reports a problem
 READING = "Reading its model and firmware"
-RESTART_HINT = ("Start the flasher again with your computer's address (Windows: flash-hatch.cmd <address>; "
-                "see the install guide).")
+RESTART_HINT = "Choose this computer's address on your Wi-Fi under Advanced."
 
 
 def _bluetooth_settings():
@@ -243,7 +254,7 @@ def address_check(advertise, port, listening=False):
     if not can_bind(port):
         return dict(state="problem", address=advertise,
                     text=f"Port {port} on {advertise} is in use by another program: close it, "
-                         "or restart the flasher with another --port.")
+                         "or start the installer again.")
     return dict(state="ok", address=advertise, text="")
 
 
@@ -342,6 +353,8 @@ class Dashboard:
         self.payloads = {k: Path(v).read_bytes() for k,v in images.items()}
         self.images = {k: {"filename":str(images[k]), "bytes":len(v), "sha256":hashlib.sha256(v).hexdigest()} for k,v in self.payloads.items()}
         self.advertise, self.port = advertise, port
+        self.addresses = [advertise]   # this computer's addresses, for the choice under Advanced
+        self.image_note = ""           # why no firmware is loaded, when none is
         self.lock = threading.RLock()
         self.busy = False
         self.devices = []
@@ -369,6 +382,7 @@ class Dashboard:
             return dict(firmware_image_safety=1, busy=self.busy,devices=list(self.devices),events=list(self.events),
                         operation=self.operation,error=self.error,transfer=dict(self.transfer),images=self.images,
                         advertise=self.advertise,port=self.port, device_info=self.device_info,
+                        addresses=list(self.addresses), image_note=self.image_note,
                         install=dict(self.install) if self.install else None,
                         auto_wifi=self._wifi_credentials is not None,
                         improv={**self.improv, "urls":list(self.improv["urls"])},
@@ -441,6 +455,24 @@ class Dashboard:
                 self.checks["running"] = False
                 self._bluetooth_idle.set()
         threading.Thread(target=worker, daemon=True).start()
+    def set_address(self, address):
+        """Fetch from another of this computer's addresses (a second network card, a hotspot)."""
+        if not isinstance(address, str) or not startup.usable(address):
+            raise ValueError("Give an IPv4 address of this computer on the Hatch's network")
+        with self.lock:
+            if self.busy or self.lease_live():
+                raise ValueError("An operation is already running")
+            result = address_check(address, self.port)
+            if result["state"] != "ok":
+                raise ValueError(result["text"])
+            self.advertise = address
+            if address not in self.addresses:
+                self.addresses.append(address)
+            self.lan = LanListener(self, address, self.port)
+            self.checks["address"] = result
+        self.event(f"The Hatch fetches from {address}:{self.port}")
+        return self.status()
+
     def load_esphome(self, payload, filename=None):
         with self.lock:
             if self.busy:
@@ -454,6 +486,7 @@ class Dashboard:
                 if not filename or len(filename) > 255 or any(ord(c) < 32 for c in filename):
                     raise ValueError("Invalid image filename")
             validate_application(payload)
+            self.image_note = ""
             self.payloads["esphome"] = payload
             self.images = {**self.images, "esphome": {
                 "bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest(),
@@ -514,9 +547,8 @@ class Dashboard:
                 probe.bind((self.advertise, 0))
         except OSError:
             raise ValueError(
-                "Cannot bind the advertised LAN address. Restart the flasher with "
-                "--advertise set to this computer's current LAN IPv4 address. No update request sent."
-            ) from None
+                f"{self.advertise} is not an address of this computer any more. {RESTART_HINT} "
+                "No update request sent.") from None
 
     def start(self, action, body):
         body = dict(body)
@@ -543,7 +575,8 @@ class Dashboard:
                 self.device_info = None
             if action == "flash":
                 self.install = dict(address=body["address"], image=body["image"], route=route, stage="connecting",
-                                    answer=None, time=None, cloud=False, outcome=None, error=None)
+                                    answer=None, time=None, cloud=False, outcome=None, error=None,
+                                    asked=0, switched=False)
             if action == "wifi_configure":
                 validate_credentials(body)
             if action.startswith("wifi_"):
@@ -654,28 +687,60 @@ class Dashboard:
         self.event(f"{info['model']}, stock firmware {info['firmware']}, hardware {info['hardware']}: {info['verdict']}")
 
     async def scan(self):
-        from bleak import BleakScanner
-        self.event("Scanning for 15 seconds")
-        found = await BleakScanner.discover(timeout=15, return_adv=True)
-        devices = [dict(address=d.address,name=ad.local_name or d.name or "Unnamed",rssi=ad.rssi,
-                        wsup_service=SERVICE in [s.lower() for s in (ad.service_uuids or [])])
-                   for d,ad in found.values()]
-        # Hatch can omit its custom UUID from advertisements. Probe candidates
-        # read-only before enabling an explicit flash selection.
-        from bleak import BleakClient
-        devices = [d for d in devices if d["wsup_service"] or d["name"].startswith(("RIOT", "Hatch"))]
+        """Listen for Hatches: until one is heard and a moment more, SCAN_SECONDS at the longest. Then look at
+        each (read only), and read the model and firmware of a Hatch that is the only one."""
+        from bleak import BleakClient, BleakScanner
+        heard = {}
+        first = None
+        def on_heard(device, ad):
+            nonlocal first
+            name = ad.local_name or device.name or ""
+            service = SERVICE in [s.lower() for s in (ad.service_uuids or [])]
+            before = heard.get(device.address)
+            if not (before or service or name.startswith(("RIOT", "Hatch"))
+                    or HATCH_COMPANY in (getattr(ad, "manufacturer_data", None) or {})):
+                return
+            heard[device.address] = dict(
+                address=device.address, name=name or (before["name"] if before else "Unnamed"), rssi=ad.rssi,
+                wsup_service=service or bool(before and before["wsup_service"]), reached=None)
+            if first is None:
+                first = time.monotonic()
+        self.event("Looking for Hatches")
+        scanner = BleakScanner(detection_callback=on_heard)
+        await scanner.start()
+        try:
+            started = time.monotonic()
+            while time.monotonic() - started < SCAN_SECONDS and (
+                    first is None or time.monotonic() - first < SCAN_SETTLE_SECONDS):
+                await asyncio.sleep(0.25)
+        finally:
+            await scanner.stop()
+        devices = list(heard.values())
+        # A Hatch leaves its own service out of what it advertises: each one heard is asked for it, read only.
+        only = len(devices) == 1
+        info = None
         for device in devices:
-            if not device["wsup_service"]:
-                try:
-                    async with BleakClient(device["address"], timeout=10) as client:
-                        device["wsup_service"] = client.services.get_service(SERVICE) is not None
-                except Exception as exc:
-                    self.event(f"Could not inspect {device['name']}: {exc}")
+            if device["wsup_service"] and not only:
+                continue
+            try:
+                async with BleakClient(device["address"], timeout=10) as client:
+                    device["reached"] = True
+                    device["wsup_service"] = client.services.get_service(SERVICE) is not None
+                    if only and device["wsup_service"]:
+                        with self.lock:
+                            self.operation = READING
+                        info = await read_device_info(client, device["address"])
+            except Exception as exc:
+                device["reached"] = device["reached"] or False
+                self.event(f"Could not inspect {device['name']}: {exc}")
         devices.sort(key=lambda d:(not d["wsup_service"],-d["rssi"]))
         with self.lock:
             self.devices = devices
+            self.device_info = info
             self.operation = "Scan finished"
-        self.event(f"Found {len(devices)} Bluetooth device(s)")
+        self.event(f"Found {len(devices)} Hatch(es)")
+        if info:
+            self.event(f"{info['model']}, stock firmware {info['firmware']}, hardware {info['hardware']}: {info['verdict']}")
     def flash_reply(self, reply):
         """Display selected diagnostic fields only; never raw JSON or command echoes."""
         fields = {}
@@ -738,6 +803,9 @@ class Dashboard:
             if previous is None or any(info[k] != previous.get(k) for k in identity):
                 raise ValueError("Device identity/version changed; review the probe and confirm again")
             protocol = selected_protocol(info, body)
+            routes = [protocol]            # the routes asked, the one in use last
+            other = "state_rf" if protocol == "wsup" else "wsup"
+            switch = asyncio.Event()       # the Hatch does not know the first route's request (E01)
             rejected = asyncio.Event()
             rejection = None
             payload = self.payloads[image]
@@ -753,8 +821,11 @@ class Dashboard:
                     result = reply.get("result")
                     if isinstance(result, str) and result != "OK":
                         nonlocal rejection
+                        if result == "E01" and len(routes) == 1:
+                            switch.set()   # nothing was started: the other route is asked, once
+                            return
                         code = result if re.fullmatch(r"E[0-9]{2}|ERROR|FAIL", result) else "unrecognized result"
-                        rejection = f"{protocol} update request rejected: {code}."
+                        rejection = f"{routes[-1]} update request rejected: {code}."
                         rejected.set()
             await client.start_notify(NOTIFY, notify)
             self.check_advertise_address()
@@ -770,13 +841,19 @@ class Dashboard:
                         self.lease = None
                     raise
             url = f"http://{self.advertise}:{self.port}/fw/{token}.bin"
-            request = update_request(protocol, url, payload)
-            self.event(f"Asking {address} to install the {image} image (route {protocol})")
             mtu = getattr(client, "mtu_size", 23)
-            packets = json_packets(request, mtu)
-            self.event(f"Bluetooth: MTU {mtu}, {len(packets)} packet(s)")
-            for packet in packets:
-                await client.write_gatt_char(WRITE, packet, response=True)
+            asked = 0
+            async def ask(route):
+                nonlocal asked
+                packets = json_packets(update_request(route, url, payload), mtu)
+                self.event(f"Asking {address} to install the {image} image (route {route}): "
+                           f"MTU {mtu}, {len(packets)} packet(s)")
+                for packet in packets:
+                    await client.write_gatt_char(WRITE, packet, response=True)
+                asked += 1
+                self._install_update(asked=asked)
+            await ask(protocol)
+            asked_at = time.monotonic()
             self._install_update(stage="sent")
             with self.lock:
                 self.operation = "Install request sent; waiting for the Hatch"
@@ -785,8 +862,28 @@ class Dashboard:
             for _ in range(FLASH_OBSERVE_SECONDS):
                 with self.lock:
                     over = self.download_ended == "complete" or not self.lease_live()
+                    fetched = self.downloads > 0 or self.download_ended is not None
                 if rejected.is_set() or over:
                     break
+                if switch.is_set() and len(routes) == 1:
+                    routes.append(other)
+                    self.event(f"The Hatch does not know route {protocol} (E01): asking by route {other}")
+                    self._install_update(route=other, answer=None, switched=True)
+                    try:
+                        await ask(other)
+                    except ValueError as exc:   # this image cannot be asked for that way
+                        rejection = f"{protocol} update request rejected: E01. Route {other}: {exc}."
+                        self._install_update(answer="E01")
+                        break
+                    asked_at = time.monotonic()
+                elif (routes[-1] == "wsup" and asked == len(routes) and not fetched
+                        and time.monotonic() - asked_at >= ASK_AGAIN_SECONDS):
+                    try:
+                        await ask("wsup")
+                        self.event("No download yet: asked once more")
+                    except Exception as exc:    # the Hatch has left Bluetooth: the first request still stands
+                        asked += 1
+                        self.event(f"Could not ask once more: {exc.__class__.__name__}")
                 await asyncio.sleep(1)
             if rejection:
                 with self.lock:
@@ -943,6 +1040,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.path == "/api/checks":
                 self.server.app.run_checks()
                 return self.reply(202,{"ok":True})
+            if self.path == "/api/address":
+                if not isinstance(body, dict):
+                    raise ValueError("Invalid operation")
+                return self.reply(200, self.server.app.set_address(body.get("address")))
             action = {"/api/scan":"scan", "/api/flash":"flash",
                       "/api/probe":"probe", "/api/wifi_scan":"wifi_scan", "/api/wifi_configure":"wifi_configure"}.get(self.path)
             if not action or not isinstance(body,dict):
@@ -979,8 +1080,7 @@ class LanListener:
                 server = http.server.ThreadingHTTPServer((self.address, self.port), FirmwareHandler)
             except OSError:
                 raise ValueError(
-                    f"Cannot listen on {self.address}:{self.port}. Restart the flasher with --advertise set to "
-                    "this computer's current LAN IPv4 address. No update request sent.") from None
+                    f"Cannot listen on {self.address}:{self.port}. {RESTART_HINT} No update request sent.") from None
             server.daemon_threads = True
             server.app = self.app
             self.server = server
@@ -998,12 +1098,44 @@ class LanListener:
             time.sleep(1)
 
 
+ROOT = Path(__file__).resolve().parent.parent
+RELEASE = ROOT / "release"
+
+
+def self_check(server):
+    """For a bundle's own test: Bluetooth support loads, the page and the status answer. Touches no radio."""
+    import importlib
+    import urllib.request
+    import bleak   # noqa: F401
+    # The part of the Bluetooth library for this system, with everything it loads (on Windows: the WinRT packages).
+    importlib.import_module("bleak.backends." + ("winrt" if sys.platform.startswith("win") else
+                                                 "corebluetooth" if sys.platform == "darwin" else "bluezdbus") + ".scanner")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    with urllib.request.urlopen(base + "/api/status", timeout=10) as response:
+        status = json.loads(response.read())
+    with urllib.request.urlopen(base + "/", timeout=10) as response:
+        page = response.read()
+    server.shutdown()
+    if b"Hatch installer" not in page or status.get("firmware_image_safety") != 1:
+        raise SystemExit("self-check: the page or the status is not as expected")
+    from importlib import metadata
+    print(f"self-check ok: Python {sys.version.split()[0]}, bleak {metadata.version('bleak')}, "
+          f"firmware {'loaded' if status['images'].get('esphome') else 'none'}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--esphome",type=Path,help="Optional application image; omit for Wi-Fi provisioning only")
+    parser.add_argument("--esphome",type=Path,
+                        help="The application image to install. Left out: the newest hatch-release-*.ota.bin in "
+                             "release/, else the published firmware, fetched from GitHub and kept in release/")
     parser.add_argument("--stock",type=Path,help="Optional archived stock application; not recovery from ESPHome")
-    parser.add_argument("--advertise",required=True,help="This computer's IPv4 address on the network the Hatch is on")
-    parser.add_argument("--port",type=int,default=8000)
+    parser.add_argument("--advertise",
+                        help="This computer's IPv4 address on the network the Hatch is on. Left out: found by itself")
+    parser.add_argument("--port",type=int,help="Left out: the first free one from 8000")
+    parser.add_argument("--no-fetch",action="store_true",help="Do not fetch the published firmware")
+    parser.add_argument("--no-browser",action="store_true",help="Do not open the page in a browser")
+    parser.add_argument("--self-check",action="store_true",help=argparse.SUPPRESS)
     parser.add_argument("--wifi-secrets",type=Path,
                         help="Local ESPHome secrets.yaml (wifi_ssid, wifi_password): after a completed install, "
                              "give the same unit this Wi-Fi over Bluetooth. Only for an image with Improv "
@@ -1015,13 +1147,37 @@ def main():
             wifi_credentials = improv.read_secrets(args.wifi_secrets)
         except (OSError, improv.ImprovError) as exc:
             parser.error(f"--wifi-secrets: {exc}")
-    try:
-        advertise = ipaddress.IPv4Address(args.advertise)
-    except ValueError:
-        parser.error(f"--advertise: {args.advertise!r} is not an IPv4 address (example: 192.168.1.20)")
-    if advertise.is_unspecified or advertise.is_multicast:
-        parser.error("--advertise: give this computer's own address on the network the Hatch is on")
-    images = {"esphome":args.esphome} if args.esphome else {}
+    addresses = startup.own_addresses()
+    if args.advertise:
+        try:
+            advertise = ipaddress.IPv4Address(args.advertise)
+        except ValueError:
+            parser.error(f"--advertise: {args.advertise!r} is not an IPv4 address (example: 192.168.1.20)")
+        if advertise.is_unspecified or advertise.is_multicast:
+            parser.error("--advertise: give this computer's own address on the network the Hatch is on")
+        addresses = [str(advertise)] + [a for a in addresses if a != str(advertise)]
+    else:
+        # None found: the page's first step says so and takes an address under Advanced.
+        advertise = ipaddress.IPv4Address(addresses[0] if addresses else "127.0.0.1")
+    images, image_note = {}, ""
+    if args.esphome:
+        images["esphome"] = args.esphome
+    else:
+        def not_asked(*_):
+            raise startup.FetchError("not fetched (--no-fetch)")
+        print("Looking for the firmware...", flush=True)
+        choice = startup.choose_image(RELEASE, get=not_asked if args.no_fetch else startup.fetch,
+                                      check=validate_application)
+        if choice["path"]:
+            images["esphome"] = choice["path"]
+            print({"own": "Firmware: your own image {name}",
+                   "published": "Firmware: the published {note} ({name})",
+                   "kept": "Firmware: {name}, kept from before (no look for a newer one: {note})",
+                   }[choice["source"]].format(name=choice["path"].name, note=choice["note"]), flush=True)
+        else:
+            image_note = ("The firmware could not be fetched (" + choice["note"] + "). Check the internet connection "
+                          "and start the installer again, or load a file under Advanced.")
+            print(image_note, flush=True)
     if args.stock:
         images["stock"] = args.stock
     for path in images.values():
@@ -1032,19 +1188,33 @@ def main():
             validate_application(payload)
         except (OSError, ValueError) as exc:
             parser.error(f"{path.name}: {exc}")
+    port = args.port if args.port is not None else startup.free_port()
+    if port is None:
+        parser.error("ports 8000 to 8009 are all in use on this computer: close another copy of the installer")
     # The dashboard listens on loopback only. The advertised address is opened for the firmware URL alone, and
     # only while an install is under way.
     try:
-        server = http.server.ThreadingHTTPServer(("127.0.0.1",args.port),Handler)
+        server = http.server.ThreadingHTTPServer(("127.0.0.1",port),Handler)
     except OSError as exc:
-        parser.error(f"cannot listen on 127.0.0.1:{args.port}: {exc.strerror or exc}")
-    server.app = Dashboard(images,str(advertise),args.port,wifi_credentials)
+        parser.error(f"cannot listen on 127.0.0.1:{port}: {exc.strerror or exc}")
+    server.app = Dashboard(images,str(advertise),port,wifi_credentials)
+    server.app.addresses = addresses or [str(advertise)]
+    server.app.image_note = image_note
     if not advertise.is_loopback:
-        server.app.lan = LanListener(server.app, str(advertise), args.port)
-    print(f"Dashboard http://127.0.0.1:{args.port}; the firmware is served at {advertise}:{args.port} only during an install",flush=True)
+        server.app.lan = LanListener(server.app, str(advertise), port)
+    if args.self_check:
+        return self_check(server)
+    page = f"http://127.0.0.1:{port}/"
+    print(f"The installer's page: {page}", flush=True)
+    print(f"The Hatch fetches the firmware from {advertise}:{port}, only during an install", flush=True)
     if wifi_credentials:
         print(f"After a completed install, the unit will be given Wi-Fi network {wifi_credentials[0]!r} over Bluetooth",flush=True)
-    server.serve_forever()
+    if not args.no_browser:
+        threading.Timer(0.5, lambda: webbrowser.open(page)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nThe installer stopped.", flush=True)
 
 if __name__ == "__main__":
     main()

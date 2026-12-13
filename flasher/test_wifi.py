@@ -362,8 +362,11 @@ class FlashDiagnostics(unittest.IsolatedAsyncioTestCase):
         self.assertIn('"result": "E01"', callbacks_observed[0])
         self.assertNotIn(secret, json.dumps(app.status()))
         self.assertNotIn("fake-private-firmware", json.dumps(app.status()))
-        self.assertIn("raw content omitted", app.events[-1]["message"])
+        self.assertTrue(any("raw content omitted" in event["message"] for event in app.events))
         self.assertTrue(client.commands[0].startswith("WSUP http://192.0.2.7:8000/fw/"))
+        # E01 is "no such request": the other route is the next thing to ask, and this is no image it could name.
+        self.assertEqual(len(client.commands), 1)
+        self.assertIn("Route state_rf", app.install["error"])
 
 
 if __name__ == "__main__":

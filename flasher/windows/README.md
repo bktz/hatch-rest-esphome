@@ -24,7 +24,7 @@ A stock Hatch that has never been set up in Hatch's app asks its network for one
    flash-hatch.cmd 192.168.137.1
    ```
 
-   or by hand: `.venv-flasher\Scripts\python.exe flasher\server.py --advertise 192.168.137.1 --esphome <image>`
+   or start it as usual and choose `192.168.137.1` on its page (Advanced, This computer's address).
 
 2. Start the time answer, unelevated:
 

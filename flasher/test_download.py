@@ -223,7 +223,7 @@ class Served(unittest.TestCase):
 
     def test_an_address_this_computer_does_not_have_is_a_clear_error(self):
         lan = LanListener(self.app, "192.0.2.99", self.port)
-        with self.assertRaisesRegex(ValueError, "--advertise"):
+        with self.assertRaisesRegex(ValueError, "under Advanced"):
             lan.open()
         self.assertIsNone(lan.server)
 

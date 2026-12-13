@@ -125,7 +125,7 @@ class Address(unittest.TestCase):
                 result = address_check(address, 8000)
                 self.assertEqual(result["state"], "problem")
                 self.assertIn("cannot be reached by the Hatch", result["text"])
-                self.assertIn("flash-hatch.cmd", result["text"])
+                self.assertIn("under Advanced", result["text"])
 
     def test_an_address_this_computer_does_not_have(self):   # a real bind: TEST-NET is on no interface
         result = address_check("192.0.2.99", 8000)

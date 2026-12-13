@@ -114,7 +114,8 @@ const title = node => node.children[0]?.textContent;
     run(`status = __status; online = true; selected = '24:DC:C3:12:34:58'; lastAction = ${JSON.stringify(action)}; step = 2; updateControls();`);
     return element('find-status').hidden ? null : [element('find-status').className.trim(), element('find-status').textContent];
   };
-  assert.deepEqual(stage({busy: true, operation: 'Scanning'}, '/api/scan'), ['stage working', 'Looking for Hatches nearby… (15 s)']);
+  assert.deepEqual(stage({busy: true, operation: 'Scanning'}, '/api/scan'), ['stage working', 'Looking for Hatches nearby…']);
+  assert.deepEqual(stage({busy: true, operation: 'Reading its model and firmware'}, '/api/scan'), ['stage working', 'Reading its model and firmware…']);
   assert.deepEqual(stage({busy: true, operation: 'Connecting to selected device'}, '/api/probe'), ['stage working', 'Connecting to RIOT Plus123458…']);
   assert.equal(element('reading').hidden, true, 'no result card before the reading');
   assert.deepEqual(stage({busy: true, operation: 'Reading its model and firmware'}, '/api/probe'), ['stage working', 'Reading its model and firmware…']);
@@ -135,7 +136,7 @@ const title = node => node.children[0]?.textContent;
     ['ok', 'Bluetooth is on.', 'Checked', ''],
     ['ok', "Your computer's address: 192.168.1.23", 'Checked', ''],
     ['ok', 'Firmware: hatch-rest.ota.bin (1.9 MB)', 'Checked', ''],
-    ['todo', 'The Hatch will join the same Wi-Fi as this computer, and can reach it on TCP 8000.', 'To do', 'If the firewall asks, allow the flasher on private networks.'],
+    ['todo', 'The Hatch will join the same Wi-Fi as this computer, and can reach it on TCP 8000.', 'To do', 'If the firewall asks, allow the installer on private networks.'],
     ['todo', 'The Hatch is plugged in and close by.', 'To do', 'Checked in the next step.'],
     ['todo', "It runs Hatch's own firmware, 7.1.503 or newer.", 'To do', 'The next step reads it.']]);
   assert.equal(element('next').textContent, 'Start');
@@ -147,7 +148,8 @@ const title = node => node.children[0]?.textContent;
     address: {state: 'problem', address: '192.168.1.23', text: '192.168.1.23 is not an address of this computer.'}}});
   assert.deepEqual(bad[0], ['problem', 'Bluetooth', 'Problem', 'Bluetooth is off: turn it on in Windows Settings, Bluetooth.']);
   assert.deepEqual(bad[1], ['problem', "Your computer's address: 192.168.1.23", 'Problem', '192.168.1.23 is not an address of this computer.']);
-  assert.deepEqual(bad[2], ['problem', 'No firmware loaded', 'Problem', 'Start the flasher with the firmware file, or load one under Advanced.']);
+  assert.deepEqual(bad[2], ['problem', 'No firmware loaded', 'Problem', 'Load a firmware file under Advanced.']);
+  assert.equal(lines({images: {}, image_note: 'The firmware could not be fetched (no internet).'})[2][3], 'The firmware could not be fetched (no internet).');
   assert.equal(element('next').textContent, 'Continue anyway');
   assert.equal(element('next').className, '', 'secondary style');
   assert.equal(element('next').disabled, false);
@@ -250,11 +252,11 @@ const title = node => node.children[0]?.textContent;
   assert.equal(run(`chimeKind(false, 'installed')`), null);
   assert.equal(run(`chimeKind(true, null)`), null);
   assert.equal(title(element('install-outcome')), 'The Hatch answered E01');
-  assert.match(element('install-outcome').text, /other route: choose it under Advanced/);
+  assert.match(element('install-outcome').text, /takes neither install request\. Update the Hatch in Hatch's app/);
   assert.equal(element('flash').textContent, 'Try again');
   at({answer: 'OK', outcome: 'not_fetched'});
   assert.equal(title(element('install-outcome')), 'It answered OK, then did not download');
-  assert.match(element('install-outcome').text, /reach this computer on TCP 8000: allow the flasher in the firewall/);
+  assert.match(element('install-outcome').text, /reach this computer on TCP 8000: allow the installer in the firewall/);
   assert.match(element('install-outcome').text, /block it from the internet except time\.hatchbaby\.com \(TCP 80\), or use the Windows Mobile Hotspot route/);
   const macLine = element('install-outcome').children.find(c => c.className === 'copy');
   assert.equal(macLine.children[1].textContent, '24:DC:C3:12:34:56', 'its Wi-Fi address, with Copy');
@@ -382,5 +384,62 @@ const title = node => node.children[0]?.textContent;
   await run('lookForHatch()');
   assert.equal(asked.length, 2, 'only on the last step');
 
-  console.log('Installer page: step 1 checks, step 2 stages and pictures, verdicts, Wi-Fi address, install progress and advice, set-up lookup, Wi-Fi, read-on-select and Advanced passed.');
+  // A scan that hears one Hatch chooses it, and its reading came with the scan: nothing to press, nothing asked.
+  const one = [{address: '24:DC:C3:12:34:58', name: 'RIOT Plus123458', wsup_service: true, reached: true, rssi: -50}];
+  const sentAfterScan = [];
+  context.fetch = async (path, options) => { sentAfterScan.push(path); return {ok: true, json: async () => context.__status}; };
+  context.__status = serverState({busy: true, devices: [], device_info: null, operation: 'Scanning'});
+  run(`status = __status; online = true; selected = ''; step = 2; lastAction = '/api/scan'; found = null; render();`);
+  assert.equal(run('selected'), '');
+  context.__status = serverState({devices: one, device_info: Object.assign({address: '24:DC:C3:12:34:58'}, readings['RIOT Plus 7.1.650'])});
+  run(`status = __status; render();`);
+  assert.equal(run('selected'), '24:DC:C3:12:34:58');
+  assert.equal(element('reading').hidden, false);
+  assert.match(title(element('verdict')), /^Ready to install/);
+  assert.equal(element('next').disabled, false);
+  assert.deepEqual(sentAfterScan, [], 'the scan read it: no second connection');
+  // Two Hatches: the person chooses. One that would not connect says what to do.
+  assert.equal(run(`onlyHatch([{address: 'a', wsup_service: true}, {address: 'b', wsup_service: true}])`), '');
+  assert.equal(run(`onlyHatch([{address: 'a', wsup_service: true}, {address: 'b', wsup_service: false}])`), 'a');
+  assert.equal(run(`deviceNote({wsup_service: false, reached: false})`), 'not in pairing mode: hold the two-arrows button, then scan again');
+  assert.equal(run(`deviceNote({wsup_service: false, reached: true})`), 'not a stock Hatch');
+  assert.equal(run(`deviceNote({wsup_service: true, reached: true})`), '');
+  // A choice made by hand is not undone by the next look at the flasher.
+  run(`selected = ''; lastAction = ''; render();`);
+  assert.equal(run('selected'), '', 'only right after a scan');
+
+  // The install: what was really asked, and what to look at while nothing is fetched.
+  const stagesOf = fields => run(`installStages(${JSON.stringify(record(fields))}, {sent: 0, total: 0})`).map(s => s.label);
+  assert.equal(stagesOf({stage: 'sent', asked: 1})[0], 'Sent the install request');
+  assert.equal(stagesOf({stage: 'sent', asked: 2})[0], 'Sent the install request (twice)');
+  assert.equal(stagesOf({stage: 'sent', asked: 2, switched: true, route: 'state_rf'})[0], 'Sent the install request (state.rF, after E01)');
+  const waitOf = (fields, seconds) => run(`installWait(${JSON.stringify(record(fields))}, ${seconds})`);
+  assert.equal(waitOf({stage: 'sent', answer: 'OK', asked: 1}, 44), '');
+  assert.equal(waitOf({stage: 'sent', answer: 'OK', asked: 1}, 45), "No download yet. Is the Hatch's light on? Switch it off.");
+  assert.equal(waitOf({stage: 'sent', answer: 'OK', asked: 2}, 80), "No download yet. Is the Hatch's light on? Switch it off. Asked once more.");
+  assert.equal(waitOf({stage: 'downloading', answer: 'OK'}, 80), '');
+  assert.equal(waitOf({stage: 'sent', answer: 'OK', outcome: 'not_fetched'}, 300), '');
+  show(readings['RIOT Plus 7.1.650'], {install: record({stage: 'sent', route: 'state_rf', switched: true, asked: 2})});
+  run(`step = 4; updateControls();`);
+  assert.equal(element('i-route').textContent, 'state.rF', 'the route in use, not the one first chosen');
+
+  // Advanced: another of this computer's addresses.
+  const posted = [];
+  context.fetch = async (path, options) => { posted.push([path, options?.body]); return {ok: true, json: async () => context.__status}; };
+  context.__status = serverState({addresses: ['192.168.1.23', '192.168.137.1']});
+  run(`status = __status; online = true; pending = false; requestError = ''; updateControls();`);
+  assert.equal(element('address-info').textContent, 'The Hatch fetches from: 192.168.1.23:8000');
+  assert.deepEqual(element('address-choice').children.map(o => o.value), ['192.168.1.23', '192.168.137.1']);
+  assert.equal(element('address-use').disabled, true, 'nothing else chosen yet');
+  element('address-choice').value = '192.168.137.1';
+  run('updateControls()');
+  assert.equal(element('address-use').disabled, false);
+  await element('address-use').on_click();
+  assert.deepEqual(posted[0], ['/api/address', '{"address":"192.168.137.1"}']);
+  element('address-typed').value = ' 10.0.0.9 ';
+  run('updateControls()');
+  await element('address-use').on_click();
+  assert.equal(posted.filter(p => p[0] === '/api/address')[1][1], '{"address":"10.0.0.9"}');
+
+  console.log('Installer page: step 1 checks, step 2 stages and pictures, verdicts, Wi-Fi address, install progress and advice, set-up lookup, Wi-Fi, read-on-select, the only Hatch chosen by itself, the waiting hint, the address choice and Advanced passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
