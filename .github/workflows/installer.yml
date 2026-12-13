@@ -65,6 +65,14 @@ jobs:
           type out.txt
           findstr /c:"self-check ok: Python 3.14" out.txt || exit /b 1
           findstr /c:"firmware loaded" out.txt || exit /b 1
+      - name: Start it again as a person does, by its full path, and let it look at GitHub for the firmware
+        shell: cmd
+        run: |
+          set HATCH_INSTALLER_NO_PAUSE=1
+          call "%CD%\try it (1)\flash-hatch.cmd" --self-check < NUL > out.txt 2>&1
+          type out.txt
+          findstr /c:"Firmware: the published" out.txt || exit /b 1
+          findstr /c:"self-check ok" out.txt || exit /b 1
   mac:
     needs: build
     runs-on: macos-15
@@ -78,6 +86,10 @@ jobs:
           mkdir "try it" && tar xzf dist/hatch-installer.tar.gz -C "try it"
           sh "try it/hatch-installer/flash-hatch.sh" --self-check --no-fetch | tee out.txt
           grep -q "self-check ok" out.txt && grep -q "firmware loaded" out.txt
+      - name: Start it again and let it look at GitHub for the firmware
+        run: |
+          sh "try it/hatch-installer/flash-hatch.sh" --self-check | tee out.txt
+          grep -q "Firmware: the published" out.txt && grep -q "self-check ok" out.txt
   linux:
     needs: build
     runs-on: ubuntu-24.04
@@ -91,6 +103,10 @@ jobs:
           mkdir "try it" && tar xzf dist/hatch-installer.tar.gz -C "try it"
           sh "try it/hatch-installer/flash-hatch.sh" --self-check --no-fetch | tee out.txt
           grep -q "self-check ok" out.txt && grep -q "firmware loaded" out.txt
+      - name: Start it again and let it look at GitHub for the firmware
+        run: |
+          sh "try it/hatch-installer/flash-hatch.sh" --self-check | tee out.txt
+          grep -q "Firmware: the published" out.txt && grep -q "self-check ok" out.txt
   attach:
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     needs: [windows, mac, linux]
