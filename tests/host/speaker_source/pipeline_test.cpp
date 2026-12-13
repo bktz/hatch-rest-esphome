@@ -423,7 +423,11 @@ int main(int argc,char** argv){assert(argc>=2);std::string mode=argv[1];Fixture 
   assert(f.source.starts==1&&f.source.uris.back()=="hatch-library:///ocean.wav");
   assert(announcement.repeats&&f.source.repeats); // Queued SEND_COMMAND survives for both pipelines.
  }else if(mode=="stop"){
-  f.command(MEDIA_PLAYER_COMMAND_REPEAT_ONE);f.play();f.pcm(pcm);f.command(MEDIA_PLAYER_COMMAND_STOP);
+  f.command(MEDIA_PLAYER_COMMAND_REPEAT_ONE);f.play();f.pcm(pcm);assert(!f.speaker.queued.empty());
+  f.command(MEDIA_PLAYER_COMMAND_STOP);
+  // What the speaker still holds is dropped at the stop, not played out after it: turning off puts the volume back
+  // once the player is idle, so it would be heard again at full volume.
+  assert(f.speaker.stops==1&&f.speaker.queued.empty());
   assert(f.source.stop_pending);f.source.idle();f.speaker.drain();f.ticks(100);assert(f.source.starts==1);assert(f.player.state==MEDIA_PLAYER_STATE_IDLE);
  }else if(mode=="replace"){
   f.command(MEDIA_PLAYER_COMMAND_REPEAT_ONE);f.play();f.pcm(pcm);
