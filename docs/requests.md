@@ -116,7 +116,7 @@ A ring item and a schedule both carry the step they start with: a light, a sound
 
 A step has a light or a sound. Read from the lists, a step also has `name` and `rainbow` (true when the effect is
 the rainbow). A request ignores fields it does not know, so a step can be sent back as it was read. A sound is always
-its `uri`: a favorite saved from Home Assistant with `store_preset` reads the same way (before 2026.12.62 it had a
+its `uri`: a favorite saved from Home Assistant with `store_preset` reads the same way (before 2026.12.63 it had a
 `stock` name and an empty `uri`).
 
 The action `library_page` (`directory`, `offset`, `limit` up to 64) lists the files on the card with the `uri` of
