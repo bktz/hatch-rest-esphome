@@ -196,6 +196,7 @@ hatch_web:
   voice_switch_id: spoken_messages
   starter_ring: true
   forget_stock_data: true
+  join_stock_wifi: true
   setup_ap: true
   setup_ap_password: fixed
   generated_ota_password: esphome_ota

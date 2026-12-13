@@ -25,5 +25,5 @@ const zoneRule = (z) => {
 const zoneNamed = (rule) => ZONES.filter((x) => zoneRule(x) === rule).map((x) => x[0]).join(" / ") || rule;
 // What the Hatch's timezone is called, and in a word who said it.
 const zoneName = (t) => t.zone || zoneNamed(t.rule || "");
-const ZONE_FROM = { page: "Chosen here", ha: "From Home Assistant", browser: "From the phone it was set up with", built: "Built in" };
+const ZONE_FROM = { page: "Chosen here", ha: "From Home Assistant", browser: "From the phone it was set up with", original: "From Hatch's app", built: "Built in" };
 const browserZone = () => { try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; return ZONES.find((z) => z[5].split(" ").includes(tz)) || null; } catch (e) { return null; } };

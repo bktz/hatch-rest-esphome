@@ -63,8 +63,9 @@ void HatchWeb::setup() {
   this->join_preference_ = global_preferences->make_preference<JoinTry>(JOIN_KEY);
   JoinTry tried{};
   if (this->join_preference_.load(&tried) && tried.version == 1 && std::memchr(tried.ssid, 0, sizeof(tried.ssid)) != nullptr) {
-    if (tried.pending == 1) this->join_pending_ = true;
+    if (tried.pending == 1 || tried.pending == 3) this->join_pending_ = true;
     else if (tried.pending == 2) this->join_failed_ = tried.ssid;
+    this->join_original_ = tried.pending == 3;
   }
   this->scan_at_ = (millis() + 5000u) | 1u;
 #endif

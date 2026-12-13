@@ -585,6 +585,50 @@ def test_what_the_original_firmware_kept_stays_through_a_start(tmp_path):
     assert 'doc["stock_identity"] = dev_.stock_identity();' in (ROOT / "esphome/components/hatch_web/api_state.cpp").read_text()
 
 
+def test_a_new_hatch_joins_the_wifi_the_original_firmware_kept(tmp_path):
+    """A Hatch that has just been given this firmware joins the Wi-Fi it was on with the original firmware by
+    itself (the owner's analysis of where and how the original keeps its networks, 2026-12-12). Which networks, in
+    what order and when at all: the pure rules, run against a pretend store. The device's code is read for the
+    things no host program shows: that it runs ahead of ESPHome's Wi-Fi, reads the original's store without ever
+    writing it, and gives a network up without the set-up screen's "could not be joined"."""
+    web = ROOT / "esphome/components/hatch_web"
+    exe = tmp_path / "stock_wifi_test"
+    subprocess.run([shutil.which("c++"), "-std=c++20", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-I", str(web),
+                    str(ROOT / "tests/host/hatch_web/stock_wifi_test.cpp"), "-o", str(exe)], check=True)
+    assert "stock wifi ok" in subprocess.run([str(exe)], check=True, capture_output=True, text=True).stdout
+    # Ahead of ESPHome's Wi-Fi, which reads the kept network once, when it starts.
+    assert "return setup_priority::WIFI + 10.0f;" in (web / "stock_carry.h").read_text()
+    carry, read = (web / "stock_carry.cpp").read_text(), (web / "stock_read.h").read_text()
+    # The original's store is opened for reading and nothing else, in both files that touch it here.
+    assert "nvs_open(stock::NAMESPACE, NVS_READONLY, &handle)" in read
+    for text in (carry, read):
+        for word in ("NVS_READWRITE", "nvs_set_", "nvs_erase", "nvs_commit"):
+            assert word not in text, word
+    # What is decided is the pure rule's; the network goes where ESPHome keeps one given while running, on trial.
+    assert "switch (stock::carry(facts)) {" in carry and "found = stock::networks(store);" in carry
+    assert "global_preferences->make_preference<wifi::SavedWifiSettings>(ESPHOME_WIFI_KEY, true)" in carry
+    assert "join.pending = stock::JOIN_ORIGINAL;" in carry
+    setup = (web / "hatch_web_setup.cpp").read_text()
+    loop = setup[setup.index("void HatchWeb::setup_loop_() {"):setup.index("void HatchWeb::answer_names_() {")]
+    # A network its people give on the set-up screen ends it for good.
+    given = loop[loop.index("this->wifi_apply_at_ = 0;"):loop.index("this->say_(\"saved\");")]
+    assert "this->stock_wifi_done_();" in given
+    # Joined: over, and its time zone comes along. Not joined: forgotten with no "failed" kept for the set-up screen.
+    joined = loop[loop.index("if (wifi::global_wifi_component->is_connected()) {"):loop.index("} else if (millis() > 75000u) {")]
+    assert "if (this->join_original_) {" in joined and "this->stock_wifi_done_();" in joined and "this->carry_stock_zone_();" in joined
+    failed = loop[loop.index("} else if (millis() > 75000u) {"):]
+    original = failed[failed.index("if (this->join_original_) {"):failed.index("} else {")]
+    assert "tried.pending = 2" not in original and "this->join_preference_.save(&tried);" in original
+    assert "global_preferences->make_preference<uint8_t>(ESPHOME_WIFI_KEY, true).save(&none);" in failed
+    # The restart that follows is past the first minute, in which the original bootloader takes a new firmware back.
+    assert "millis() > 75000u" in loop
+    main = (web / "hatch_web.cpp").read_text()
+    assert "if (tried.pending == 1 || tried.pending == 3) this->join_pending_ = true;" in main and "this->join_original_ = tried.pending == 3;" in main
+    # Starting over forgets the networks it would read (stock_store.h): a Hatch handed on joins nobody's Wi-Fi.
+    for key in ("WFS", "WFP", "SSID2", "PASS2", "SSID3", "PASS3", "CONN1", "CONN2", "CONN3", "TZO", "TZP"):
+        assert f'"{key}"' in (web / "stock_store.h").read_text()
+
+
 def test_a_restart_waits_for_the_bottom_button_to_be_let_go(tmp_path):
     """The original bootloader starts its maker's recovery program when the bottom button is down at a start and
     stays down five seconds (the owner's analysis, 2026-12-10). Starting over is asked for with that button held."""

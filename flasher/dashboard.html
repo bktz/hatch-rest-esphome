@@ -229,15 +229,17 @@ ol.plain li{margin:6px 0}
     <dt>Firmware</dt><dd id="i-image"></dd>
   </dl>
   <button id="flash" class="primary big">Install</button>
-  <p class="muted small" id="install-hint">Takes about two minutes. Keep this page open.</p>
+  <p class="muted small" id="install-hint">Switch the Hatch's light off first. Takes about two minutes. Keep this page open.</p>
   <ul class="progress" id="install-progress" hidden></ul>
   <div id="install-outcome" class="note" role="status" hidden></div>
 </section>
 
 <section id="step-5" aria-labelledby="h-5" hidden>
   <h2 id="h-5">Set it up</h2>
+  <p>The Hatch joins the Wi-Fi it was on and says "Connected". It shows up below.</p>
+  <p class="small muted">If it asks you to join its own Wi-Fi instead:</p>
   <ol class="numbered">
-    <li><span>In about a minute, join the Wi-Fi <span class="copy"><code id="ap-name">hatch-xxxxxx</code><button type="button" class="copy-button" data-copy="ap-name">Copy</button></span> from a phone or this computer. No password.</span></li>
+    <li><span>Join the Wi-Fi <span class="copy"><code id="ap-name">hatch-xxxxxx</code><button type="button" class="copy-button" data-copy="ap-name">Copy</button></span> from a phone or this computer. No password.</span></li>
     <li><span>The set-up page opens. If not, go to <a href="http://192.168.4.1/" target="_blank" rel="noopener">192.168.4.1</a>.</span></li>
     <li><span>Pick your Wi-Fi, enter its password, save.</span></li>
   </ol>
@@ -468,7 +470,7 @@ function installAdvice(install, host, mac) {
   const block = 'If your network stops it, or the Hatch reaches Hatch\'s cloud and ignores the request: for the install, block it from the internet except time.hatchbaby.com (TCP 80), or use the Windows Mobile Hotspot route.';
   const extras = {copy: mac || null, copyLabel: 'Its Wi-Fi address', links: [{href: HOTSPOT, text: 'Mobile Hotspot route'}]};
   if (install.outcome === 'installed')
-    return {kind: 'ok done', title: 'Installed. The Hatch is restarting into its set-up Wi-Fi.', text: 'The Hatch says when it is ready to set up.'};
+    return {kind: 'ok done', title: 'Installed. The Hatch is restarting.', text: 'It joins the Wi-Fi it was on and says "Connected".'};
   if (install.outcome === 'refused') {
     const code = install.answer || 'an error';
     return {kind: 'bad', title: 'The Hatch answered ' + code,
@@ -481,6 +483,7 @@ function installAdvice(install, host, mac) {
       text: 'It ignores the install while it can reach Hatch\'s cloud. For the install, block it from the internet except time.hatchbaby.com (TCP 80), or use the Windows Mobile Hotspot route. Then try again.', ...extras};
     if (install.answer === 'OK') return {kind: 'bad', title: 'It answered OK, then did not download',
       text: (install.time === false ? 'It could not get the time: let time.hatchbaby.com (TCP 80) through.\n' : '')
+        + 'The Hatch drops the request while its light is on and within ten minutes of a routine of its own: light off, then Install again.\n'
         + 'Check the Hatch can reach this computer on TCP ' + port + ': allow the flasher in the firewall.\n' + block
         + (install.route === 'state_rf' ? '\nOn 7.1.503 a second try often works.' : ''), ...extras};
     return {kind: 'bad', title: 'No answer from the Hatch',

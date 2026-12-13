@@ -408,10 +408,13 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   void scan_networks_();
   // The first try at a network given on the set-up screen: when it cannot be joined within a minute and a quarter,
   // the Hatch forgets it and goes back to its set-up Wi-Fi, where the page says so.
-  struct JoinTry { uint8_t version; uint8_t pending; char ssid[33]; };
+  // (JoinTry: hatch_web_kept.h.) A network the original firmware kept is tried the same way at a Hatch's first
+  // start with this firmware (stock_carry.h); one that cannot be joined is forgotten without a word.
   ESPPreferenceObject join_preference_;
   std::string join_failed_;
-  bool join_pending_{false};
+  bool join_pending_{false}, join_original_{false};
+  void stock_wifi_done_();
+  void carry_stock_zone_();
   // What two presses of the two-arrow button show, one card at a time (PASS, the password four digits at a time,
   // twice), then the address scrolled; empty when nothing is being shown.
   std::vector<std::pair<std::string, uint32_t>> setup_cards_;

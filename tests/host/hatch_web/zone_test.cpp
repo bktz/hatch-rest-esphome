@@ -500,6 +500,79 @@ void a_change_while_the_hatch_runs() {
     assert(starts == (std::vector<std::pair<int, int>>{{12 * 60, 2}, {19 * 60, 1}}));
   }
 }
+void the_originals_own() {
+  Zone z{};
+  assert(zones::from_posix("CST6CDT,M3.2.0,M11.1.0", "America/Chicago", z));
+  assert(z.set && std::string(z.label) == "America/Chicago" && z.std_s == 6 * 3600 && z.dst_s == 5 * 3600);
+  assert(z.start[0] == 3 && z.start[1] == 2 && z.start[2] == 0 && z.start[3] == 7200);
+  assert(z.end[0] == 11 && z.end[1] == 1 && z.end[2] == 0 && z.end[3] == 7200);
+  // East of Greenwich, the change at another hour.
+  assert(zones::from_posix("CET-1CEST,M3.5.0,M10.5.0/3", "Europe/Berlin", z));
+  assert(z.std_s == -3600 && z.dst_s == -7200 && z.start[0] == 3 && z.start[1] == 5 && z.end[0] == 10 && z.end[3] == 3 * 3600);
+  // The south, summer time over the new year; a half hour of summer time; times with minutes.
+  assert(zones::from_posix("AEST-10AEDT,M10.1.0,M4.1.0/3", "Australia/Sydney", z) && z.std_s == -10 * 3600 && z.dst_s == -11 * 3600 && z.start[0] == 10 && z.end[0] == 4);
+  assert(zones::from_posix("<+1030>-10:30<+11>-11,M10.1.0,M4.1.0", "Australia/Lord_Howe", z) && z.std_s == -37800 && z.dst_s == -39600);
+  assert(zones::from_posix("NST3:30NDT,M3.2.0,M11.1.0", "America/St_Johns", z) && z.std_s == 12600 && z.dst_s == 9000);
+  assert(zones::from_posix("<-03>3<-02>,M3.5.0/-2,M10.5.0/-1", "America/Nuuk", z) && z.dst_s == 2 * 3600 && z.start[3] == -7200 && z.end[3] == -3600);
+  // No summer time.
+  assert(zones::from_posix("MST7", "America/Phoenix", z) && z.std_s == 7 * 3600 && z.dst_s == z.std_s && z.start[0] == 0);
+  assert(zones::from_posix("<+0530>-5:30", "Asia/Kolkata", z) && z.std_s == -19800 && z.start[0] == 0);
+  assert(zones::from_posix("JST-9", "", z) && z.label[0] == 0);
+  // A long name is cut to what the page's kind holds.
+  assert(zones::from_posix("MST7", std::string(60, 'x'), z) && std::string(z.label).size() == sizeof(z.label) - 1);
+  // What it cannot hold, or is not a time zone at all: nothing is taken, and what was there stays.
+  Zone kept{};
+  assert(zones::from_posix("MST7", "kept", kept));
+  for (const char *bad : {"", "A", "CST", "CST6CDT", "CST6CDT,M3.2.0", "CST6CDT,J60,J300", "CST6CDT,60,300", "CST6CDT,M13.2.0,M11.1.0",
+                          "CST6CDT,M3.6.0,M11.1.0", "CST6CDT,M3.2.7,M11.1.0", "CST6CDT,M3.2.0,M11.1.0x", "6", "CS6", "<>6", "<+01-1", "CST99",
+                          "CST6:60", "CST6CDT,M0.2.0,M11.1.0"}) {
+    assert(!zones::from_posix(bad, "name", kept));
+    assert(std::string(kept.label) == "kept" && kept.std_s == 7 * 3600);
+  }
+
+  // Carried over with the original's Wi-Fi: used where nobody has spoken, through a restart, and told as what it is.
+  const zones::Tz built = reported("America/Chicago");
+  const auto reads = [](Unit &u, const char *iana) { return u.now() == local_in(zones::to_clock(reported(iana)), u.epoch); };
+  Zone berlin{}, chicago{};
+  assert(zones::from_posix("CET-1CEST,M3.5.0,M10.5.0/3", "Europe/Berlin", berlin) && zones::from_posix("CST6CDT,M3.2.0,M11.1.0", "America/Chicago", chicago));
+  Flash flash;
+  {
+    Unit u(flash, built, WINTER);
+    assert(u.keeper.original(berlin) && u.source() == zones::Source::ORIGINAL && reads(u, "Europe/Berlin") && u.moved == 1);
+    assert(zones::told(u.keeper.book()) == "Europe/Berlin, from Hatch's app");
+    assert(std::string(zones::now_of(u.keeper.book()).from) == "original" && zones::now_of(u.keeper.book()).name == "Europe/Berlin");
+    // Not a second time: it never replaces what is there.
+    assert(u.keeper.original(chicago) && reads(u, "Europe/Berlin") && u.moved == 1);
+    assert(std::string(u.keeper.book().name()) == "Europe/Berlin");
+  }
+  {
+    Unit u(flash, built, WINTER);
+    assert(u.source() == zones::Source::ORIGINAL && reads(u, "Europe/Berlin") && u.moved == 0);
+    // Home Assistant's comes before it, and its people's choice before both.
+    u.home_assistant_reports(reported("America/Denver"));
+    assert(reads(u, "America/Denver") && u.source() == zones::Source::HOME_ASSISTANT);
+    u.keeper.original(chicago);
+    assert(u.source() == zones::Source::HOME_ASSISTANT && reads(u, "America/Denver"));
+    assert(u.keeper.choose(PAGE_INDIA) && u.source() == zones::Source::CHOSEN);
+    u.keeper.original(chicago);
+    assert(u.source() == zones::Source::CHOSEN && reads(u, "Asia/Kolkata") && std::string(u.keeper.book().kept().browser.label) == "Europe/Berlin");
+  }
+  // A phone's own, where the page sends one, takes its place and is told as the phone's.
+  {
+    Flash other;
+    Unit u(other, built, WINTER);
+    assert(u.keeper.original(berlin) && u.keeper.browser(PAGE_SYDNEY) && u.source() == zones::Source::BROWSER && reads(u, "Australia/Sydney"));
+    assert(zones::told(u.keeper.book()) == "Sydney, Melbourne, from the phone it was set up with");
+    u.keeper.original(berlin);
+    assert(u.source() == zones::Source::BROWSER && reads(u, "Australia/Sydney"));
+  }
+  // The built-in one again (same rule as the firmware's own): still told as the original's, with its name.
+  {
+    Flash other;
+    Unit u(other, built, WINTER);
+    assert(u.keeper.original(chicago) && u.source() == zones::Source::ORIGINAL && reads(u, "America/Chicago"));
+  }
+}
 }  // namespace
 
 int main() {
@@ -510,6 +583,7 @@ int main() {
   the_hatches_out_there();
   nights_the_clocks_change_elsewhere();
   a_change_while_the_hatch_runs();
+  the_originals_own();
   std::printf("zones: ok\n");
   return 0;
 }

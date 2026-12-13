@@ -17,6 +17,7 @@ AUTO_LOAD = ["web_server_base", "json"]
 
 hatch_web_ns = cg.esphome_ns.namespace("hatch_web")
 HatchWeb = hatch_web_ns.class_("HatchWeb", cg.Component)
+StockWifi = hatch_web_ns.class_("StockWifi", cg.Component)
 HatchPlus = cg.esphome_ns.namespace("hatch_plus").class_("HatchPlus", cg.Component)
 HatchDisplay = cg.esphome_ns.namespace("hatch_display").class_("HatchDisplay", cg.Component)
 SdCacheMediaSource = cg.esphome_ns.namespace("sd_cache").class_("SdCacheMediaSource", cg.Component)
@@ -63,6 +64,11 @@ CONFIG_SCHEMA = cv.Schema({
     # flash's settings store of a household's (its Wi-Fi, time zone, night light and display: stock_store.h). The
     # rest of its namespace NVSC stays, and nothing of the original's is touched at an ordinary start.
     cv.Optional("forget_stock_data", default=False): cv.boolean,
+    # A Hatch that has just been given this firmware joins the Wi-Fi it was on with the original firmware by itself,
+    # and takes its time zone (stock_carry.h): nobody has to open the set-up page. Each network the original kept
+    # is tried for one start; the set-up Wi-Fi opens when none could be joined. Needs setup_ap.
+    cv.Optional("join_stock_wifi", default=False): cv.boolean,
+    cv.GenerateID("stock_wifi_id"): cv.declare_id(StockWifi),
     # A new Hatch gets a few touch ring items of its own (sounds every card has), so a tap on its top does something
     # before anyone has opened the page. Only once, and only onto an empty ring.
     cv.Optional("starter_ring", default=False): cv.boolean,
@@ -115,6 +121,10 @@ def _validate_setup(config):
         # It hands the kept network back to ESPHome's Wi-Fi by having it read again what the set-up screen saved.
         if not config[CONF_SETUP_AP] or networks.get("networks") or "ap" not in networks:
             raise cv.Invalid("travel_mode is for a build whose Wi-Fi is given on the Hatch's set-up screen (setup_ap, wifi with ap and no network of its own)")
+    if config["join_stock_wifi"]:
+        networks = fv.full_config.get().get("wifi", {})
+        if not config[CONF_SETUP_AP] or networks.get("networks") or "ap" not in networks:
+            raise cv.Invalid("join_stock_wifi is for a build whose Wi-Fi is given on the Hatch's set-up screen (setup_ap, wifi with ap and no network of its own)")
     if config[CONF_SETUP_AP]:
         full = fv.full_config.get()
         fallback = full.get("wifi", {}).get("ap", {})
@@ -161,6 +171,9 @@ async def to_code(config):
         cg.add_define("USE_WEBSERVER_AUTH_DIGEST")
     if config[CONF_SETUP_AP]:
         cg.add_define("USE_HATCH_WEB_SETUP")
+        if config["join_stock_wifi"]:
+            cg.add_define("USE_HATCH_WEB_STOCK_WIFI")
+            await cg.register_component(cg.new_Pvariable(config["stock_wifi_id"]), {})
         if config[CONF_SETUP_AP_PASSWORD] == "generated":
             cg.add(var.set_generate_ap_password(True))
     if "update_id" in config:

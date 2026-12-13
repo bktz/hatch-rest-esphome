@@ -18,6 +18,7 @@
 #include "api_types.h"
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace esphome::hatch_web::zones {
@@ -134,22 +135,97 @@ inline std::string posix(const Tz &given) {
   return out + name(tz.dst_s) + clock(tz.dst_s) + "," + rule(tz.start) + "," + rule(tz.end);
 }
 
+// A POSIX TZ text with a name as one of the page's kind of timezone (Zone): standard time alone, or with summer time
+// by two "Mm.w.d" rules. False for what a Zone cannot hold (rules by the day of the year, summer time with no rules
+// given). For the timezone the original firmware kept: its name ("America/Chicago") and its text
+// ("CST6CDT,M3.2.0,M11.1.0").
+namespace internal {
+struct Text {
+  const char *p;
+  bool end() const { return *p == 0; }
+  bool take(char c) {
+    if (*p != c) return false;
+    ++p;
+    return true;
+  }
+  // A zone's short name: letters, or anything between < and >.
+  bool name() {
+    if (take('<')) {
+      const char *from = p;
+      while (*p != 0 && *p != '>') ++p;
+      return p != from && take('>');
+    }
+    int n = 0;
+    while ((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z')) ++p, ++n;
+    return n >= 3;
+  }
+  bool digits(int32_t &out, int32_t most) {
+    if (*p < '0' || *p > '9') return false;
+    out = 0;
+    while (*p >= '0' && *p <= '9') {
+      out = out * 10 + (*p++ - '0');
+      if (out > most) return false;
+    }
+    return true;
+  }
+  // [+-]h[:m[:s]] as seconds.
+  bool clock(int32_t &out) {
+    const bool minus = take('-');
+    if (!minus) take('+');
+    int32_t h = 0, m = 0, s = 0;
+    if (!digits(h, 167)) return false;
+    if (take(':')) {
+      if (!digits(m, 59)) return false;
+      if (take(':') && !digits(s, 59)) return false;
+    }
+    out = (h * 3600 + m * 60 + s) * (minus ? -1 : 1);
+    return true;
+  }
+  // Mm.w.d[/time]
+  bool rule(int32_t *out) {
+    if (!take('M') || !digits(out[0], 12) || !take('.') || !digits(out[1], 5) || !take('.') || !digits(out[2], 6)) return false;
+    if (out[0] < 1 || out[1] < 1) return false;
+    out[3] = 7200;
+    return !take('/') || clock(out[3]);
+  }
+};
+}  // namespace internal
+inline bool from_posix(const std::string &posix, const std::string &name, Zone &out) {
+  Zone z{};
+  internal::Text t{posix.c_str()};
+  if (!t.name() || !t.clock(z.std_s)) return false;
+  z.dst_s = z.std_s;
+  if (!t.end()) {
+    if (!t.name()) return false;
+    z.dst_s = z.std_s - 3600;
+    if (!t.end() && *t.p != ',' && !t.clock(z.dst_s)) return false;
+    if (!t.take(',') || !t.rule(z.start) || !t.take(',') || !t.rule(z.end) || !t.end()) return false;
+  }
+  std::strncpy(z.label, name.c_str(), sizeof(z.label) - 1);
+  z.set = true;
+  if (!valid_zone(z)) return false;
+  out = z;
+  return true;
+}
+
+
 // What is kept besides the page's own choice (Saved::zone). Its size and meaning stay as they are.
 constexpr uint32_t ZONE_KEPT_KEY = 0x48575A31;  // HWZ1
 struct ZoneKept {
   uint32_t version{1};
   Tz ha{};          // what Home Assistant reported last
   uint8_t ha_set{0};
-  uint8_t spare[3]{};
+  uint8_t original{0};  // the one under `browser` is the original firmware's own, carried over (was a spare byte)
+  uint8_t spare[2]{};
   Zone browser{};   // from the phone or computer it was set up with
 };
 inline bool valid_kept(const ZoneKept &k) {
-  return k.version == 1 && k.ha_set <= 1 && (k.ha_set == 0 || valid(k.ha)) && (!k.browser.set || valid_zone(k.browser));
+  return k.version == 1 && k.ha_set <= 1 && k.original <= 1 && (k.ha_set == 0 || valid(k.ha)) && (!k.browser.set || valid_zone(k.browser));
 }
 
-enum class Source : uint8_t { BUILT = 0, BROWSER = 1, HOME_ASSISTANT = 2, CHOSEN = 3 };
+enum class Source : uint8_t { BUILT = 0, BROWSER = 1, HOME_ASSISTANT = 2, CHOSEN = 3, ORIGINAL = 4 };
 inline const char *source_key(Source s) {
-  return s == Source::CHOSEN ? "page" : s == Source::HOME_ASSISTANT ? "ha" : s == Source::BROWSER ? "browser" : "built";
+  return s == Source::CHOSEN ? "page" : s == Source::HOME_ASSISTANT ? "ha" : s == Source::BROWSER ? "browser" : s == Source::ORIGINAL ? "original" : "built";
 }
 // What a change asks of the device.
 enum Todo : unsigned {
@@ -169,19 +245,24 @@ class Book {
     kept_ = valid_kept(kept) ? kept : ZoneKept{};
   }
   Source source() const {
-    return chosen_.set ? Source::CHOSEN : kept_.ha_set ? Source::HOME_ASSISTANT : kept_.browser.set ? Source::BROWSER : Source::BUILT;
+    return chosen_.set ? Source::CHOSEN : kept_.ha_set ? Source::HOME_ASSISTANT : !kept_.browser.set ? Source::BUILT
+           : kept_.original ? Source::ORIGINAL : Source::BROWSER;
   }
   // The timezone in use.
   Tz tz() const {
     switch (source()) {
       case Source::CHOSEN: return of_zone(chosen_);
       case Source::HOME_ASSISTANT: return plain(kept_.ha);
-      case Source::BROWSER: return of_zone(kept_.browser);
+      case Source::BROWSER:
+      case Source::ORIGINAL: return of_zone(kept_.browser);
       default: return built_;
     }
   }
   // Its name, where it came with one (the page's list); "" otherwise.
-  const char *name() const { return chosen_.set ? chosen_.label : source() == Source::BROWSER ? kept_.browser.label : ""; }
+  const char *name() const {
+    const Source s = source();
+    return chosen_.set ? chosen_.label : s == Source::BROWSER || s == Source::ORIGINAL ? kept_.browser.label : "";
+  }
   bool ha_known() const { return kept_.ha_set != 0; }
   const Tz &ha() const { return kept_.ha; }
   const Zone &chosen() const { return chosen_; }
@@ -209,6 +290,16 @@ class Book {
     if (!kept_.ha_set && kept_.browser.set && same(of_zone(kept_.browser), of_zone(z))) return TODO_NONE;
     kept_.ha_set = 0;
     kept_.browser = z;
+    kept_.original = 0;
+    return TODO_KEEP | TODO_APPLY;
+  }
+  // The one the original firmware kept, carried over with its Wi-Fi (stock_wifi.h): only where nobody has spoken
+  // yet. It stands where a phone's would, and a phone's sent later does not replace it (the page sends its own only
+  // where the built-in one or Home Assistant's is in use).
+  unsigned original(const Zone &z) {
+    if (!z.set || !valid_zone(z) || chosen_.set || kept_.ha_set || kept_.browser.set) return TODO_NONE;
+    kept_.browser = z;
+    kept_.original = 1;
     return TODO_KEEP | TODO_APPLY;
   }
   // Home Assistant reported one (the clock was found written by someone else): kept when it is new, and the clock
@@ -240,7 +331,7 @@ inline std::string told(const Book &book) {
   const Source source = book.source();
   std::string text = *book.name() != 0 ? std::string(book.name()) : posix(book.tz());
   text += source == Source::CHOSEN ? ", chosen on the page" : source == Source::HOME_ASSISTANT ? ", from Home Assistant"
-          : source == Source::BROWSER ? ", from the phone it was set up with" : ", built in";
+          : source == Source::BROWSER ? ", from the phone it was set up with" : source == Source::ORIGINAL ? ", from Hatch's app" : ", built in";
   return text;
 }
 

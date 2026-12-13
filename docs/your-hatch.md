@@ -7,6 +7,10 @@ It's a hobby project, and there's no definite way back to Hatch's software.
 
 ## Set-up
 
+A Hatch that was on your Wi-Fi with Hatch's app joins it again by itself after the install and says "Connected":
+its address crosses its clock, and its page is at `http://hatch-xxxxxx.local`. The steps below are for a Hatch that
+opens its own Wi-Fi network instead.
+
 1. Plug it in. It opens a Wi-Fi network called `hatch-xxxxxx`, with no password, and says that it is ready to set up.
 2. Join it with your phone (or scan the QR code on the card). The set-up page opens; if it doesn't, go to
    `http://192.168.4.1`.

@@ -57,11 +57,14 @@ The flasher's page takes you through the rest, one step at a time:
    clock shows `on`) and scan. Picking it shows its model, stock firmware and whether it can be installed.
 2. **Wi-Fi.** A Hatch that has never been set up in Hatch's app gets your network here.
 3. **Install.** About two minutes: the Hatch answers `OK`, fetches the time, downloads the firmware from your
-   computer (TCP 8000: allow the flasher if the firewall asks) and restarts. The page sounds two notes when it is
-   in; the Hatch then says that it is ready to set up.
-4. **Set it up.** The Hatch opens a Wi-Fi network called `hatch-xxxxxx`. Join it from a phone or the computer (no
-   password), the set-up page opens (or go to `http://192.168.4.1`), pick your Wi-Fi and save. The page then finds
-   the Hatch on your Wi-Fi by itself and gives you **Open its page**. More in [Your Hatch](your-hatch.md#set-up).
+   computer (TCP 8000: allow the flasher if the firewall asks) and restarts. Switch the Hatch's light off first:
+   it drops the request while its light is on and within ten minutes of one of its routines. The page sounds two
+   notes when the firmware is in.
+4. **Set it up.** The Hatch joins the Wi-Fi it was on with Hatch's app, says "Connected", and keeps its time
+   zone. The page finds it there and gives you **Open its page**. If the Hatch opens a Wi-Fi network called
+   `hatch-xxxxxx` instead (it does when it could not join within a minute or two), join that from a phone or the
+   computer (no password), the set-up page opens (or go to `http://192.168.4.1`), pick your Wi-Fi and save. More
+   in [Your Hatch](your-hatch.md#set-up).
 
 ## What it has been run on
 
@@ -83,7 +86,7 @@ the list of models that can be installed this way gets made.
 | You see | It means |
 |---|---|
 | `E01` on install | this version wants the other route (choose it under Advanced on the page); older than 7.1.503: update it in Hatch's app first |
-| `OK`, then no download | the Hatch could not get the time, or could not reach your computer on TCP 8000: allow the flasher in the firewall |
+| `OK`, then no download | its light was on or one of its routines was due within ten minutes (switch the light off, Install again); or it could not get the time, or could not reach your computer on TCP 8000: allow the flasher in the firewall |
 | nothing at all | put it in pairing mode again and retry |
 | still no download | block the Hatch from the internet except `time.hatchbaby.com` (TCP 80) for the install (the page shows its Wi-Fi address under Advanced), or on Windows use the PC's Mobile Hotspot ([`flasher/windows`](../flasher/windows/README.md); start the flasher with `flash-hatch.cmd 192.168.137.1`). A Hatch that reaches Hatch's cloud can ignore the request. Take the rule out afterwards |
 | an empty Wi-Fi list | move the Hatch closer and scan again |

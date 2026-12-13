@@ -98,6 +98,7 @@ class Keeper {
   // False when it could not be saved (the clock has it all the same).
   bool choose(const Zone &z) { return settle_(book_.choose(z)); }
   bool browser(const Zone &z) { return settle_(book_.browser(z)); }
+  bool original(const Zone &z) { return settle_(book_.original(z)); }
   bool automatic() { return settle_(book_.automatic()); }
   const Book &book() const { return book_; }
   bool begun() const { return begun_; }

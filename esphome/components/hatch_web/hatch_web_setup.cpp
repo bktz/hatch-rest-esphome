@@ -5,6 +5,8 @@
 #ifdef USE_ESP32
 
 #include "scan.h"
+#include "stock_read.h"
+#include "stock_wifi.h"
 #include "wifi_scan.h"
 #include "esphome/components/network/util.h"
 #include "esphome/components/wifi/wifi_component.h"
@@ -45,6 +47,7 @@ void HatchWeb::setup_loop_() {
     tried.pending = 1;
     std::strncpy(tried.ssid, this->pending_ssid_.c_str(), sizeof(tried.ssid) - 1);
     this->join_preference_.save(&tried);
+    this->stock_wifi_done_();   // its people gave it a network: the original firmware's are never tried after that
     global_preferences->sync();
     // A restart joins the new network every time. Without one, a Hatch that had no network before stays on its own
     // Wi-Fi and never tries (rc1, 2026-12-05: the page said "joining" and nothing happened).
@@ -92,21 +95,33 @@ void HatchWeb::setup_loop_() {
     if (wifi::global_wifi_component->is_connected()) {
       this->join_pending_ = false;
       this->join_preference_.save(&tried);   // joined: the trial is over
+      if (this->join_original_) {
+        ESP_LOGI(TAG, "Joined the Wi-Fi the original firmware kept");
+        this->stock_wifi_done_();
+        this->carry_stock_zone_();
+      }
       // No Home Assistant has found this Hatch: its address scrolls across the clock in a few seconds.
       this->say_(this->address_at_start_ && !this->ha_seen_ ? "joined_address" : "joined");
     } else if (millis() > 75000u) {
       // Could not be joined: forget it and start again on the set-up Wi-Fi, where the page says which one it was.
       this->join_pending_ = false;
-      this->join_preference_.load(&tried);
-      tried.version = 1;
-      tried.pending = 2;
-      this->join_preference_.save(&tried);
+      if (this->join_original_) {
+        // One the original firmware kept: forgotten without a word. The next start tries the next of them, or
+        // opens the set-up Wi-Fi as a new Hatch does (stock_carry.cpp).
+        this->join_preference_.save(&tried);
+      } else {
+        this->join_preference_.load(&tried);
+        tried.version = 1;
+        tried.pending = 2;
+        this->join_preference_.save(&tried);
+      }
       // ESPHome keeps the network under this key when the firmware has none of its own; something of another size
       // there reads as "nothing kept".
       uint8_t none = 0;
       global_preferences->make_preference<uint8_t>(ESPHOME_WIFI_KEY, true).save(&none);
       global_preferences->sync();
-      ESP_LOGW(TAG, "The network from the set-up screen could not be joined: back to the set-up Wi-Fi");
+      ESP_LOGW(TAG, this->join_original_ ? "The Wi-Fi the original firmware kept could not be joined: forgotten"
+                                         : "The network from the set-up screen could not be joined: back to the set-up Wi-Fi");
       this->restart_at_ = (millis() + 500u) | 1u;
     }
   }
@@ -258,6 +273,24 @@ void HatchWeb::open_setup() {
 #endif
   this->show_address();
 }
+#ifdef USE_HATCH_WEB_SETUP
+void HatchWeb::stock_wifi_done_() {
+  StockWifiTry tried{};
+  tried.next = stock::DONE;
+  global_preferences->make_preference<StockWifiTry>(STOCK_WIFI_KEY).save(&tried);
+}
+// The time zone the original firmware kept, where nobody has said another (zone_book.h, Book::original).
+void HatchWeb::carry_stock_zone_() {
+  StockRead store{};
+  if (!store.open()) return;
+  std::string rule, name;
+  const bool has_rule = store.text("TZP", rule);
+  store.text("TZO", name);
+  store.close();
+  Zone zone{};
+  if (has_rule && zones::from_posix(rule, name, zone)) this->zone_.original(zone);
+}
+#endif
 bool HatchWeb::set_wifi(const std::string &ssid, const std::string &password) {
 #ifdef USE_HATCH_WEB_SETUP
   if (this->wifi_apply_at_ != 0 || wifi::global_wifi_component == nullptr) return false;

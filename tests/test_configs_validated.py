@@ -92,6 +92,17 @@ def test_travel_mode_is_wired_in_the_release_image(release):
     assert "id(hatch_web_page).open_setup();" in lambdas(entity(release, "binary_sensor", id="btn_bottom"))
 
 
+def test_a_new_hatch_tries_the_wifi_the_original_firmware_kept(release, bluetooth, gift):
+    """The image other people install: its Wi-Fi is given on the set-up screen, so the network the original firmware
+    kept can stand in for it. Not in a build that names a network of its own."""
+    for image in (release, bluetooth):
+        assert image["hatch_web"]["join_stock_wifi"] is True and image["hatch_web"]["setup_ap"] is True
+        assert not image["wifi"].get("networks") and "ap" in image["wifi"]
+        # Starting over forgets what it would read.
+        assert image["hatch_web"]["forget_stock_data"] is True
+    assert gift["hatch_web"]["join_stock_wifi"] is False
+
+
 def test_the_config_for_a_hatch_that_goes_to_another_house(gift):
     """It carries nobody's Wi-Fi, offers its set-up Wi-Fi soon, and has the page with a first sign-in."""
     wifi = gift["wifi"]
