@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import secrets
 import socket
+import socketserver
 import struct
 import sys
 import threading
@@ -1065,6 +1066,15 @@ class FirmwareHandler(Handler):
         self.reply(403,{"error":"Use the local dashboard"})
 
 
+class Listener(http.server.ThreadingHTTPServer):
+    """An HTTP listener that asks no name service when it opens. The standard one looks up a name for its own
+    address, which nothing here uses and which can take half a minute on a computer whose own name is slow to
+    look up: at the start, and again in the middle of an install when the firmware address opens."""
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 class LanListener:
     """Listens on the advertised address only while a firmware URL is live, then closes again."""
     def __init__(self, app, address, port):
@@ -1077,7 +1087,7 @@ class LanListener:
             if self.server:
                 return
             try:
-                server = http.server.ThreadingHTTPServer((self.address, self.port), FirmwareHandler)
+                server = Listener((self.address, self.port), FirmwareHandler)
             except OSError:
                 raise ValueError(
                     f"Cannot listen on {self.address}:{self.port}. {RESTART_HINT} No update request sent.") from None
@@ -1194,7 +1204,7 @@ def main():
     # The dashboard listens on loopback only. The advertised address is opened for the firmware URL alone, and
     # only while an install is under way.
     try:
-        server = http.server.ThreadingHTTPServer(("127.0.0.1",port),Handler)
+        server = Listener(("127.0.0.1",port),Handler)
     except OSError as exc:
         parser.error(f"cannot listen on 127.0.0.1:{port}: {exc.strerror or exc}")
     server.app = Dashboard(images,str(advertise),port,wifi_credentials)

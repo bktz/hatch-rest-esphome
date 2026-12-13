@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import re
 import socket
+import threading
 import ssl
 import subprocess
 import urllib.error
@@ -43,12 +44,23 @@ def route_address():
         return None
 
 
-def named_addresses():
-    """Every IPv4 address the system gives for this computer's own name."""
-    try:
-        return [item[4][0] for item in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)]
-    except OSError:
-        return []
+NAME_LOOKUP_SECONDS = 1.5
+
+
+def named_addresses(limit=NAME_LOOKUP_SECONDS):
+    """Every IPv4 address the system gives for this computer's own name, as far as it says so within `limit`
+    seconds. A system can take half a minute over its own name (a Mac that asks the network for its .local name:
+    35 s, measured): the start does not wait for that, the way out's address is enough to begin with."""
+    found = []
+    def look():
+        try:
+            found.extend(item[4][0] for item in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET))
+        except (OSError, UnicodeError):
+            pass
+    asking = threading.Thread(target=look, daemon=True)
+    asking.start()
+    asking.join(limit)
+    return list(found)
 
 
 def own_addresses(route=route_address, named=named_addresses):

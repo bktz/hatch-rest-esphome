@@ -13,6 +13,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import threading
 import types
 import unittest
@@ -72,6 +73,38 @@ class OwnAddress(unittest.TestCase):
     def test_this_computer_names_real_addresses_or_none(self):   # the real calls: no packet leaves
         for address in startup.own_addresses():
             self.assertTrue(startup.usable(address))
+
+    def test_a_computer_slow_over_its_own_name_does_not_hold_the_start_up(self):
+        # A Mac took 35 s over its own .local name (GitHub's, 2026-12-13): twice at the start, before any page.
+        asked = threading.Event()
+        def slow(*_):
+            asked.wait(20)
+            return [(None, None, None, None, ("192.168.1.23", 0))]
+        started = time.monotonic()
+        try:
+            with patch.object(startup.socket, "getaddrinfo", slow):
+                self.assertEqual(startup.named_addresses(limit=0.2), [])
+                self.assertEqual(startup.own_addresses(route=lambda: "192.168.1.9",
+                                                       named=lambda: startup.named_addresses(limit=0.2)), ["192.168.1.9"])
+            self.assertLess(time.monotonic() - started, 3)
+        finally:
+            asked.set()
+        with patch.object(startup.socket, "getaddrinfo", lambda *_: [(None, None, None, None, ("192.168.1.23", 0))]):
+            self.assertEqual(startup.named_addresses(), ["192.168.1.23"])
+        with patch.object(startup.socket, "getaddrinfo", side_effect=OSError("no such name")):
+            self.assertEqual(startup.named_addresses(), [])
+
+    def test_a_listener_opens_without_asking_any_name_service(self):
+        def never(*_):
+            raise AssertionError("a name was looked up")
+        with patch.object(server.socket, "getfqdn", never), patch.object(server.socket, "gethostbyaddr", never), \
+                patch.object(server.socket, "getaddrinfo", never):
+            listener = server.Listener(("127.0.0.1", 0), Handler)
+        try:
+            self.assertEqual((listener.server_name, listener.server_port), listener.server_address[:2])
+            self.assertTrue(listener.daemon_threads)
+        finally:
+            listener.server_close()
 
     def test_the_first_free_port(self):
         with socket.socket() as taken:
@@ -172,7 +205,7 @@ class Start(unittest.TestCase):
                 patch.object(startup, "own_addresses", lambda: list(addresses)), \
                 patch.object(startup, "choose_image", lambda *a, **kw: made.setdefault("asked", kw) and chosen), \
                 patch.object(startup, "free_port", lambda: 8003), \
-                patch.object(server.http.server, "ThreadingHTTPServer", Server), \
+                patch.object(server, "Listener", Server), \
                 patch.object(server.webbrowser, "open", opened.append), \
                 patch.object(server.threading, "Timer", lambda delay, call: types.SimpleNamespace(start=call)):
             server.main()

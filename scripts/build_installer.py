@@ -59,7 +59,8 @@ def shared_files(image):
     """(name in the bundle, bytes, executable) for what both downloads hold."""
     flasher = ROOT / "flasher"
     files = [("flash-hatch.cmd", (ROOT / "flash-hatch.cmd").read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"), False),
-             ("flash-hatch.sh", (ROOT / "flash-hatch.sh").read_bytes(), True),
+             # (A copy of the repository made on Windows can have this file with Windows line ends: sh refuses those.)
+             ("flash-hatch.sh", (ROOT / "flash-hatch.sh").read_bytes().replace(b"\r\n", b"\n"), True),
              ("START.txt", START.replace("\n", "\r\n").encode(), False),
              ("LICENSE", (ROOT / "LICENSE").read_bytes(), False),
              (f"release/{image.name}", image.read_bytes(), False)]
