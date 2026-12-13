@@ -170,7 +170,8 @@ void SpeakerSourceMediaPlayer::handle_media_state_changed_(uint8_t pipeline, med
       ps.stopping_source = nullptr;
     }
     // Hatch: it stopped (or ended) after all
-    if (ps.stop_expected_source == source) {
+    const bool stop_was_asked = (ps.stop_expected_source == source);
+    if (stop_was_asked) {
       ps.stop_expected_source = nullptr;
       this->cancel_timeout(STOP_TIMEOUT_IDS[pipeline]);
     }
@@ -189,7 +190,14 @@ void SpeakerSourceMediaPlayer::handle_media_state_changed_(uint8_t pipeline, med
       ps.active_source = nullptr;
 
       // Finish the speaker to ensure it's ready for the next playback
-      ps.speaker->finish();
+      // Hatch: a source that STOP was sent to may hand over more sound before it goes idle (a stream does, for
+      // about half a second). That is dropped like the rest of what the speaker held. A sound that ended by
+      // itself is played out, and a source stopped to make way for another sound is finished as before.
+      if (stop_was_asked && !was_stopping) {
+        ps.speaker->stop();
+      } else {
+        ps.speaker->finish();
+      }
 
       // Only advance the playlist if the track finished naturally (not stopped by the orchestrator)
       if (!was_stopping) {

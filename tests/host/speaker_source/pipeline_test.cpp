@@ -258,8 +258,10 @@ int main(int argc,char** argv){assert(argc>=2);std::string mode=argv[1];Fixture 
   if(mode=="stuck_source_stop"){
    f.command(MEDIA_PLAYER_COMMAND_STOP);f.ticks(100);
    assert(smart.stops==1&&f.player.state==MEDIA_PLAYER_STATE_PLAYING&&f.player.timers.count(id)==1); // still waiting
+   const int finishes=f.speaker.finishes;
    auto fire=f.player.timers[id];f.player.timers.erase(id);fire();f.ticks();
    assert(f.player.state==MEDIA_PLAYER_STATE_IDLE&&smart.get_state()==MediaSourceState::PLAYING);
+   assert(f.speaker.finishes==finishes&&f.speaker.queued.empty()); // what it handed over meanwhile is not played out
    f.play();assert(f.source.starts==1&&f.player.state==MEDIA_PLAYER_STATE_PLAYING); // and local sounds work
   }else{
    f.player.make_call().set_command(MEDIA_PLAYER_COMMAND_REPEAT_ONE).perform();
@@ -428,7 +430,10 @@ int main(int argc,char** argv){assert(argc>=2);std::string mode=argv[1];Fixture 
   // What the speaker still holds is dropped at the stop, not played out after it: turning off puts the volume back
   // once the player is idle, so it would be heard again at full volume.
   assert(f.speaker.stops==1&&f.speaker.queued.empty());
-  assert(f.source.stop_pending);f.source.idle();f.speaker.drain();f.ticks(100);assert(f.source.starts==1);assert(f.player.state==MEDIA_PLAYER_STATE_IDLE);
+  // A source may hand over more sound between the stop and going idle (a stream does): that is dropped too.
+  assert(f.source.stop_pending);f.pcm(pcm);assert(!f.speaker.queued.empty());
+  f.source.idle();assert(f.speaker.stops==2&&f.speaker.finishes==0&&f.speaker.queued.empty());
+  f.ticks(100);assert(f.source.starts==1);assert(f.player.state==MEDIA_PLAYER_STATE_IDLE);
  }else if(mode=="replace"){
   f.command(MEDIA_PLAYER_COMMAND_REPEAT_ONE);f.play();f.pcm(pcm);
   f.player.make_call().set_media_url("hatch-library:///ocean.wav").perform();f.ticks();

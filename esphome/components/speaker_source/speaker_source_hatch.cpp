@@ -60,7 +60,7 @@ void SpeakerSourceMediaPlayer::handle_stop_timeout_(uint8_t pipeline, media_sour
   if (ps.active_source == source) {
     ps.active_source = nullptr;
     ps.last_source = nullptr;
-    ps.speaker->finish();
+    ps.speaker->stop();  // a stop was asked: what it handed over meanwhile is not played out
   }
   ps.abandoned_source = source;
 }
