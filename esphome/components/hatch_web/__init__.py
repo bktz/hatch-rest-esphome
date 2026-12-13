@@ -174,6 +174,9 @@ async def to_code(config):
         if config["join_stock_wifi"]:
             cg.add_define("USE_HATCH_WEB_STOCK_WIFI")
             await cg.register_component(cg.new_Pvariable(config["stock_wifi_id"]), {})
+            # A test build only (stock_selftest.cpp): asked for from the shell, never from a config.
+            if os.environ.get("HATCH_WEB_STOCK_WIFI_SELFTEST") == "1":
+                cg.add_define("HATCH_WEB_STOCK_WIFI_SELFTEST")
         if config[CONF_SETUP_AP_PASSWORD] == "generated":
             cg.add(var.set_generate_ap_password(True))
     if "update_id" in config:

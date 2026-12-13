@@ -12,7 +12,15 @@
 namespace esphome::hatch_web {
 static const char *const TAG = "hatch_web";
 
+#ifdef HATCH_WEB_STOCK_WIFI_SELFTEST
+std::string stock_wifi_selftest();   // stock_selftest.cpp: a test build only
+#endif
+
 void StockWifi::setup() {
+#ifdef HATCH_WEB_STOCK_WIFI_SELFTEST
+  const std::string told = stock_wifi_selftest();
+  this->set_interval("stock_wifi_selftest", 10000, [told]() { ESP_LOGW(TAG, "Stock Wi-Fi self-test %s", told.c_str()); });
+#endif
   auto kept = global_preferences->make_preference<StockWifiTry>(STOCK_WIFI_KEY);
   StockWifiTry tried{};
   if (!kept.load(&tried) || tried.version != 1) tried = StockWifiTry{};

@@ -604,6 +604,10 @@ def test_a_new_hatch_joins_the_wifi_the_original_firmware_kept(tmp_path):
     for text in (carry, read):
         for word in ("NVS_READWRITE", "nvs_set_", "nvs_erase", "nvs_commit"):
             assert word not in text, word
+    # The one file that writes there is the check for a test build, which no shipped config asks for.
+    assert (web / "stock_selftest.cpp").read_text().startswith('#include "stock_carry.h"\n#ifdef HATCH_WEB_STOCK_WIFI_SELFTEST\n')
+    for config in (ROOT / "esphome").glob("*.yaml"):
+        assert "HATCH_WEB_STOCK_WIFI_SELFTEST" not in config.read_text(), config.name
     # What is decided is the pure rule's; the network goes where ESPHome keeps one given while running, on trial.
     assert "switch (stock::carry(facts)) {" in carry and "found = stock::networks(store);" in carry
     assert "global_preferences->make_preference<wifi::SavedWifiSettings>(ESPHOME_WIFI_KEY, true)" in carry
