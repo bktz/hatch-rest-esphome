@@ -744,6 +744,9 @@ select:
   - Brahms
   - Twinkle
   - Rockabye
+  # Added at the end: the choice is remembered by its place in this list, and a favorite by the name.
+  - Fan
+  - Thunderstorm
   set_action:
   - lambda: |-
       // Sendspin (Music Assistant, Spotify) is not disconnected here any more. Saying goodbye on every local sound
@@ -753,23 +756,26 @@ select:
         id(player).make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_STOP).perform();
         return;
       }
-      std::string filename;
-      if (x == "Heartbeat") filename = "001_heartbeat.wav";
-      if (x == "Stream") filename = "002_waterstreamsmallclose16.wav";
-      if (x == "Pink Noise") filename = "003_pinknoise16.wav";
-      if (x == "Dryer") filename = "004_dryerclothes16.wav";
-      if (x == "Ocean") filename = "005_oceanwaves16.wav";
-      if (x == "Wind") filename = "006_wind16.wav";
-      if (x == "Rain") filename = "007_rain16.wav";
-      if (x == "Birds") filename = "009_birdschorus16.wav";
-      if (x == "Crickets") filename = "010_crickets16.wav";
-      if (x == "Brahms") filename = "011_brahms16.wav";
-      if (x == "Twinkle") filename = "013_twinkle16.wav";
-      if (x == "Rockabye") filename = "014_rockabye16.wav";
-      if (filename.empty()) return;
+      // The file on the card, from its top folder.
+      std::string file;
+      if (x == "Heartbeat") file = "/Rest_Sounds/wav/001_heartbeat.wav";
+      if (x == "Stream") file = "/Rest_Sounds/wav/002_waterstreamsmallclose16.wav";
+      if (x == "Pink Noise") file = "/Rest_Sounds/wav/003_pinknoise16.wav";
+      if (x == "Dryer") file = "/Rest_Sounds/wav/004_dryerclothes16.wav";
+      if (x == "Ocean") file = "/Rest_Sounds/wav/005_oceanwaves16.wav";
+      if (x == "Wind") file = "/Rest_Sounds/wav/006_wind16.wav";
+      if (x == "Rain") file = "/Rest_Sounds/wav/007_rain16.wav";
+      if (x == "Birds") file = "/Rest_Sounds/wav/009_birdschorus16.wav";
+      if (x == "Crickets") file = "/Rest_Sounds/wav/010_crickets16.wav";
+      if (x == "Brahms") file = "/Rest_Sounds/wav/011_brahms16.wav";
+      if (x == "Twinkle") file = "/Rest_Sounds/wav/013_twinkle16.wav";
+      if (x == "Rockabye") file = "/Rest_Sounds/wav/014_rockabye16.wav";
+      if (x == "Fan") file = "/Sleep_Sounds/FanNoise_20191122.wav";
+      if (x == "Thunderstorm") file = "/Sleep_Sounds/Thunderstorm_20210412.wav";
+      if (file.empty()) return;
       id(loop_sound).turn_on();
       id(player).make_call().set_command(media_player::MEDIA_PLAYER_COMMAND_REPEAT_ONE).perform();
-      id(player).make_call().set_media_url("hatch-library:///Rest_Sounds/wav/" + filename).perform();
+      id(player).make_call().set_media_url("hatch-library://" + file).perform();
 number:
 # The loudest the volume can be set, by anything: the buttons, an app, a favourite, a schedule, a phone's volume
 # through Spotify. 100 = no limit. Kept on the Hatch. Levels below it are unchanged.

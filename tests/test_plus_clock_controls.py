@@ -164,7 +164,8 @@ int main() {
       // The player asks it to stop like any other source.
       assert(events.size() == (initially_on ? 2 : 3));
       for (size_t i = 0; i + 1 < events.size(); ++i) assert(events[i] == "repeat_one");
-      assert(events.back().find("hatch-library:///Rest_Sounds/wav/") == 0);
+      // A file on the card, named from its top folder: the first twelve in one folder, the two added later in another.
+      assert(events.back().find("hatch-library:///Rest_Sounds/wav/") == 0 || events.back().find("hatch-library:///Sleep_Sounds/") == 0);
       assert(events.back().rfind(".wav") == events.back().size() - 4);
     }
     // The normal switch remains usable for custom playback or opting out afterward.

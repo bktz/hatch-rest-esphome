@@ -129,6 +129,25 @@ def test_the_night_light_is_the_firmwares_own_and_has_its_select_and_switch(exam
     assert "hatch_night_light" in example["external_components"][0]["components"]
 
 
+def test_home_assistants_sound_list_and_the_pages_name_the_same_files(example):
+    """Home Assistant's Stock Sound list, the file each choice plays and the page's own table of those names agree,
+    and the twelve first choices keep their places: the Hatch remembers a choice by its place in the list and a
+    favorite by its name, so a new sound goes to the end."""
+    import json
+    import re
+    select = entity(example, "select", id="stock_sound")
+    assert select["options"][0] == "None"
+    options = list(select["options"][1:])
+    assert options[:12] == ["Heartbeat", "Stream", "Pink Noise", "Dryer", "Ocean", "Wind", "Rain", "Birds", "Crickets",
+                            "Brahms", "Twinkle", "Rockabye"]
+    assert options[12:] == ["Fan", "Thunderstorm"]
+    plays = dict(re.findall(r'x == "([^"]+)"\) file = "([^"]+)"', lambdas(select["set_action"])))
+    catalog = json.loads((Path(__file__).resolve().parents[1] / "esphome/components/hatch_web/catalog.json").read_text())
+    assert list(plays) == options and catalog["sounds"] == options and catalog["stock"] == plays
+    on_card = {path for _, path in catalog["basics"]}
+    assert {plays["Fan"], plays["Thunderstorm"]} <= on_card
+
+
 # ---------- the controller ----------
 def test_the_controller_is_given_the_clock_and_the_sensors_it_publishes(example):
     ids = {key: value for key, value in example["hatch_plus"].items() if key.endswith("_id")}
