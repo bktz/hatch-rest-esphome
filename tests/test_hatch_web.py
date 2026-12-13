@@ -279,6 +279,8 @@ def test_the_page_turns_itself_off_after_starts_that_do_not_last(tmp_path):
     assert loop.index("this->start_over_at_ = 0;\n    App.safe_reboot();") < loop.index("if (this->off_) return;")
     assert loop.index("this->restart_at_ = 0;\n    App.safe_reboot();") < loop.index("if (this->off_) return;")
     assert loop.count("App.safe_reboot();") == 2
+    # A restart that was asked for is not a start that did not last: the count is cleared on the way down.
+    assert "void HatchWeb::on_safe_shutdown() { guard_restart_asked(rtc_boot_guard); }" in src
 
 
 def test_the_address_is_shown_once_the_hatch_is_on_the_wifi():

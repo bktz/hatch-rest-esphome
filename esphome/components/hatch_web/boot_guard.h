@@ -30,4 +30,8 @@ inline bool guard_begin(BootGuard &g, bool power_on) {
 }
 // It has stayed up: the next start counts from nothing again.
 inline void guard_survived(BootGuard &g) { guard_set(g, 0); }
+// A restart that was asked for (leaving travel mode or Bluetooth mode, the page's Restart, an update): the Hatch did
+// not fall over, so a start that ends this way is not one of the three, however short it was. Four changes of mode
+// inside a few minutes left the page off for a start otherwise. ESPHome's safe mode counts its starts the same way.
+inline void guard_restart_asked(BootGuard &g) { guard_set(g, 0); }
 }  // namespace esphome::hatch_web

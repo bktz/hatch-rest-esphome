@@ -173,8 +173,9 @@ Two sensors say what the Hatch is doing with them:
 ## If it ever keeps the Hatch from starting
 
 - When the Hatch has not stayed up for a minute three starts in a row, the next start leaves the page off
-  (`boot_guard.h`; the log says so). The Hatch can then take another firmware over the air. Unplugging and
-  replugging gives the page a fresh chance. Nets for a bad firmware: [release.md](release.md).
+  (`boot_guard.h`; the log says so). The Hatch can then take another firmware over the air. A restart that was
+  asked for (the page's Restart, an update, leaving travel mode or Bluetooth mode) is not such a start. Unplugging
+  and replugging gives the page a fresh chance. Nets for a bad firmware: [release.md](release.md).
 - ESPHome's unprotected firmware upload address (`/update`) is limited to an active ESPHome captive portal. The
   release image uses the Hatch's own set-up page and updates through ESPHome's authenticated native OTA.
 

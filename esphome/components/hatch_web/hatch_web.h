@@ -65,6 +65,7 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   void setup() override;
   void loop() override;
   void on_shutdown() override;
+  void on_safe_shutdown() override;   // a restart that was asked for is not a start that did not last (boot_guard.h)
   void dump_config() override;
   float get_setup_priority() const override { return setup_priority::LATE; }
 

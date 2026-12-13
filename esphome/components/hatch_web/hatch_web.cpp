@@ -231,6 +231,7 @@ void HatchWeb::say_(const char *name, bool by_button) {
 }
 // A restart inside a spoken line's few seconds (leaving travel mode or Bluetooth mode): the Hatch's own volume is
 // put back first, because the player keeps its volume through a restart.
+void HatchWeb::on_safe_shutdown() { guard_restart_asked(rtc_boot_guard); }
 void HatchWeb::on_shutdown() {
   if (this->volume_back_at_ == 0 || this->player_ == nullptr) return;
   this->volume_back_at_ = 0;
