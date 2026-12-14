@@ -103,8 +103,10 @@ await section('first look: an empty Hatch that does not know where it is', async
   await tap('.top [data-a="set"]'); await tap('[data-a="set"][data-v="about"]'); const ab = (await txt()).replace(/\n/g, ' '); await tap('.top [data-a="set"]');
   ok(/Network\s*home-wifi/.test(wf) && /192\.168\.1\.50/.test(wf) && /Plugged in · 87%/.test(ab) && /Firmware\s*2026\.10\.0 \(pretend\)/.test(ab), 'Wi-Fi shows the network and the address, About the power and the firmware', ab.slice(-400));
   await tap('[data-a="set"][data-v="lock"]');
-  await tap('[data-a="lock"]'); ok((await state()).lock === true && await p.locator('[data-a="lock"]').getAttribute('aria-checked') === 'true', 'the toddler lock switches');
-  await tap('[data-a="lock"]');
+  ok((await txt('.top h1')).trim() === 'Buttons' && /Child Lock\s*Buttons are\s*Unlocked\s*Locked/i.test(await txt()) && await p.locator('[data-a="lock"][data-v="0"].on').count() === 1, 'Buttons: Child Lock says what the buttons are, the lit side is the state');
+  await tap('[data-a="lock"][data-v="1"]'); ok((await state()).lock === true && await p.locator('[data-a="lock"][data-v="1"]').getAttribute('aria-pressed') === 'true', 'a tap on Locked locks');
+  await tap('[data-a="lock"][data-v="1"]'); ok((await state()).lock === true, 'a second tap on Locked changes nothing');
+  await tap('[data-a="lock"][data-v="0"]'); ok((await state()).lock === false && await p.locator('[data-a="lock"][data-v="0"].on').count() === 1, 'a tap on Unlocked unlocks');
   await tap('.top [data-a="set"]'); await tap('[data-a="set"][data-v="clock"]');
   await tap('[data-a="clock24"]');
   ok((await state()).local_controls.clock_24h === true && await p.locator('[data-a="clock24"]').getAttribute('aria-checked') === 'true', '24-hour time is a switch in Settings');
@@ -115,7 +117,9 @@ await section('first look: an empty Hatch that does not know where it is', async
   await tap('[data-a="controls"][data-v="clock"]'); await p.locator('select[data-k="clock-mode"]').selectOption('0'); await tap('[data-a="controls-save"]');
   await tap('.top [data-a="set"]'); await tap('[data-a="set"][data-v="lock"]');
   await tap('[data-a="controls"][data-v="child_lock"]');
-  ok((await txt('.top h1')).trim() === 'Child Lock' && await p.locator('select[data-k="child_lock-mode"]').count() === 1 && await p.locator('select[data-k="clock-mode"]').count() === 0, 'and Child Lock\'s rule by itself');
+  ok((await txt('.top h1')).trim() === 'Lock automatically' && await p.locator('[data-a="rule-mode"]').count() === 3 && await p.locator('select[data-k="clock-mode"]').count() === 0 && await p.locator('[data-a="rule-mode"][data-v="0"].on').count() === 1, 'and Child Lock\'s rule by itself: Never, At set times, While light or sound is on');
+  await tap('[data-a="rule-mode"][data-v="1"]');
+  ok(await p.locator('input[data-k="child_lock-start"]').inputValue() === '19:00' && await p.locator('input[data-k="child_lock-end"]').inputValue() === '07:00' && await p.locator('.day.sel').count() === 7, '"At set times" opens its times and days');
   await tap('[data-a="controls-cancel"]');
   await tap('.top [data-a="set"]'); ok(await p.locator('[data-a="set"]').count() >= 6 && (await txt('.top h1')).trim() === "Emma's Hatch", 'and the arrow goes back to the list');
   await tap('[data-a="set"][data-v="wifi"]');
@@ -494,7 +498,7 @@ await section('a sound on repeat: no 22-second bar going round; "on repeat" on i
   ok(await p.locator('.prog').count() === 1, 'music on repeat keeps its position in the track');
   await p.unroute('**/api/state'); await doOp({ op: 'stop' }); await doOp({ op: 'timer', minutes: 0 }).catch(() => {});
 });
-await section('Settings, Sound and buttons: spoken messages can be switched off and on; a Hatch without them shows no switch', async () => {
+await section('Settings, Sound: spoken messages can be switched off and on; a Hatch without them shows no switch', async () => {
   await tap('[data-a="tab"][data-v="more"]'); await tap('[data-a="set"][data-v="sound"]');
   const sw = p.locator('[data-a="spoken"]');
   ok(await sw.count() === 1 && (await state()).spoken === true && /Spoken messages\s*On/.test(await txt()), 'the switch is there and on');
@@ -507,21 +511,38 @@ await section('Settings, Sound and buttons: spoken messages can be switched off 
   ok(!(await p.locator('[data-a="spoken"]').count()) && /Wake-up alarms/.test(await txt()), 'a Hatch that has no spoken lines: no switch');
   await p.unroute('**/api/state'); await look(); await tap('[data-a="tab"][data-v="home"]');
 });
-await section('Settings, Sound and buttons: a button can be set to only tell Home Assistant; a Hatch without the choice shows none', async () => {
-  await tap('[data-a="tab"][data-v="more"]'); await tap('[data-a="set"][data-v="sound"]');
+await section('Settings, Buttons: locked by its rule and unlocked past it; Program buttons has two switches a button', async () => {
+  await tap('[data-a="tab"][data-v="more"]'); await tap('[data-a="set"][data-v="lock"]');
+  const s0 = await state(), now = s0.time.h * 60 + s0.time.m, c = s0.local_controls, rule = (start, end) => doOp({ op: 'local_controls', clock_24h: c.clock_24h, clock: c.clock, child_lock: { mode: 1, days: 127, start: (now + start) % 1440, end: (now + end) % 1440 } });
+  ok(/Lock automatically\s*Never/.test(await txt()) && !(await p.locator('.why').count()), 'no rule: "Never", and no line under the state');
+  await rule(120, 600); await look();
+  ok(/Automatic · locks at /.test(await txt('.why')) && /Every day · /.test(await txt()) && (await state()).lock === false, 'a window ahead: when it locks next');
+  await rule(1380, 480); await look();
+  let s = await state();
+  ok(s.lock === true && s.lock_by === 2 && s.local_controls.manual_lock === false && /Automatic · until /.test(await txt('.why.on')) && await p.locator('[data-a="lock"][data-v="1"].on').count() === 1, 'the window holds: Locked, automatic, until its end');
+  await tap('[data-a="set"][data-v="program"]');
+  ok((await txt('.top h1')).trim() === 'Program buttons' && (await p.locator('.bt small.on').allInnerTexts()).join('|') === 'Child Lock on|Child Lock on|Child Lock on' && /Night light\s*Light on · off/.test(await txt()), 'Program buttons while locked: the three rows the lock holds say so, the night light does not');
+  await tap('.top [data-a="set"]'); ok((await txt('.top h1')).trim() === 'Buttons', 'its arrow goes back to Buttons');
+  await tap('[data-a="lock"][data-v="0"]');
+  s = await state();
+  ok(s.lock === false && s.lock_by === 0 && s.local_controls.manual_lock === false && /Automatic · locks at /.test(await txt('.why')) && await p.locator('[data-a="lock"][data-v="0"].on').count() === 1, 'a tap on Unlocked lifts the rule\'s lock until the next window');
+  await doOp({ op: 'local_controls', clock_24h: c.clock_24h, clock: c.clock, child_lock: c.child_lock }); await look();
+  await tap('[data-a="set"][data-v="program"]');
   const rows = p.locator('[data-a="button"]');
-  ok(await rows.count() === 6 && /Only tell Home Assistant\s*Top/.test(await txt()) && /Brightness down/.test(await txt()), 'one switch a button, the top first');
-  ok(Object.values((await state()).buttons).every((x) => x === false) && !(await p.locator('[data-a="button"].on').count()), 'all off to begin with');
-  await tap('[data-a="button"][data-v="touch"]');
-  ok((await state()).buttons.touch === true && (await state()).buttons.volume_up === false, 'one tap: the top only tells, on the Hatch');
-  ok(await p.locator('[data-a="button"][data-v="touch"].on').count() === 1 && await p.locator('[data-a="button"].on').count() === 1, 'and on the page, that switch alone');
-  await tap('[data-a="button"][data-v="night_light"]'); await tap('[data-a="button"][data-v="touch"]');
-  const b = (await state()).buttons;
-  ok(b.touch === false && b.night_light === true, 'each button by itself');
-  await tap('[data-a="button"][data-v="night_light"]');
+  ok(await rows.count() === 8 && /Control\s*Hatch\s*Sent to Home\s*Assistant\s*Top ring\s*Next favorite/.test(await txt()) && /Volume\s*Up · down\s*Brightness\s*Up · down\s*Night light/.test(await txt()), 'four rows, two switches each, under their headings');
+  ok(await p.locator('[data-a="button"].on').count() === 8 && Object.values((await state()).buttons).every((x) => x.act && x.tell), 'all on to begin with');
+  await tap('[data-a="button"][data-v="touch"][data-f="act"]');
+  let b = (await state()).buttons;
+  ok(b.touch.act === false && b.touch.tell === true && b.volume_up.act === true && await p.locator('[data-a="button"].on').count() === 7, 'Control Hatch off for the top ring: that switch alone, on the Hatch and on the page');
+  await tap('[data-a="button"][data-v="volume"][data-f="tell"]');
+  b = (await state()).buttons;
+  ok(b.volume_up.tell === false && b.volume_down.tell === false && b.volume_up.act === true && b.brightness_up.tell === true, 'Volume is both of its buttons');
+  await tap('[data-a="button"][data-v="volume"][data-f="tell"]'); await tap('[data-a="button"][data-v="touch"][data-f="act"]');
+  ok(Object.values((await state()).buttons).every((x) => x.act && x.tell), 'and back');
+  ok(/Night light button\s*Saves the light as it is now/.test(await txt()), 'the night light button\'s Save is here');
   await p.route('**/api/state', async (r) => { const res = await r.fetch(); const j = await res.json(); delete j.buttons; await r.fulfill({ response: res, json: j }); });
   await look();
-  ok(!(await p.locator('[data-a="button"]').count()) && !/Only tell Home Assistant/.test(await txt()) && /Night-light button/.test(await txt()), 'a Hatch without the choice: no such rows');
+  ok(!(await p.locator('[data-a="button"]').count()) && !/Control\s*Hatch/.test(await txt()) && /Night light button/.test(await txt()), 'a Hatch without the choice: no table, the Save stays');
   await p.unroute('**/api/state'); await look(); await tap('[data-a="tab"][data-v="home"]');
 });
 await section('the battery in the top row: a bolt whenever the Hatch has power, full or not; none on battery', async () => {
@@ -575,7 +596,7 @@ await section('favorites and schedules made in the Hatch app: read from the card
   await ctx.route('**/api/stock', (r) => r.fulfill({ status: 200, contentType: 'application/octet-stream', body: Buffer.from(file) }));
   await p.reload({ waitUntil: 'networkidle' });
   await tap('[data-a="tab"][data-v="more"]'); await tap('[data-a="set"][data-v="sound"]');
-  ok(/Hatch app favorites\s*Not read yet/.test(await txt()), 'Settings > Sound and buttons offers them, not read yet');
+  ok(/Hatch app favorites\s*Not read yet/.test(await txt()), 'Settings > Sound offers them, not read yet');
   await tap('[data-a="stock-read"]');
   await p.locator('[data-a="stock-sched"]').waitFor();
   ok(/1 found, 1 schedule/.test(await txt()) && /6:15 AM · Mon to Fri · 30 min/.test(await txt()), 'read: one favorite and one schedule, the schedule with its time, days and length', (await txt()).split('Hatch app favorites')[1].replace(/\n+/g, ' | ').slice(0, 200));

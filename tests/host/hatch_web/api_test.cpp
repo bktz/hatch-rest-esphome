@@ -62,6 +62,18 @@ int main() {
     r.dev.time_valid = false;
     assert(r.get("/api/state")["lock"] == false);
     assert(r.ok(R"({"op":"lock","on":true})") && r.get("/api/state")["lock"] == true);
+    assert(r.ok(R"({"op":"lock","on":false})"));
+    // Locked by its rule, and someone unlocks: unlocked until that window is over; the next one locks again.
+    r.dev.time_valid = true;
+    assert(r.get("/api/state")["lock"] == true && r.get("/api/state")["lock_by"] == 2);
+    assert(r.ok(R"({"op":"lock","on":false})") && r.get("/api/state")["lock"] == false && r.get("/api/state")["lock_by"] == 0);
+    assert(r.get("/api/state")["local_controls"]["manual_lock"] == false);
+    r.dev.hour = 6;
+    assert(r.get("/api/state")["lock"] == false);
+    r.dev.dow = 6; r.dev.hour = 23;
+    assert(r.get("/api/state")["lock"] == true && r.get("/api/state")["lock_by"] == 2);
+    r.dev.dow = 7; r.dev.hour = 5; r.dev.time_valid = false;
+    assert(r.ok(R"({"op":"lock","on":true})") && r.get("/api/state")["lock"] == true && r.get("/api/state")["lock_by"] == 0);
     assert(r.refused(R"({"op":"local_controls","clock_24h":false,"clock":{"mode":0,"days":127,"start":0,"end":0},"child_lock":{"mode":1,"days":32,"start":360,"end":360}})", 400));
     assert(r.get("/api/state")["local_controls"]["clock_24h"] == true);
   }
@@ -149,17 +161,40 @@ int main() {
       assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"spoken"})", false}).status == 400 && fw.dev.spoken_now == 1);
       assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"spoken","on":false})", false}).status == 200 && fw.dev.spoken_now == 0);
       assert(fw.api.handle(Request{false, "/api/state", "", "", false}).body.find("\"spoken\":false") != std::string::npos);
-      // The buttons that only tell Home Assistant: not there where the Hatch gives no choice; else one by one.
+      // What each button is set to: not there where the Hatch gives no choice; else two settings a button.
       assert(fw.api.handle(Request{false, "/api/state", "", "", false}).body.find("\"buttons\"") == std::string::npos);
-      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"touch","only":true})", false}).status == 403);
-      fw.dev.buttons_offered = 0x0b;   // the top, volume up, the night light
-      assert(fw.api.handle(Request{false, "/api/state", "", "", false}).body.find(R"("buttons":{"touch":false,"volume_up":false,"night_light":false})") != std::string::npos);
-      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"touch"})", false}).status == 400);
-      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"volume_down","only":true})", false}).status == 400);
-      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"bottom","only":true})", false}).status == 400 && fw.dev.buttons_only == 0);
-      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"night_light","only":true})", false}).status == 200 && fw.dev.buttons_only == 8);
-      assert(fw.api.handle(Request{false, "/api/state", "", "", false}).body.find(R"("buttons":{"touch":false,"volume_up":false,"night_light":true})") != std::string::npos);
-      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"night_light","only":false})", false}).status == 200 && fw.dev.buttons_only == 0);
+      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"touch","act":false})", false}).status == 403);
+      fw.dev.buttons_offered = 0x0f;   // the top, both volume buttons, the night light
+      const auto buttons_are = [&](const char *text) { return fw.api.handle(Request{false, "/api/state", "", "", false}).body.find(text) != std::string::npos; };
+      const auto button = [&](const char *body) { return fw.api.handle(Request{true, "/api/do", "", body, false}).status; };
+      assert(buttons_are(R"("buttons":{"touch":{"act":true,"tell":true},"volume_up":{"act":true,"tell":true},"volume_down":{"act":true,"tell":true},"night_light":{"act":true,"tell":true}})"));
+      assert(button(R"({"op":"button","name":"touch"})") == 400 && button(R"({"op":"button","act":false})") == 400);
+      assert(button(R"({"op":"button","name":"touch","act":"no"})") == 400 && button(R"({"op":"button","name":"touch","act":false,"tell":1})") == 400);
+      assert(button(R"({"op":"button","name":"brightness_up","act":false})") == 400 && button(R"({"op":"button","name":"brightness","act":false})") == 400);
+      assert(button(R"({"op":"button","name":"bottom","act":false})") == 400 && fw.dev.jobs.no_act == 0 && fw.dev.jobs.no_tell == 0);
+      assert(button(R"({"op":"button","name":"night_light","act":false})") == 200 && fw.dev.jobs.no_act == 8 && fw.dev.jobs.no_tell == 0);
+      assert(button(R"({"op":"button","name":"touch","tell":false})") == 200 && fw.dev.jobs.no_act == 8 && fw.dev.jobs.no_tell == 1);
+      assert(buttons_are(R"("touch":{"act":true,"tell":false})") && buttons_are(R"("night_light":{"act":false,"tell":true})"));
+      // "volume" names both buttons of the pair; one request can set both settings.
+      assert(button(R"({"op":"button","name":"volume","act":false,"tell":false})") == 200 && fw.dev.jobs.no_act == 14 && fw.dev.jobs.no_tell == 7);
+      assert(button(R"({"op":"button","name":"volume_up","act":true})") == 200 && fw.dev.jobs.no_act == 12 && fw.dev.jobs.no_tell == 7);
+      assert(button(R"({"op":"button","name":"volume","act":true,"tell":true})") == 200 && button(R"({"op":"button","name":"night_light","act":true})") == 200);
+      assert(button(R"({"op":"button","name":"touch","tell":true})") == 200 && fw.dev.jobs.no_act == 0 && fw.dev.jobs.no_tell == 0);
+      // Home Assistant's card reads the lock and the buttons with one request of its own (it sees no state).
+      {
+        assert(button(R"({"op":"button","name":"touch","tell":false})") == 200);
+        JsonDocument reply;
+        fw.api.ha_request(R"({"op":"controls"})", reply.to<JsonObject>());
+        const std::string told = reply["body"] | "";
+        assert(reply["status"] == 200 && told.find(R"("touch":{"act":true,"tell":false})") != std::string::npos);
+        assert(told.find("\"lock\":") != std::string::npos && told.find("\"lock_by\":") != std::string::npos);
+        assert(told.find("\"child_lock\":") != std::string::npos && told.find("\"manual_lock\":") != std::string::npos);
+        assert(told.find("\"time\":{\"valid\":") != std::string::npos && told.find("\"wifi\"") == std::string::npos);
+        assert(button(R"({"op":"button","name":"touch","tell":true})") == 200);
+      }
+      fw.dev.fail_save = true;
+      assert(button(R"({"op":"button","name":"touch","tell":false})") == 500 && fw.dev.jobs.no_tell == 0);
+      fw.dev.fail_save = false;
       assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"spoken","on":true})", false}).status == 200 && fw.dev.spoken_now == 1);
       // Where the page needs no password, the set-up goes without one; never from the home network.
       Rig open;

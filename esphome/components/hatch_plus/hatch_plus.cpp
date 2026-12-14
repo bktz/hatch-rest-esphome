@@ -122,7 +122,8 @@ void HatchPlus::setup() {
   ButtonJobs jobs;
   if (button_jobs_preference_.load(&jobs) && valid_button_jobs(jobs)) {
     button_jobs_ = jobs;
-    for (int i = 0; i < BUTTON_JOB_COUNT; i++) input_.set_only_tell(BUTTON_JOB_NAMES[i], (jobs.only_tell >> i) & 1u);
+    for (int i = 0; i < BUTTON_JOB_COUNT; i++)
+      input_.set_job(BUTTON_JOB_NAMES[i], !((jobs.no_act >> i) & 1u), !((jobs.no_tell >> i) & 1u));
   }
 #ifdef USE_ESP32
   if (resume_uri_ && resume_ == nullptr) {
@@ -395,44 +396,54 @@ void HatchPlus::note_(const char *who, const char *fmt, ...) {
   va_end(args);
 }
 std::vector<RecentEvent> HatchPlus::recent() const { return recent_.newest_first(); }
-void HatchPlus::set_child_lock(bool locked) {
-  manual_child_lock_ = locked;
-  input_.set_locked((runner_.slot() >= 0 && runner_.plan().child_lock) ||
-                    local_child_lock(local_settings_.lock, local_day_, local_minute_, routine_on_(), locked));
+uint8_t HatchPlus::child_lock_causes(uint8_t *lifted) const {
+  if (lifted != nullptr) *lifted = child_lock_.lifted;
+  return local_lock_causes(local_settings_.lock, local_day_, local_minute_, routine_on_(),
+                           runner_.slot() >= 0 && runner_.plan().child_lock);
 }
+// Someone locks or unlocks (the page, Home Assistant's switch). Unlocking while the lock is on by itself lifts what
+// holds it until that is over (ChildLock).
+void HatchPlus::set_child_lock(bool locked) {
+  child_lock_.ask(locked, this->child_lock_causes(), input_.locked());
+  this->apply_child_lock_();
+}
+// The lock as it follows from what is asked and what holds now: after every change of time, rule or routine.
+void HatchPlus::apply_child_lock_() { input_.set_locked(child_lock_.on(this->child_lock_causes())); }
 
-uint32_t HatchPlus::buttons_only_tell(uint32_t *offered) const {
+ButtonJobs HatchPlus::button_jobs(uint32_t *offered) const {
   if (offered != nullptr) {
     *offered = 0;
-    // Without a way to know that Home Assistant is there, the choice is not offered at all.
-    if (listening_) for (const auto &button : input_.buttons())
+    for (const auto &button : input_.buttons())
       for (int i = 0; i < BUTTON_JOB_COUNT; i++)
         if (button.name == BUTTON_JOB_NAMES[i] && (button.own_tap != "none" || button.own_hold != "none")) *offered |= 1u << i;
   }
-  return button_jobs_.only_tell;
+  return button_jobs_;
 }
-bool HatchPlus::set_button_only_tell(const std::string &button, bool on) {
+bool HatchPlus::set_button_jobs(uint32_t buttons, int acts, int tells) {
   uint32_t offered = 0;
-  this->buttons_only_tell(&offered);
-  for (int i = 0; i < BUTTON_JOB_COUNT; i++) {
-    if (button != BUTTON_JOB_NAMES[i] || !(offered & (1u << i))) continue;
-    ButtonJobs jobs = button_jobs_;
-    jobs.only_tell = on ? (jobs.only_tell | (1u << i)) : (jobs.only_tell & ~(1u << i));
-    if (jobs.only_tell != button_jobs_.only_tell && (!button_jobs_preference_.save(&jobs) || !global_preferences->sync()))
-      return false;
-    button_jobs_ = jobs;
-    input_.set_only_tell(button, on);
-    return true;
-  }
-  return false;
+  this->button_jobs(&offered);
+  buttons &= offered;
+  if (buttons == 0) return false;
+  ButtonJobs jobs = button_jobs_;
+  if (acts >= 0) jobs.no_act = acts ? (jobs.no_act & ~buttons) : (jobs.no_act | buttons);
+  if (tells >= 0) jobs.no_tell = tells ? (jobs.no_tell & ~buttons) : (jobs.no_tell | buttons);
+  if ((jobs.no_act != button_jobs_.no_act || jobs.no_tell != button_jobs_.no_tell) &&
+      (!button_jobs_preference_.save(&jobs) || !global_preferences->sync())) return false;
+  button_jobs_ = jobs;
+  for (int i = 0; i < BUTTON_JOB_COUNT; i++)
+    if (buttons & (1u << i)) input_.set_job(BUTTON_JOB_NAMES[i], !((jobs.no_act >> i) & 1u), !((jobs.no_tell >> i) & 1u));
+  return true;
 }
 
 bool HatchPlus::set_local_settings(const LocalSettings &settings) {
   if (!valid_local_settings(settings)) return false;
   if (!local_settings_preference_.save(&settings) || !global_preferences->sync()) return false;
+  // A new rule for the lock is a new statement: nothing unlocked under the old one stands against it.
+  const LocalRule &was = local_settings_.lock, &is = settings.lock;
+  if (was.mode != is.mode || was.days != is.days || was.start != is.start || was.end != is.end) child_lock_.lifted &= LOCK_BY_ROUTINE;
   local_settings_ = settings;
   clock_policy_dirty_ = true;
-  set_child_lock(manual_child_lock_);
+  this->apply_child_lock_();
   return true;
 }
 
@@ -440,7 +451,7 @@ bool HatchPlus::refresh_local_settings(int day, int minute) {
   local_day_ = day;
   local_minute_ = minute;
   scheduler_.set_local_time(day, minute);
-  set_child_lock(manual_child_lock_);
+  this->apply_child_lock_();
   const bool visible = clock_held_ || show_local_clock(local_settings_.clock, day, minute, routine_on_());
   const bool changed = visible != clock_policy_visible_ || clock_policy_dirty_;
   clock_policy_visible_ = visible;

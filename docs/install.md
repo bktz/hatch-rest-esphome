@@ -12,7 +12,7 @@ both models. You start the installer; its page then guides you.
   update it, then come back.
 
 The sounds on the Hatch stay. The favorites and the schedules made in Hatch's app can be brought over afterwards
-(Settings, Sound and buttons, Hatch app favorites).
+(Settings, Sound, Hatch app favorites).
 
 ## 1. Start the installer
 

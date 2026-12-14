@@ -19,7 +19,7 @@ Guide to `esphome/hatch-plus-example.yaml`, the config the release image is buil
 ## Buttons and blueprint
 
 Each of the seven buttons emits `esphome.hatch_button` with `device`, `button` and `gesture` (`tap`, `hold`,
-`double`, `triple`). `device` is the Hatch's own name: with the release image `hatch-1a2b3c` (before 2026.12.65 every
+`double`, `triple`). `device` is the Hatch's own name: with the release image `hatch-1a2b3c` (before 2026.12.66 every
 Hatch on the release image sent `hatch`). Native tap/hold actions stay active.
 
 Step buttons are those whose native `tap` is `volume_up`, `volume_down`, `brightness_up` or `brightness_down`.
@@ -33,12 +33,13 @@ Step buttons are those whose native `tap` is `volume_up`, `volume_down`, `bright
 
 Explicit hold actions are release-only. Scene holds: [below](#on-device-scene-buttons).
 
-A button can be set to only tell Home Assistant (the Hatch's page: Settings, Sound and buttons; request
-`{"op":"button","name":"touch","only":true}`; state `buttons`): its native actions are left out and every gesture
-of it is emitted, `double` and `triple` included, while the `connected_id` binary sensor of `hatch_plus` is on (a
-`status` sensor: Home Assistant is connected). While it is off the button keeps its native actions. The names are
-`touch`, `volume_up`, `volume_down`, `night_light`, `brightness_up`, `brightness_down`; the choice is kept through a
-restart. Child Lock covers such a button as any other.
+Each button has two settings (the Hatch's page: Settings, Buttons, Program buttons; request
+`{"op":"button","name":"touch","act":false,"tell":true}`; state `buttons`). `act` off: its native actions are left
+out and every gesture of it is emitted, `double` and `triple` included. `tell` off: none of its gestures is
+emitted. Both off: the button does nothing. Neither depends on Home Assistant being connected. The names are
+`touch`, `volume_up`, `volume_down`, `night_light`, `brightness_up`, `brightness_down` (`volume` and `brightness`
+in a request name both of a pair); the settings are kept through a restart. Child Lock covers such a button as any
+other.
 
 Blueprint: import `blueprints/automation/hatch-rest-plus-2/buttons.yaml` (**Hatch Rest+ 2 buttons**).
 

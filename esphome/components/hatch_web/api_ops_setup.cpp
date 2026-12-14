@@ -147,20 +147,26 @@ Reply Api::op_spoken_(const Ask &ask) {
   dev_.set_spoken(doc["on"].as<bool>());
   return ok();
 }
-// A button that only tells Home Assistant: {"op":"button","name":"touch","only":true}.
+// What a button is set to: {"op":"button","name":"touch","act":false} and / or "tell":true. `act`: the button
+// changes the Hatch; `tell`: its taps and holds are sent on. "volume" and "brightness" name both buttons of the pair.
 Reply Api::op_button_(const Ask &ask) {
   using namespace internal;
   JsonDocument &doc = ask.doc;
   uint32_t offered = 0;
-  dev_.buttons_only_tell(&offered);
+  dev_.button_jobs(&offered);
   if (offered == 0) return fail("This Hatch has no choice for its buttons", 403);
-  if (!doc["name"].is<const char *>() || !doc["only"].is<bool>()) return fail("Choose a button and what it does");
+  const bool act = doc["act"].is<bool>(), tell = doc["tell"].is<bool>();
+  if (!doc["name"].is<const char *>() || (!act && !tell) || (!act && !doc["act"].isNull()) || (!tell && !doc["tell"].isNull()))
+    return fail("Choose a button and what it does");
   const std::string name = doc["name"].as<const char *>();
-  bool known = false;
-  for (int i = 0; i < hatch_plus::BUTTON_JOB_COUNT; i++)
-    if (name == hatch_plus::BUTTON_JOB_NAMES[i] && (offered & (1u << i))) known = true;
-  if (!known) return fail("This Hatch has no such button");
-  return dev_.set_button_only_tell(name, doc["only"].as<bool>()) ? ok() : fail("The Hatch could not save that", 500);
+  uint32_t buttons = 0;
+  for (int i = 0; i < hatch_plus::BUTTON_JOB_COUNT; i++) {
+    const std::string button = hatch_plus::BUTTON_JOB_NAMES[i];
+    if (name == button || name + "_up" == button || name + "_down" == button) buttons |= 1u << i;
+  }
+  if ((buttons & offered) == 0) return fail("This Hatch has no such button");
+  return dev_.set_button_jobs(buttons & offered, act ? doc["act"].as<bool>() : -1, tell ? doc["tell"].as<bool>() : -1)
+             ? ok() : fail("The Hatch could not save that", 500);
 }
 Reply Api::op_loudest_(const Ask &ask) {
   using namespace internal;

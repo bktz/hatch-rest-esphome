@@ -94,6 +94,7 @@ class Api {
   // What the page reads (api_state.cpp).
   Reply about_(const access::Where &where);
   Reply state_(const access::Where &where);
+  void controls_(JsonDocument &doc);
   Reply items_();
   Reply recent_();
   Reply stock_();
@@ -173,6 +174,7 @@ class Api {
   Reply op_address_(const Ask &ask);
   Reply op_restart_(const Ask &ask);
   Reply op_about_(const Ask &ask);
+  Reply op_controls_(const Ask &ask);
   Reply op_update_check_(const Ask &ask);
   Reply op_update_address_(const Ask &ask);
   Reply op_update_auto_(const Ask &ask);

@@ -102,9 +102,9 @@ void Input::finish_clicks_(Button &button) {
   button.clicks = 0;
   if (clicks == 0) return;
   // Classify before acting: a double/triple must never advance native favorites.
-  // (A button that only tells asks nothing of the Hatch: not even that a hand was at it.)
+  // (A button that does not control the Hatch asks nothing of it: not even that a hand was at it.)
   if (clicks == 1 && !button.quiet) this->action_(button.tap);
-  host_.input_gesture(button.name, clicks == 1 ? "tap" : clicks == 2 ? "double" : "triple");
+  this->tell_(button, clicks == 1 ? "tap" : clicks == 2 ? "double" : "triple");
 }
 void Input::taps_loop() {
   // The favourite the taps on the top have reached starts now: half a second has passed since the last tap.
@@ -180,23 +180,24 @@ void Input::buttons_loop() {
     this->action_(button.tap);
   }
 }
-// What a button does for the gesture that begins: its own job, or nothing but the telling. Decided at the first
-// press of a gesture and kept to its end, so that a double tap is not half one and half the other.
+// What a button does for the gesture that begins: its own job or not, told or not. Decided at the first press of a
+// gesture and kept to its end, so that a double tap is not half one and half the other.
 void Input::settle_job_(Button &button) {
-  button.quiet = button.only_tell && host_.input_listening();
+  button.quiet = !button.acts;
+  button.mute = !button.tells;
   button.tap = button.quiet ? "none" : button.own_tap;
   button.hold = button.quiet ? "none" : button.own_hold;
 }
-bool Input::set_only_tell(const std::string &name, bool on) {
+void Input::tell_(const Button &button, const char *gesture) {
+  if (!button.mute) host_.input_gesture(button.name, gesture);
+}
+bool Input::set_job(const std::string &name, bool acts, bool tells) {
   for (auto &button : buttons_) {
     if (button.name != name) continue;
-    button.only_tell = on;
+    button.acts = acts;
+    button.tells = tells;
     return true;
   }
-  return false;
-}
-bool Input::only_tell(const std::string &name) const {
-  for (const auto &button : buttons_) if (button.name == name) return button.only_tell;
   return false;
 }
 void Input::button_event(const std::string &name, bool pressed) {
@@ -207,7 +208,8 @@ void Input::button_event(const std::string &name, bool pressed) {
     // The lock. On the original it does not cover the night-light button, and a locked top shows " Loc". Only that
     // button's tap is free: what a hold on it is given here (saving and deleting favourites) stays locked.
     const bool lock_on = this->lock_on_();
-    // (The lock goes by the button, not by what it does now: a night-light button that only tells stays free.)
+    // (The lock goes by the button, not by what it does now: a night-light button that does not control the Hatch
+    // stays free, and is still told.)
     const bool locked = lock_on && !(stock_ && button.own_tap == "night_light");
     if (locked) {
       if (stock_ && !pressed && button.pressed && button.own_tap == "next") host_.input_show(" Loc");
@@ -241,7 +243,7 @@ void Input::button_event(const std::string &name, bool pressed) {
     if (ramps) {
       // Its step was made at the press and its ramp, if any, in buttons_loop(): the release only says which it was.
       button.pressed = false;
-      host_.input_gesture(button.name, button.repeating ? "hold" : "tap");
+      this->tell_(button, button.repeating ? "hold" : "tap");
       button.repeating = false;
       return;
     }
@@ -263,7 +265,7 @@ void Input::button_event(const std::string &name, bool pressed) {
       if (button.scene_hold) {
         if (host_.input_scenes_ready()) this->finish_scene_hold_(button, duration);
       } else if (!button.repeating && !button.quiet) this->action_(button.hold);
-      host_.input_gesture(button.name, "hold");
+      this->tell_(button, "hold");
     } else {
       button.pressed = false;
       button.released_at = now;

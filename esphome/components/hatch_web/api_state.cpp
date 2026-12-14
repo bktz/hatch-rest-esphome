@@ -38,6 +38,44 @@ Reply Api::about_(const access::Where &where) {
     if (sd_cache::audio_ext::storable(kind)) types.add(sd_cache::audio_ext::ending(kind));
   return internal::json(doc);
 }
+// The lock, what holds it, the rules and what each button is set to: part of the state, and by itself what
+// Home Assistant's card asks for ({"op":"controls"}: it has no other look at the state).
+void Api::controls_(JsonDocument &doc) {
+  doc["lock"] = dev_.locked();
+  // What holds the lock by itself now, less what someone has unlocked past: 1 a routine, 2 the rule's time window,
+  // 4 the rule's "while light or sound is on".
+  uint8_t lifted = 0;
+  const uint8_t causes = dev_.lock_causes(&lifted);
+  doc["lock_by"] = causes & ~lifted;
+  const auto settings = dev_.local_settings();
+  auto controls = doc["local_controls"].to<JsonObject>();
+  controls["clock_24h"] = settings.clock_24h != 0;
+  controls["alarms_enabled"] = settings.alarms_enabled != 0;
+  controls["manual_lock"] = dev_.manual_lock();
+  internal::write_local_rule(controls["clock"].to<JsonObject>(), settings.clock);
+  internal::write_local_rule(controls["child_lock"].to<JsonObject>(), settings.lock);
+  uint32_t offered = 0;
+  if (const auto jobs = dev_.button_jobs(&offered); offered != 0) {
+    auto buttons = doc["buttons"].to<JsonObject>();
+    for (int i = 0; i < hatch_plus::BUTTON_JOB_COUNT; i++) {
+      if (!(offered & (1u << i))) continue;
+      auto button = buttons[hatch_plus::BUTTON_JOB_NAMES[i]].to<JsonObject>();
+      button["act"] = (jobs.no_act & (1u << i)) == 0;
+      button["tell"] = (jobs.no_tell & (1u << i)) == 0;
+    }
+  }
+}
+Reply Api::op_controls_(const Ask &) {
+  JsonDocument doc;
+  const auto t = dev_.time();
+  auto time = doc["time"].to<JsonObject>();
+  time["valid"] = t.valid;
+  time["h"] = t.hour;
+  time["m"] = t.minute;
+  time["dow"] = t.day_of_week;
+  controls_(doc);
+  return internal::json(doc);
+}
 Reply Api::state_(const access::Where &where) {
   using internal::pct;
   const bool setup = where.on_ap;
@@ -127,14 +165,7 @@ Reply Api::state_(const access::Where &where) {
   clock["held"] = k.held;
   clock["b"] = pct(k.brightness);
   if (k.has_text) clock["text"] = k.text;
-  doc["lock"] = dev_.locked();
-  const auto settings = dev_.local_settings();
-  auto controls = doc["local_controls"].to<JsonObject>();
-  controls["clock_24h"] = settings.clock_24h != 0;
-  controls["alarms_enabled"] = settings.alarms_enabled != 0;
-  controls["manual_lock"] = dev_.manual_lock();
-  internal::write_local_rule(controls["clock"].to<JsonObject>(), settings.clock);
-  internal::write_local_rule(controls["child_lock"].to<JsonObject>(), settings.lock);
+  controls_(doc);
   doc["fav"] = dev_.favorite();
   doc["step"] = dev_.routine_step();
   doc["snooze_minutes"] = dev_.snooze_minutes();
@@ -142,12 +173,6 @@ Reply Api::state_(const access::Where &where) {
   doc["off_in"] = (dev_.off_in_ms() + 999) / 1000;
   doc["loudest"] = dev_.loudest();
   if (const int spoken = dev_.spoken(); spoken >= 0) doc["spoken"] = spoken != 0;
-  uint32_t offered = 0;
-  if (const uint32_t only = dev_.buttons_only_tell(&offered); offered != 0) {
-    auto buttons = doc["buttons"].to<JsonObject>();
-    for (int i = 0; i < hatch_plus::BUTTON_JOB_COUNT; i++)
-      if (offered & (1u << i)) buttons[hatch_plus::BUTTON_JOB_NAMES[i]] = (only & (1u << i)) != 0;
-  }
   const auto hl = dev_.health();
   auto health = doc["health"].to<JsonObject>();
   health["card"] = hl.card_problem;

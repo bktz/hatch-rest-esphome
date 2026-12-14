@@ -255,7 +255,7 @@ void HatchPlus::restore_routine_(const ResumeRecord &r) {
     if (valid_schedule_index(note.schedule) && schedules_.entries[note.schedule].used &&
         schedules_.entries[note.schedule].slot == slot) scheduler_.set_active_schedule(note.schedule);
     if (r.playing && note.position_ms > 0 && resume_uri_ && resume_seek_) runner_.seek_when_playing(note.position_ms, millis() + 5000u);
-    set_child_lock(manual_child_lock_);
+    this->apply_child_lock_();
     auto retry = note;
     retry.base_check = resume_->check;
     retry.check = routine_resume_check(retry);

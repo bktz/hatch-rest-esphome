@@ -163,6 +163,7 @@ const Api::Op *Api::find_op_(const std::string &name) {
       {"address", 0, &Api::op_address_, nullptr},
       {"restart", 0, &Api::op_restart_, nullptr},
       {"about", 0, &Api::op_about_, nullptr},
+      {"controls", 0, &Api::op_controls_, nullptr},
       {"update_check", HOME_ONLY, &Api::op_update_check_, nullptr},
       {"update_address", HOME_ONLY, &Api::op_update_address_, nullptr},
       {"update_auto", HOME_ONLY, &Api::op_update_auto_, nullptr},

@@ -94,10 +94,14 @@ async function click(ev) {
   else if (a === "l-fx" && FX[v]) light(S.s.light.on && fx(S.s.light) === v ? { on: true, effect: "none", rainbow: false } : { on: true, effect: v });
   else if (a === "showclock") act("clock", { show: !S.s.clock.show }, false, pathGuess("clock.show", !S.s.clock.show));
   else if (a === "clockauto") { const follow = v == null ? !S.s.clock.follow : v === "1"; if (follow !== !!S.s.clock.follow) act("clock", follow ? { follow: true } : { b: S.s.clock.b }, false, pathGuess("clock.follow", follow)); }
-  else if (a === "lock") act("lock", { on: !S.s.local_controls.manual_lock }, false, pathGuess("local_controls.manual_lock", !S.s.local_controls.manual_lock));
+  else if (a === "lock") { const on = v === "1"; if (on !== !!S.s.lock) act("lock", { on }, false, pathGuess("lock", on)); }
   else if (a === "alarms") act("alarms", { on: !S.s.local_controls.alarms_enabled }, false, pathGuess("local_controls.alarms_enabled", !S.s.local_controls.alarms_enabled));
   else if (a === "spoken") act("spoken", { on: !S.s.spoken }, false, pathGuess("spoken", !S.s.spoken));
-  else if (a === "button" && S.s.buttons && v in S.s.buttons) act("button", { name: v, only: !S.s.buttons[v] }, false, pathGuess("buttons." + v, !S.s.buttons[v]));
+  else if (a === "button") {
+    // One switch of Program buttons: "volume" and "brightness" are both buttons of the pair.
+    const f = el.dataset.f, names = [v, v + "_up", v + "_down"].filter((n) => S.s.buttons && S.s.buttons[n]), on = !names.every((n) => S.s.buttons[n][f]);
+    if (names.length) act("button", { name: v, [f]: on }, false, both(...names.map((n) => pathGuess(`buttons.${n}.${f}`, on))));
+  }
   else if (a === "controls") {
     const { clock_24h, clock, child_lock } = S.s.local_controls;
     S.controls = { clock_24h, clock: { ...clock }, child_lock: { ...child_lock }, only: v === "child_lock" ? v : "clock" };
@@ -117,6 +121,7 @@ async function click(ev) {
     if (await act("local_controls", rules)) { S.controls = null; say("Saved"); }
   }
   else if (a === "rule-day") S.controls[el.dataset.rule].days ^= 1 << Number(v);
+  else if (a === "rule-mode") { const r = S.controls.child_lock; r.mode = Number(v); if (r.mode === 1 && r.start === r.end) { r.start = 19 * 60; r.end = 7 * 60; } }
   else if (a === "night") { if (await act("night", {})) say("The night-light button now turns on this light"); }
   else if (a === "address") { if (await act("address", {})) say("Look at the Hatch's clock"); }
   else if (a === "zonehere") { const z = browserZone(); if (z && await act("zone", zoneBody(z))) say("Timezone set"); }

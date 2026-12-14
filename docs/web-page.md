@@ -22,7 +22,7 @@ Hatch's IP address, its name, `<name>.local`, or a name a home router gives it (
 | **Home** | the touch ring: add, change, reorder and remove its items |
 | **Schedule** | wake-ups and bedtimes: time, days, what plays, how long. Each can be switched off |
 | **Play** | any sound on the card (with search), My recordings, volume, pause, track position; the light's color, brightness and effect; the clock's brightness |
-| **Settings** | device name, timezone, 12- or 24-hour clock, clock visibility, Child Lock, the night-light button's light, travel mode, firmware, Wi-Fi and power |
+| **Settings** | device name, timezone, 12- or 24-hour clock, clock visibility, Child Lock, what each button does, the night light button's light, travel mode, firmware, Wi-Fi and power |
 
 The top row of every screen says what is on now (tap it for the light and sound), with a timer (15 to 120 minutes)
 and a power button that turns everything off while something is on. On a Rest+ it shows the battery level, green
@@ -39,6 +39,20 @@ http page.
 
 Clock visibility and Child Lock can follow local time windows or light and sound activity. A window that crosses
 midnight uses the day it starts.
+
+Settings, Buttons holds Child Lock and, under Program buttons, two switches for each button:
+
+- State `lock` is whether the buttons are locked now, `local_controls.manual_lock` whether by hand, and `lock_by`
+  what holds the lock by itself (1 a routine, 2 the rule's time window, 4 the rule's "while light or sound is on").
+  `{"op":"lock","on":false}` while one of those holds lifts it until it is over: the window's lock stays off until
+  the next window begins, a routine's until the routine ends. `{"op":"lock","on":true}` locks by hand.
+- State `buttons` has `{"act":true,"tell":true}` for each of `touch`, `volume_up`, `volume_down`, `night_light`,
+  `brightness_up`, `brightness_down`. `{"op":"button","name":"touch","act":false}` makes the button stop changing
+  the Hatch, `"tell":false` stops its taps and holds being sent to Home Assistant; one request can carry both.
+  `volume` and `brightness` name both buttons of the pair. The settings are kept through a restart and do not
+  depend on Home Assistant being connected.
+- `{"op":"controls"}` answers with `lock`, `lock_by`, `local_controls`, `buttons` and the Hatch's `time` in one reply,
+  for an app that reaches the Hatch through Home Assistant's `hatch_request` and sees no state.
 
 Touch-ring items and schedules:
 
@@ -74,8 +88,7 @@ for its people: [Your Hatch](your-hatch.md). Build and updates: [release.md](rel
    (with "Watch the clock for my address" until a Home Assistant has found it) and when it could not join: these
    are always said. "Travel mode on" and "off", "Starting over", "Changes are allowed now" (and "Bluetooth on" and
    "off" in the Bluetooth build) are said only for a button on the Hatch and with Spoken Messages on (Settings,
-   Sound and buttons; the switch Spoken Messages; state `spoken`, request `{"op":"spoken","on":false}`; a switch for each button that makes it only tell Home
-   Assistant: state `buttons`, request `{"op":"button","name":"touch","only":true}`). A button's
+   Sound; the switch Spoken Messages; state `spoken`, request `{"op":"spoken","on":false}`). A button's
    line is said over whatever plays: a sound from the card gives way and goes on afterwards from where it was
    (`hatch_plus/interlude.h`); the set-up's lines are not said over a sound. The Hatch's volume is put back after a
    line (`hatch_web/voice.h`).

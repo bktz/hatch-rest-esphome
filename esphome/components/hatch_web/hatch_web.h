@@ -141,8 +141,9 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   void set_voice_switch(switch_::Switch *s) { voice_switch_ = s; }
   // A spoken line (voice.h says when it is heard). by_button: someone pressed a button on the Hatch for it.
   void say(const char *name, bool by_button) { this->say_(name, by_button); }
-  uint32_t buttons_only_tell(uint32_t *offered) override { return controller_->buttons_only_tell(offered); }
-  bool set_button_only_tell(const std::string &button, bool on) override { return controller_->set_button_only_tell(button, on); }
+  hatch_plus::ButtonJobs button_jobs(uint32_t *offered) override { return controller_->button_jobs(offered); }
+  bool set_button_jobs(uint32_t buttons, int acts, int tells) override { return controller_->set_button_jobs(buttons, acts, tells); }
+  uint8_t lock_causes(uint8_t *lifted) override { return controller_->child_lock_causes(lifted); }
   int spoken() override { return !voice_ || voice_switch_ == nullptr ? -1 : (voice_switch_->state ? 1 : 0); }
   void set_spoken(bool on) override { if (voice_switch_ != nullptr) { if (on) voice_switch_->turn_on(); else voice_switch_->turn_off(); } }
   void set_starter_ring(bool v) { starter_ring_ = v; }

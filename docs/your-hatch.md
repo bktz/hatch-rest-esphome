@@ -38,7 +38,7 @@ allowed now", for 5 minutes. Updates, starting over, the page password and recor
 - **Clock:** Settings, Clock has 24-hour time and when the clock shows. Turn "Show the time" off and type a text
   to show instead of the time; longer text scrolls. The clock is as bright as the light; under Play, Light,
   Clock choose "Its own" to give it a brightness of its own.
-- **Favorites from Hatch's app:** Settings, Sound and buttons, Hatch app favorites, Read (on the Hatch's page or in the Home Assistant card). What the app had on the
+- **Favorites from Hatch's app:** Settings, Sound, Hatch app favorites, Read (on the Hatch's page or in the Home Assistant card). What the app had on the
   touch ring is listed in its order, each with its light, sound, volume and length; Add puts one on this ring, Add all
   puts every one. A routine of more than three steps keeps its first three. A sound the card no longer has is named,
   and that item comes over with its light alone. The schedules the app had are listed under them: Add schedule makes
@@ -57,16 +57,21 @@ allowed now", for 5 minutes. Updates, starting over, the page password and recor
   the centre column under the shade. The way in is the [teardown](teardown.md); the last two pages of the FCC
   filing's internal photos ([2AFYZHBRESTPLUS2](https://fccid.io/2AFYZHBRESTPLUS2)) show the cell and its plug.
 - **Spoken messages:** the Hatch says a few words when you press something on it: "Travel mode on" and "off",
-  "Changes are allowed now", "Starting over". Settings, Sound and buttons, Spoken messages turns them off (in Home
+  "Changes are allowed now", "Starting over". Settings, Sound, Spoken messages turns them off (in Home
   Assistant: the switch Spoken Messages). It never speaks by itself, for a schedule, or for anything done from the
   page or Home Assistant. A sound that is playing stops for the line and goes on afterwards from where it was. The
   lines of set-up are always said.
-- **Buttons for Home Assistant only:** Settings, Sound and buttons, Only tell Home Assistant, with a switch for the
-  top and each button. Switched on, that button no longer does its usual job: its tap, double tap, triple tap and
-  hold are told to Home Assistant for your own automations (the
+- **Child Lock:** Settings, Buttons. "Buttons are" shows Unlocked or Locked; tap the other one to change it. While
+  locked, presses are ignored; the night light button still works. "Lock automatically" locks at set times (from, to
+  and the days) or while light or sound is on. Tapping Unlocked while it is locked automatically unlocks it until
+  the next time it would lock.
+- **Program buttons:** Settings, Buttons, Program buttons. Each button (top ring, volume, brightness, night light)
+  has two switches. **Control Hatch** off: that button no longer changes the Hatch. **Sent to Home Assistant** on:
+  its tap, double tap, triple tap and hold go to Home Assistant for your own automations (the
   [buttons blueprint](rest-plus-2-esphome.md#buttons-and-blueprint); its "Event device name" is the Hatch's own
-  name, like `hatch-1a2b3c`, the one in its page's address). While Home Assistant is not connected, and in
-  travel mode, the button does its usual job. Child Lock still covers it. The two-arrows button has no switch.
+  name, like `hatch-1a2b3c`, the one in its page's address). With both off the button does nothing. Off means off,
+  with or without Home Assistant. Child Lock still covers every button but the night light. The two-arrows button
+  has no switches. The night light button's Save (the light it turns on) is on the same screen.
 - **Time zone:** Settings, Clock, Timezone. Without a choice there it uses Home Assistant's, else your phone's from
   set-up. "Automatic" takes a choice off again.
 - **Home Assistant** (optional) finds it as an ESPHome device. The

@@ -89,7 +89,9 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   void set_allow_when_locked(bool allow) { input_.set_allow_when_locked(allow); }
   void set_child_lock(bool locked);
   bool get_child_lock() const { return input_.locked(); }
-  bool manual_child_lock() const { return manual_child_lock_; }
+  bool manual_child_lock() const { return child_lock_.manual; }
+  // What holds the lock by itself now (LOCK_BY_ bits), and in `lifted` which of them someone has unlocked past.
+  uint8_t child_lock_causes(uint8_t *lifted = nullptr) const;
   const LocalSettings &local_settings() const { return local_settings_; }
   bool set_local_settings(const LocalSettings &settings);
   // Day 0 indicates a clock that has not synchronized yet.
@@ -100,14 +102,14 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
     input_.add_button(name, tap, hold);
   }
   void add_button_trigger(Trigger<std::string, std::string> *trigger) { triggers_.push_back(trigger); }
-  // "Only tell Home Assistant", a choice for each button that has a job of its own (the names in BUTTON_JOB_NAMES):
-  // its taps and holds are told and do nothing on the Hatch while Home Assistant is connected (set_connected_sensor);
-  // while it is not, the button does its own job. Kept through a restart. The lock still covers such a button.
-  template<typename Sensor> void set_connected_sensor(Sensor *sensor) { listening_ = [sensor]() { return sensor->state; }; }
-  // The buttons the choice can be made for, in the order they were given, and what is chosen: a bit a button, by its
-  // place in BUTTON_JOB_NAMES. `offered`: the buttons this Hatch has.
-  uint32_t buttons_only_tell(uint32_t *offered = nullptr) const;
-  bool set_button_only_tell(const std::string &button, bool on);
+  // What each button that has a job of its own is set to (the names in BUTTON_JOB_NAMES, a bit a button by its
+  // place there): whether it changes the Hatch and whether its taps and holds are told. Off means off, whether
+  // Home Assistant is there or not. Kept through a restart. The lock still covers such a button.
+  // `offered`: the buttons this Hatch has.
+  ButtonJobs button_jobs(uint32_t *offered = nullptr) const;
+  // Sets every button in `buttons` (bits as above): acts / tells 1 on, 0 off, -1 as it is. False: none of them is
+  // offered here, or it could not be saved.
+  bool set_button_jobs(uint32_t buttons, int acts, int tells);
   void set_stock_sound(select::Select *value) { stock_sound_ = value; }
   void set_loop_switch(switch_::Switch *value) { loop_switch_ = value; }
   void set_clock_switch(switch_::Switch *value) { clock_switch_ = value; }
@@ -622,8 +624,6 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   bool input_anything_on() const override { return routine_on_(); }
   bool input_alarm_snoozed() const override { return scheduler_.snoozed(); }
   bool input_scenes_ready() const override { return scene_controls_ready_(); }
-  bool input_listening() const override { return listening_ && listening_(); }
-  std::function<bool()> listening_;
   ButtonJobs button_jobs_{};
   ESPPreferenceObject button_jobs_preference_;
   std::string input_label(int slot) const override { return favorite_label_(slot); }
@@ -663,7 +663,9 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   void out_set_effect(uint8_t effect) override { set_light_effect(effect); }
   void out_light_taken() override { scheduler_.light_taken(); }
   void out_sunrise_goal(LightSnapshot &light) override { scheduler_.sunrise_goal(light); }
-  bool manual_child_lock_{false}, clock_policy_visible_{true}, clock_policy_dirty_{false};
+  ChildLock child_lock_{};
+  void apply_child_lock_();
+  bool clock_policy_visible_{true}, clock_policy_dirty_{false};
   LocalSettings local_settings_{};
   ESPPreferenceObject local_settings_preference_;
   int local_day_{0}, local_minute_{0};

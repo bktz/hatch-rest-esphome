@@ -37,7 +37,7 @@ the Hatch. Where this stands: [not done yet](#not-done-yet).
 Yes. What is on the Hatch's card stays there and shows in the list.
 
 **Do my favorites from Hatch's app come along?**
-Yes: Settings, Sound and buttons, Hatch app favorites, Read, then Add. Each favorite's colors, sounds and volumes
+Yes: Settings, Sound, Hatch app favorites, Read, then Add. Each favorite's colors, sounds and volumes
 come over, up to three steps. The schedules made in the app are listed below them, each with Add schedule (from
 2026.12.55); a dated one-time schedule is left out.
 

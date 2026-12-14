@@ -123,9 +123,19 @@ class FakeDevice : public Device {
   }
   NetNow net() override { return NetNow{"home-wifi", "192.168.1.50", -57}; }
   PowerNow power() override { return PowerNow{87.0f, true, false, true}; }
-  bool locked() override {
-    return hatch_plus::local_child_lock(settings_now.lock, time_valid ? dow : 0, hour * 60 + minute,
-                                       light_now.on || sound_now.state != Playing::IDLE, lock);
+  // The lock as the controller keeps it: by hand, or by the rule unless someone unlocked past it.
+  hatch_plus::ChildLock child_lock{};
+  bool routine_lock{false};
+  uint8_t lock_causes_now() {
+    return hatch_plus::local_lock_causes(settings_now.lock, time_valid ? dow : 0, hour * 60 + minute,
+                                         light_now.on || sound_now.state != Playing::IDLE, routine_lock);
+  }
+  bool locked() override { child_lock.manual = lock; return child_lock.on(lock_causes_now()); }
+  uint8_t lock_causes(uint8_t *lifted) override {
+    const uint8_t causes = lock_causes_now();
+    child_lock.lifted &= causes;
+    if (lifted != nullptr) *lifted = child_lock.lifted;
+    return causes;
   }
   bool manual_lock() override { return lock; }
   hatch_plus::LocalSettings local_settings() override { return settings_now; }
@@ -244,7 +254,12 @@ class FakeDevice : public Device {
   }
   void all_off() override { light_now.on = false; light_now.rainbow = false; light_now.effect = 0; stop_sound(); off_ms = 0; playing_step = -1; alarm_snooze = alarm_snoozed = 0; log.push_back("off"); }
   void off_after(uint32_t minutes) override { off_ms = minutes * 60000u; log.push_back("timer " + std::to_string(minutes)); }
-  void set_locked(bool l) override { lock = l; log.push_back(l ? "lock" : "unlock"); }
+  void set_locked(bool l) override {
+    const bool on = locked();
+    child_lock.ask(l, lock_causes_now(), on);
+    lock = l;
+    log.push_back(l ? "lock" : "unlock");
+  }
   void set_clock(const ClockWant &w) override {
     if (w.has_show) clock_now.show = w.show;
     if (w.has_follow) clock_now.follow = w.follow;
@@ -332,15 +347,14 @@ class FakeDevice : public Device {
     st.schedules.entries[index].skip = static_cast<uint8_t>(times); return true;
   }
   int loudest() override { return loud; }
-  uint32_t buttons_offered{0}, buttons_only{0};   // a bit a button, as hatch_plus::BUTTON_JOB_NAMES
-  uint32_t buttons_only_tell(uint32_t *offered) override { if (offered != nullptr) *offered = buttons_offered; return buttons_only; }
-  bool set_button_only_tell(const std::string &button, bool on) override {
-    for (int i = 0; i < esphome::hatch_plus::BUTTON_JOB_COUNT; i++)
-      if (button == esphome::hatch_plus::BUTTON_JOB_NAMES[i] && (buttons_offered & (1u << i))) {
-        buttons_only = on ? (buttons_only | (1u << i)) : (buttons_only & ~(1u << i));
-        return true;
-      }
-    return false;
+  uint32_t buttons_offered{0};   // a bit a button, as hatch_plus::BUTTON_JOB_NAMES
+  hatch_plus::ButtonJobs jobs{};
+  hatch_plus::ButtonJobs button_jobs(uint32_t *offered) override { if (offered != nullptr) *offered = buttons_offered; return jobs; }
+  bool set_button_jobs(uint32_t buttons, int acts, int tells) override {
+    if ((buttons & buttons_offered) != buttons || buttons == 0 || fail_save) return false;
+    if (acts >= 0) jobs.no_act = acts ? (jobs.no_act & ~buttons) : (jobs.no_act | buttons);
+    if (tells >= 0) jobs.no_tell = tells ? (jobs.no_tell & ~buttons) : (jobs.no_tell | buttons);
+    return true;
   }
   int spoken_now{-1};   // -1: a build without spoken lines
   int spoken() override { return spoken_now; }

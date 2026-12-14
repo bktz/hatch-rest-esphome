@@ -129,7 +129,7 @@ void HatchPlus::routine_start_sound(float volume, const std::string &uri, bool r
 }
 void HatchPlus::routine_changed(bool ended) {
   if (ended && routine_resume_ != nullptr) routine_resume_->check = 0;
-  set_child_lock(manual_child_lock_);
+  this->apply_child_lock_();
   request_clock_refresh();
 }
 void HatchPlus::routine_tone_instead() {

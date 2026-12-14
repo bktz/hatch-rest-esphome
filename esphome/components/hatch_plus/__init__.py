@@ -2,7 +2,7 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import automation
-from esphome.components import binary_sensor, light, media_player, select, sensor, switch, text, text_sensor, time
+from esphome.components import light, media_player, select, sensor, switch, text, text_sensor, time
 from esphome.const import CONF_ID, CONF_TRIGGER_ID
 
 DEPENDENCIES = ["light", "media_player"]
@@ -64,10 +64,6 @@ CONFIG_SCHEMA = cv.All(cv.Schema({
     # keeps it playing and only moves the volume to the step's, instead of fading it out and starting it again.
     # Without the switch, or while it is off, every step starts its sound afresh.
     cv.Optional("keep_sound_switch_id"): cv.use_id(switch.Switch),
-    # On while Home Assistant is connected (a `status` binary sensor). With it a button can be set to only tell Home
-    # Assistant its taps and holds (set_button_only_tell, the page's Settings): it then does nothing on the Hatch
-    # while this is on, and its own job while it is off. Without it every button always does its own job.
-    cv.Optional("connected_id"): cv.use_id(binary_sensor.BinarySensor),
     # Published from clock_tick(), each when it changes: the selected favourite, the step of the routine that is on,
     # the minutes a snooze would give, and the decisions about schedules (one line a tick).
     cv.Optional("current_favorite_sensor_id"): cv.use_id(sensor.Sensor),
@@ -135,8 +131,7 @@ async def to_code(config):
                         ("next_schedule_sensor_id", "set_next_schedule_sensor"),
                         ("next_schedule_name_sensor_id", "set_next_schedule_name_sensor"),
                         ("turns_off_sensor_id", "set_turns_off_sensor"),
-                        ("keep_sound_switch_id", "set_keep_sound_switch"),
-                        ("connected_id", "set_connected_sensor")):
+                        ("keep_sound_switch_id", "set_keep_sound_switch")):
         if key in config:
             cg.add(getattr(var, setter)(await cg.get_variable(config[key])))
     cg.add(var.set_hold_ms(config["hold_time"].total_milliseconds))

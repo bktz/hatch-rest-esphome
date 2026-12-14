@@ -260,6 +260,51 @@ int main() {
     r.run(2000);
     assert(r.light.remote_values.get_green() == 1.0f);
   }
+  { // Child Lock by itself, and someone who unlocks past it: unlocked until what held the lock is over.
+    preferences = Preferences{};
+    Rig r;
+    auto settings = r.controller.local_settings();
+    settings.lock = {LocalMode::WINDOW, 127, 19 * 60, 6 * 60 + 30};
+    assert(r.controller.set_local_settings(settings));
+    r.controller.refresh_local_settings(2, 18 * 60);
+    assert(!r.controller.get_child_lock() && r.controller.child_lock_causes() == 0);
+    r.controller.set_child_lock(false);                          // an "unlocked" that changes nothing (the switch put back at a start)
+    r.controller.refresh_local_settings(2, 19 * 60);
+    assert(r.controller.get_child_lock() && !r.controller.manual_child_lock() && r.controller.child_lock_causes() == LOCK_BY_WINDOW);
+    r.controller.set_child_lock(false);                          // someone unlocks in the evening
+    uint8_t lifted = 0;
+    assert(!r.controller.get_child_lock() && r.controller.child_lock_causes(&lifted) == LOCK_BY_WINDOW && lifted == LOCK_BY_WINDOW);
+    r.controller.refresh_local_settings(3, 3 * 60); assert(!r.controller.get_child_lock());        // the rest of that night
+    r.controller.refresh_local_settings(3, 6 * 60 + 30); assert(!r.controller.get_child_lock());
+    r.controller.child_lock_causes(&lifted); assert(lifted == 0);                                   // the window is over: forgotten
+    r.controller.refresh_local_settings(3, 19 * 60); assert(r.controller.get_child_lock());        // the next window locks again
+    // Locked by hand on top of the window, then unlocked: both go.
+    r.controller.set_child_lock(true); assert(r.controller.manual_child_lock());
+    r.controller.set_child_lock(false); assert(!r.controller.get_child_lock());
+    // Locking by hand ends the lifting, and no window ends a lock made by hand.
+    r.controller.set_child_lock(true);
+    r.controller.refresh_local_settings(4, 12 * 60); assert(r.controller.get_child_lock());
+    r.controller.set_child_lock(false); assert(!r.controller.get_child_lock());
+    // A new rule is a new statement: nothing unlocked under the old one stands against it.
+    r.controller.refresh_local_settings(4, 20 * 60); assert(r.controller.get_child_lock());
+    r.controller.set_child_lock(false); assert(!r.controller.get_child_lock());
+    settings.lock.end = 7 * 60; assert(r.controller.set_local_settings(settings)); assert(r.controller.get_child_lock());
+    settings.lock = LocalRule{}; assert(r.controller.set_local_settings(settings)); assert(!r.controller.get_child_lock());
+    // A routine's own lock: lifted until that routine ends; the next one locks again.
+    ring::Stores st{r.controller.favorite_store(), r.controller.schedule_store()};
+    assert(ring::ring_put(st, 0, fav("Night", "", 0.2f)) == ring::Result::OK);
+    RoutinePlan plan{};
+    plan.child_lock = 1;
+    assert(r.controller.replace_routine(st.favorites, st.schedules, 0, plan));
+    assert(r.controller.play(0)); r.run(3000);
+    assert(r.controller.get_child_lock() && r.controller.child_lock_causes() == LOCK_BY_ROUTINE);
+    r.controller.set_child_lock(false); r.run(20000);
+    assert(!r.controller.get_child_lock() && r.controller.routine_step() == 0);
+    r.light.remote_values.on = false; r.run(6000);
+    assert(r.controller.routine_step() == -1 && !r.controller.get_child_lock());
+    assert(r.controller.play(0)); r.run(3000);
+    assert(r.controller.get_child_lock());
+  }
   { // A routine whose last step stays on is over once its light and sound were turned off some other way.
     preferences = Preferences{};
     Rig r;
