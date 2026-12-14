@@ -108,7 +108,13 @@ jobs:
           sh "try it/hatch-installer/flash-hatch.sh" --self-check | tee out.txt
           grep -q "Firmware: the published" out.txt && grep -q "self-check ok" out.txt
   attach:
-    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    # A Mac machine is not always to be had: GitHub cancels that job when none turns up. The downloads are held back
+    # only when a start failed, not when the Mac start could not be tried.
+    if: >-
+      always()
+      && needs.windows.result == 'success' && needs.linux.result == 'success'
+      && needs.mac.result != 'failure'
+      && (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != ''))
     needs: [windows, mac, linux]
     runs-on: ubuntu-24.04
     permissions:
