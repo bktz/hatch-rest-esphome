@@ -19,7 +19,8 @@ Guide to `esphome/hatch-plus-example.yaml`, the config the release image is buil
 ## Buttons and blueprint
 
 Each of the seven buttons emits `esphome.hatch_button` with `device`, `button` and `gesture` (`tap`, `hold`,
-`double`, `triple`). Native tap/hold actions stay active.
+`double`, `triple`). `device` is the Hatch's own name: with the release image `hatch-1a2b3c` (before 2026.12.65 every
+Hatch on the release image sent `hatch`). Native tap/hold actions stay active.
 
 Step buttons are those whose native `tap` is `volume_up`, `volume_down`, `brightness_up` or `brightness_down`.
 

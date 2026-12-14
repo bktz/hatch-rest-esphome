@@ -1633,7 +1633,10 @@ hatch_plus:
   - homeassistant.event:
       event: esphome.hatch_button
       data:
-        device: ${name}
+        # The Hatch's own name as Home Assistant knows it (with the address suffix where the config adds one, as the
+        # release image does: hatch-1a2b3c), so that an automation can tell one Hatch's buttons from another's.
+        device: !lambda |-
+          return std::string(App.get_name().c_str());
         button: !lambda |-
           return button;
         gesture: !lambda |-

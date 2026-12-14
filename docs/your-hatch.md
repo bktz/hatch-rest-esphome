@@ -64,7 +64,8 @@ allowed now", for 5 minutes. Updates, starting over, the page password and recor
 - **Buttons for Home Assistant only:** Settings, Sound and buttons, Only tell Home Assistant, with a switch for the
   top and each button. Switched on, that button no longer does its usual job: its tap, double tap, triple tap and
   hold are told to Home Assistant for your own automations (the
-  [buttons blueprint](rest-plus-2-esphome.md#buttons-and-blueprint)). While Home Assistant is not connected, and in
+  [buttons blueprint](rest-plus-2-esphome.md#buttons-and-blueprint); its "Event device name" is the Hatch's own
+  name, like `hatch-1a2b3c`, the one in its page's address). While Home Assistant is not connected, and in
   travel mode, the button does its usual job. Child Lock still covers it. The two-arrows button has no switch.
 - **Time zone:** Settings, Clock, Timezone. Without a choice there it uses Home Assistant's, else your phone's from
   set-up. "Automatic" takes a choice off again.
