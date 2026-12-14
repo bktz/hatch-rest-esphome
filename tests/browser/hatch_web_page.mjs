@@ -412,6 +412,31 @@ await section('the Hatch could not save', async () => {
   ok((await state()).step === 1, 'the running routine can skip forward from the phone');
 
 });
+await section("a step's end is chosen from a list or typed; a schedule takes a touch ring item's steps", async () => {
+  // (The first touch ring item has two steps from the section before.)
+  const end = p.locator('select[data-k="e-end"]'), chosen = () => end.locator('option:checked').innerText();
+  await tap('.card [data-a="menu"]'); await tap('[data-a="editring"]');
+  ok(!(await end.locator('option[value="hold"]').count()) && (await end.inputValue()) === 't300' && (await chosen()) === 'After 5 min', 'a step that another follows cannot stay on: its end is a length from the list', await end.inputValue());
+  await end.selectOption('t600'); await sleep(200);
+  ok(!(await p.locator('[data-k="e-seconds"]').count()), 'a length from the list asks for nothing more');
+  await tap('[data-a="e-step"][data-v="1"]');
+  ok((await end.locator('option[value="hold"]').count()) === 1 && (await end.inputValue()) === 'hold', 'the last step can stay on until it is turned off');
+  await end.selectOption('other'); await settle(300);
+  ok((await p.locator('input[data-k="e-seconds"]').count()) === 1, '"Other…" asks for the seconds');
+  await type('input[data-k="e-seconds"]', '95');
+  await tap('[data-a="e-save"]'); await settle(500);
+  it = await items();
+  ok(it.ring[0].plan.timing.end === 1 && it.ring[0].plan.timing.seconds === 600 && it.ring[0].plan.extra[0].timing.end === 1 && it.ring[0].plan.extra[0].timing.seconds === 95,
+    'both ends are saved: ten minutes from the list, and the 95 seconds typed', JSON.stringify([it.ring[0].plan.timing, it.ring[0].plan.extra[0].timing]));
+  await tap('.card [data-a="menu"]'); await tap('[data-a="editring"]'); await tap('[data-a="e-step"][data-v="1"]');
+  ok((await end.inputValue()) === 't95' && (await chosen()) === 'After 1 min 35 s' && !(await p.locator('[data-k="e-seconds"]').count()), 'a length that is not in the list is shown as it is', await chosen());
+  await tap('[data-a="e-cancel"]');
+  await tap('[data-a="tab"][data-v="sched"]'); await tap('[data-a="addsched"]');
+  await p.locator('select[data-k="e-copy"]').selectOption('0'); await settle(300);
+  ok((await p.locator('[data-a="e-step"]').count()) === 2 && (await p.inputValue('[data-k="e-name"]')) === it.ring[0].name, 'Copy from the touch ring: that item\'s steps and, into an empty name, its name',
+    await p.inputValue('[data-k="e-name"]'));
+  await tap('[data-a="e-cancel"]'); await tap('[data-a="tab"][data-v="play"]');
+});
 await section('a Hatch that Home Assistant looks after', async () => {
   await simSet('ha?on=1'); await look();
   ok((await p.locator('[data-a="addring"]').count()) === 1 && (await p.locator('.card [data-a="menu"]').count()) > 0 && !/set up from Home Assistant/.test(await txt()), 'with Home Assistant connected: the ring can be edited');

@@ -71,9 +71,7 @@ const rgbwToHue = (c) => {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fmtTime = (h, m) => `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 const fmtClock = (sec) => { const t = Math.max(0, Math.round(sec)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = String(t % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
-const FADES = [5, 10, 15, 20, 30, 45, 60], SOUND_INS = [1, 2, 3, 5, 10, 15, 20, 30];
-const slowOpts = (now, list) => `<option value="0" ${!now ? "selected" : ""}>At once</option>${list.map((m) => `<option value="${m}" ${now === m ? "selected" : ""}>${fmtMin(m)}</option>`).join("")}`;
 const fmtMin = (n) => (n >= 60 ? `${Math.floor(n / 60)} hr${n % 60 ? ` ${n % 60} min` : ""}` : `${n} min`);
 const fmtLen = (sec) => (sec >= 3600 ? `${Math.floor(sec / 3600)} hr${Math.round((sec % 3600) / 60) ? ` ${Math.round((sec % 3600) / 60)} min` : ""}` : sec >= 60 ? `${Math.round(sec / 60)} min` : "");
 const DAYS = ["S", "M", "T", "W", "T", "F", "S"], DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180], TIMERS = [15, 30, 60, 90, 120];
+const TIMERS = [15, 30, 60, 90, 120];

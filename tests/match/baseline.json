@@ -20,29 +20,8 @@
   "layout": 0
  },
  "Touch ring / Add (editor)": {
-  "content": [
-   "card body: button \"Add a step that follows\"",
-   "card body: button \"Try it on the Hatch\"",
-   "card body: select \"\" = Stays on until turned off (of #)",
-   "card body: text \"How long\"",
-   "card body: text \"Light\"",
-   "card body: text \"WHAT PLAYS\"",
-   "order body: slider \"Brightness\" = #",
-   "order body: text \"#%\"",
-   "page body: button \"Add a step\"",
-   "page body: button \"Step #\" [on]",
-   "page body: button \"Try this step on the Hatch\"",
-   "page body: field:number \"\" = #",
-   "page body: select \"\" = Go to the next touch-ring item (of #)",
-   "page body: select \"\" = When turned off (of #)",
-   "page body: switch \"Child Lock during this routine\"",
-   "page body: text \"Brightness\"",
-   "page body: text \"Child Lock during this routine\"",
-   "page body: text \"End this step\"",
-   "page body: text \"Light fade in seconds\"",
-   "page body: text \"When the top is tapped\""
-  ],
-  "layout": 28
+  "content": [],
+  "layout": 0
  },
  "Timer (top row)": {
   "content": [
@@ -57,42 +36,8 @@
   "layout": 11
  },
  "Schedule / Add (editor)": {
-  "content": [
-   "card body: button \"Add a step that follows\"",
-   "card body: button \"Try it on the Hatch\"",
-   "card body: select \"\" = Choose… (of #)",
-   "card body: select \"\" = Stays on until turned off (of #)",
-   "card body: text \"ALARM\"",
-   "card body: text \"Copy from the touch ring\"",
-   "card body: text \"Light\"",
-   "card body: text \"SLOW LIGHT\"",
-   "card body: text \"WHAT PLAYS\"",
-   "order body: select \"\" = At once (of #)",
-   "order body: select \"\" = On the days above (of #)",
-   "order body: slider \"Brightness\" = #",
-   "order body: switch \"Wake-up alarm\"",
-   "order body: text \"#%\"",
-   "order body: text \"How long\"",
-   "order body: text \"Repeats\"",
-   "order body: text \"The light comes up over\"",
-   "order body: text \"Wake-up alarm\"",
-   "page body: button \"Add a step\"",
-   "page body: button \"Step #\" [on]",
-   "page body: button \"Try this step on the Hatch\"",
-   "page body: field:number \"\" = #",
-   "page body: select \"\" = Go to the next touch-ring item (of #)",
-   "page body: select \"\" = Start this routine (of #)",
-   "page body: select \"\" = Stays on until turned off (of #)",
-   "page body: select \"\" = When turned off (of #)",
-   "page body: switch \"Child Lock during this routine\"",
-   "page body: text \"Brightness\"",
-   "page body: text \"Child Lock during this routine\"",
-   "page body: text \"End this step\"",
-   "page body: text \"If something is playing\"",
-   "page body: text \"Light fade in seconds\"",
-   "page body: text \"When the top is tapped\""
-  ],
-  "layout": 28
+  "content": [],
+  "layout": 0
  },
  "Settings": {
   "content": [

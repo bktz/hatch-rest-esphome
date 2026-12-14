@@ -14,10 +14,7 @@ function input(ev) {
   }
   if (k === "q") { S.q = el.value; render(); }
   if (k === "ask" && S.ask) S.ask.input = el.value;
-  if (k === "e-name") e.name = el.value;
-  if (k === "e-seconds") e.step.timing.seconds = el.valueAsNumber || 0;
-  if (k === "e-fade") e.step.timing.fade_seconds = el.valueAsNumber || 0;
-  if (k === "e-snooze") e.snoozeMinutes = el.valueAsNumber || 0;
+  if (e && /^e-/.test(k || "")) EDITOR.typed(k, el.value, e);
 }
 function change(ev, moving) {
   const el = ev.target, k = el.dataset.k, e = S.edit, n = Number(el.value);
@@ -31,30 +28,14 @@ function change(ev, moving) {
   else if (k === "clocktext") act("clock", { text: el.value }, false, pathGuess("clock.text", el.value)).then((ok) => ok && say("Saved"));
   else if (k === "zone" && el.value === "@auto") act("zone_auto").then((ok) => ok && say("Timezone automatic"));
   else if (k === "zone") { const z = ZONES.find((x) => x[0] === el.value); if (z) act("zone", zoneBody(z)).then((ok) => ok && say("Timezone set")); }
-  else if (k === "e-b") e.step.b = n;
-  else if (k === "e-hue") { if (!e.step.on || !ownFx(fx(e.step))) setFx(e.step, ""); e.step.on = true; e.step.rgbw = hueToRgbw(n); }
-  else if (k === "e-vol") e.step.vol = n;
-  else if (k === "e-clock") e.step.clock = n;
-  else if (k === "e-time") { const [h, m] = el.value.split(":").map(Number); if (!isNaN(h) && !isNaN(m)) { e.h = h; e.m = m; } }
-  else if (k === "e-minutes") e.minutes = n;
-  else if (k === "e-overlap") e.waitIfPlaying = n === 1;
-  else if (k === "e-once") e.once = n === 1;
-  else if (k === "e-fadein") {
-    // The sunrise switch is there only with a slow start: drawn again when that comes or goes.
-    const had = !!e.fadeIn;
-    e.fadeIn = n;
-    if (had !== !!n) { el.blur(); render(); }
+  else if (/^e-/.test(k || "")) {
+    // The editor's fields (editor.js). A list that changes what is drawn gives up the keyboard first; a slider is
+    // drawn again below.
+    const r = EDITOR.change(k, el.value, e, editorPlace());
+    if (r && r.draw && el.type !== "range") { el.blur(); render(); }
   }
-  else if (k === "e-fadeout") e.fadeOut = n;
-  else if (k === "e-soundin") e.soundIn = n;
   else if (k === "l-depth") { hold("depth", n); act("light_depth", { v: n }); }
   else if (k === "loudest") { hold("loudest", n); act("loudest", { v: n }).then((ok) => ok && say("Saved")); }
-  else if (k === "e-top") e.step.timing.tap = n;
-  else if (k === "e-end") {
-    Object.assign(e.step.timing, { end: n, seconds: n === 1 ? 300 : 0 });
-    el.blur();
-    render();
-  }
   else if (/^b-/.test(k || "")) BUTTONS.change(k, el.value, S.s, S.bw, buttonsPlace());
   else if (S.controls && k) {
     const [key, field] = k.split("-");

@@ -171,6 +171,29 @@ def test_the_buttons_screens_are_one_file_that_uses_nothing_of_the_page():
             assert words in part and words not in other, (name, words)
 
 
+def test_the_editor_is_one_file_that_uses_nothing_of_the_page():
+    """tests/page/editor_test.mjs: page/editor.js run by itself with a made-up place: a touch ring item and a schedule
+    opened, drawn, pressed and changed, and the request each save makes. The Home Assistant card carries the same
+    file, so it must stand alone."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    done = subprocess.run([node, str(ROOT / "tests/page/editor_test.mjs")], capture_output=True, text=True)
+    assert done.returncode == 0 and "editor ok" in done.stdout, done.stderr[-2000:]
+    import sys
+    sys.path.insert(0, str(ROOT / "esphome/components/hatch_web"))
+    import build_page
+    assert "editor.js" in build_page.SCRIPT
+    # The page's own parts name none of the editor's words: they are in the one file.
+    part = (build_page.PAGE / "editor.js").read_text(encoding="utf-8")
+    for name in build_page.SCRIPT:
+        if name == "editor.js":
+            continue
+        other = (build_page.PAGE / name).read_text(encoding="utf-8")
+        for words in ("End this step", "Child Lock during this routine", "When the top is tapped", "Copy from the touch ring", "Give it a name"):
+            assert words in part and words not in other, (name, words)
+
+
 def test_the_simulator_builds(tmp_path):
     """The pretend Hatch the browser test runs against (tests/hatch_web_sim.py) is built from the same sources."""
     build(tmp_path, "sim_main.cpp", "sim")

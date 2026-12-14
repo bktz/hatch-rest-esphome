@@ -43,6 +43,9 @@ const SNAP = (root, sel) => {
     for (const [a, yes] of [['aria-pressed', 'on'], ['aria-checked', 'on'], ['aria-selected', 'on'], ['aria-expanded', 'open']]) if (el.getAttribute(a) === 'true') f.push(yes);
     if (!f.length && !['aria-pressed', 'aria-checked', 'aria-selected'].some((a) => el.hasAttribute(a)) && /(^|\s)(on|sel|cur)(\s|$)/.test(el.className || '')) f.push('on');
     if (el.disabled) f.push('disabled');
+    // A dot that shows nothing (an effect's or a color's picture that was not drawn): no text can tell that.
+    const blank = (d) => { const cs = getComputedStyle(d); return vis(d) && cs.backgroundImage === 'none' && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor); };
+    if ([...el.querySelectorAll('i')].some(blank)) f.push('blank');
     return [...new Set(f)].join(',');
   };
   const control = (el, region) => {
@@ -64,6 +67,9 @@ const SNAP = (root, sel) => {
     for (const c of n.childNodes) walk(c, region);
   };
   for (const region of ['top', 'body', 'foot']) for (const el of root.querySelectorAll(sel[region])) walk(el, region);
+  // Something drawn from a value that was not there shows as a style with "undefined" or "NaN" in it.
+  const lost = [...root.querySelectorAll('[style]')].filter((el) => /undefined|NaN/.test(el.getAttribute('style'))).length;
+  if (lost) out.push({ region: 'body', kind: 'fault', name: `${lost} drawn from a value that is not there`, value: '', state: '', box: [0, 0, 0, 0] });
   return { items: out };
 };
 const PAGE_SEL = { col: '.col', top: '.top', body: '.scroll', foot: '#foot' }, CARD_SEL = { col: '.col', top: '.top', body: '.page:last-child .scroll', foot: '.bottom' };
@@ -73,6 +79,7 @@ const b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefi
 const caught = { page: [], card: [] }, errs = { page: [], card: [] };
 let sim = null, base = '', pp, cp, WAIT = 1300, cardCalls = async () => [];
 const stop = async () => { await b.close().catch(() => {}); if (sim) sim.kill(); };
+process.on('exit', () => { if (sim) sim.kill(); });   // a run that dies leaves no pretend Hatch behind
 if (mode === 'sim') {
   const port = 18300 + Math.floor(Math.random() * 300);
   sim = spawn('python3', [ROOT + '/tests/hatch_web_sim.py', String(port)], { stdio: ['ignore', 'pipe', 'inherit'] });

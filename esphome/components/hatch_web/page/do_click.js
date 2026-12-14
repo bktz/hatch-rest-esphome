@@ -1,36 +1,13 @@
 function playUri(uri) { store.set("hatch-last", uri); return act("sound", { uri }, false, soundGuess(uri)); }
 function openEdit(kind, i, from) {
-  const x = from || step0(), plan = x.plan;
-  const copy = (s, timing) => ({ ...step0(), on: s.on, rgbw: s.rgbw.slice(), b: s.b || 30, rainbow: fx(s) === "rainbow", effect: fx(s) || "none",
-    uri: s.uri || "", vol: s.vol, clock: s.clock || 0, loop: s.loop !== false,
-    timing: { ...step0().timing, ...timing } });
-  S.edit = { kind, i, rev: S.items ? S.items.rev : null, name: (from && from.name) || "", h: from && from.h != null ? from.h : 19, m: from && from.m != null ? from.m : 0, days: from && from.days ? from.days : kind === "sched" ? 1 << S.day : 0,
-    minutes: (from && from.minutes) || 0, enabled: from ? from.enabled !== false : true,
-    steps: [copy(x, plan && plan.timing), ...(plan ? plan.extra.map((s) => copy(s, s.timing)) : [])],
-    childLock: !!(plan && plan.child_lock), wakeAlarm: !!(plan && plan.wake_alarm),
-    waitIfPlaying: !!(plan && plan.wait_if_playing), snoozeMinutes: plan?.wake_alarm ? plan.snooze_minutes : 9,
-    fadeIn: (from && from.fade_in) || 0, fadeOut: (from && from.fade_out) || 0, soundIn: (from && from.sound_in) || 0, once: !!(from && from.once), sunrise: !!(from && from.sunrise),
-    current: 0, get step() { return this.steps[this.current]; } };
+  S.edit = EDITOR.open(kind, i, from, { rev: S.items ? S.items.rev : null, day: S.day });
   S.menu = null; S.pick = null;
 }
 async function save() {
-  const e = S.edit, name = e.name.trim();
-  if (!name) return say("Give it a name");
-  if (e.steps.some((s) => !s.on && !s.uri)) return say("Choose a light or sound for every step");
-  if (e.kind === "sched" && !e.days) return say("Pick at least one day");
-  const steps = e.steps.map((s) => ({ on: s.on, rgbw: s.rgbw, b: s.b, rainbow: s.on && fx(s) === "rainbow", effect: s.on ? fx(s) || "none" : "none", uri: s.uri,
-    vol: s.vol, clock: s.clock, loop: s.timing.end !== 2 && s.loop,
-    timing: { ...s.timing, tap: s.timing.tap === 2 && !(e.wakeAlarm && e.snoozeMinutes) ? 0 : s.timing.tap } }));
-  const [step, ...extra] = steps;
-  const plan = { child_lock: e.childLock, timing: step.timing, extra, wake_alarm: e.wakeAlarm,
-    wait_if_playing: e.waitIfPlaying, snooze_minutes: e.wakeAlarm ? e.snoozeMinutes : 0 };
-  // An item that is there is changed in the lists as they were when its editor opened.
-  const place = e.i == null ? {} : { i: e.i, ...(e.rev == null ? {} : { rev: e.rev }) };
-  const ok = e.kind === "ring" ? await act("ring_save", { ...place, name, step, plan })
-    : await act("sched_save", { ...place, name, h: e.h, m: e.m, days: e.days, minutes: e.minutes, enabled: e.enabled, step, plan,
-        fade_in: step.on ? e.fadeIn : 0, fade_out: step.on && e.minutes ? Math.min(e.fadeOut, e.minutes) : 0, sound_in: step.uri ? e.soundIn : 0, once: e.once,
-        sunrise: !!(step.on && step.effect === "none" && e.fadeIn && e.sunrise) });
-  if (ok) { S.edit = null; say("Saved"); }
+  const r = EDITOR.body(S.edit, editorPlace());
+  if (r.say) return say(r.say);
+  const { op, ...body } = r.ask;
+  if (await act(op, body)) { S.edit = null; say("Saved"); }
 }
 async function tryStep() {
   const s = S.edit.step;
@@ -67,7 +44,7 @@ async function click(ev) {
   else if (a === "playlast") playUri(store.get("hatch-last"));
   else if (a === "mute") act("mute", { on: !S.s.sound.muted }, false, pathGuess("sound.muted", !S.s.sound.muted));
   else if (a === "readfiles") readFiles(true);
-  else if (a === "sound") { if (S.pick) { e.step.uri = v; S.pick = null; S.q = ""; } else playUri(v); }
+  else if (a === "sound") { if (S.pick) { EDITOR.sound(e, v); S.pick = null; S.q = ""; } else playUri(v); }
   else if (a === "preview") playUri(v);
   else if (a === "addrec") chooseRec();
   else if (a === "rec") startRec();
@@ -82,8 +59,7 @@ async function click(ev) {
     if (await ask({ title: `Delete "${entryOf(v).name}"?`, ok: "Delete", danger: true }) && await act("rec_delete", { path: v.slice(LIB.length) })) { await readRecs(); say("Deleted"); }
   }
   else if (a === "picknone") {
-    e.step.uri = "";
-    if (e.step.timing.end === 2) Object.assign(e.step.timing, { end: 1, seconds: 300 });
+    EDITOR.sound(e, "");
     S.pick = null; S.q = "";
   }
   else if (a === "pickback") { S.pick = null; S.q = ""; }
@@ -156,30 +132,16 @@ async function click(ev) {
   else if (a === "schedskip") act("sched_skip", { i, times: Number(v), rev }, false, listGuess((l) => { l.scheds.find((x) => x.i === i).skip = Number(v); })).then((ok) => ok && say(v === "1" ? "It will skip its next run" : "It runs as usual"));
   else if (a === "recent") loadRecent();
   else if (a === "delsched") { const x = it.scheds.find((y) => y.i === i); if (await ask({ title: `Delete "${x.name || "this schedule"}"?`, ok: "Delete", danger: true })) act("sched_delete", { i, rev }); }
-  else if (a === "e-step") e.current = Number(v);
-  else if (a === "e-lock") e.childLock = !e.childLock;
-  else if (a === "e-alarm") e.wakeAlarm = !e.wakeAlarm;
-  else if (a === "e-sunrise") e.sunrise = !e.sunrise;
-  else if (a === "e-add-step" && e.steps.length < 3) {
-    const last = e.steps.at(-1);
-    if (last.timing.end === 0) Object.assign(last.timing, { end: 1, seconds: 300 });
-    e.steps.push(step0());
-    e.current = e.steps.length - 1;
+  else if (/^e-/.test(a)) {
+    // The editor's presses (editor.js says what follows from one).
+    const r = EDITOR.press(a, v, e, editorPlace());
+    if (!r) return;
+    if (r.pick) { S.pick = true; S.q = ""; openSounds(); }
+    else if (r.play) tryStep();
+    else if (r.say) return say(r.say);
+    else if (r.ask) await save();
+    else if (r.close) { S.edit = null; S.pick = null; }
   }
-  else if (a === "e-remove-step" && e.steps.length > 1) {
-    e.steps.splice(e.current, 1);
-    e.current = Math.min(e.current, e.steps.length - 1);
-  }
-  else if (a === "e-off") { e.step.on = false; setFx(e.step, ""); }
-  else if (a === "e-color") { if (!e.step.on || !ownFx(fx(e.step))) setFx(e.step, ""); e.step.on = true; e.step.rgbw = v.split(",").map(Number); }
-  else if (a === "e-rainbow") { if (e.step.on && fx(e.step) === "rainbow") setFx(e.step, ""); else { e.step.on = true; setFx(e.step, "rainbow"); e.step.rgbw = D.rainbow.slice(); } }
-  else if (a === "e-fx" && FX[v]) { if (e.step.on && fx(e.step) === v) setFx(e.step, ""); else { e.step.on = true; setFx(e.step, v); } }
-  else if (a === "e-clockauto") e.step.clock = v === "1" ? 0 : e.step.clock || 30;
-  else if (a === "e-day") e.days ^= 1 << Number(v);
-  else if (a === "e-pick") { S.pick = true; S.q = ""; openSounds(); }
-  else if (a === "e-try") tryStep();
-  else if (a === "e-save") await save();
-  else if (a === "e-cancel") { S.edit = null; S.pick = null; }
   else if (a === "ask-yes" || a === "ask-no") { const q = S.ask; S.ask = null; if (q) q.res(a === "ask-yes" && (q.input == null ? true : q.input)); }
   if (!keep) S.menu = null;
   render();

@@ -23,8 +23,9 @@ node flasher/test_dashboard.cjs                         # the flasher's page
 The card is tested where its source is kept: `node --test "test/*.test.mjs"` in that folder.
 
 After changing a file in `esphome/components/hatch_web/page/`, run `python3 esphome/components/hatch_web/build_page.py`.
-`page/page.css`, `page/buttons.css`, `page/icons.js` and `page/buttons.js` are also part of the Home Assistant card,
-word for word: keep the two scripts free of anything the page alone has, and expect a style change to show in both.
+`page/page.css`, `page/buttons.css`, `page/icons.js`, `page/buttons.js` and `page/editor.js` are also part of the Home
+Assistant card, word for word: keep the three scripts free of anything the page alone has, and expect a style change
+to show in both.
 
 **The page and the card show the same**, but for what only one of them can do (`tests/match/exceptions.json`).
 `tests/match/match.mjs` puts both in front of the same pretend Hatch and compares every screen: its texts and

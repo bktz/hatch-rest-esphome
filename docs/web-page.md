@@ -68,7 +68,12 @@ Touch-ring items and schedules:
 
 - Up to three steps each. A step has its own light, sound, volume, clock brightness, light fade and top-tap action.
 - A step advances after a timer or after one play of the sound. The last step can stay on until stopped. **Next
-  step** skips ahead.
+  step** skips ahead. **End this step** lists the lengths (5 minutes to 3 hours); **Other…** takes seconds.
+- A new schedule can take a touch-ring item's steps: **Copy from the touch ring**.
+- The editor is one file, `page/editor.js`, which uses nothing of the page: what a place has of its own (its
+  attribute for a press, its colors, effects and icons, its sounds' names) is handed in. The
+  [Home Assistant card](https://github.com/redi2001/hatch-rest-card) carries the file word for word and adds a
+  playlist line to a step; change the editor here.
 - A routine can enable Child Lock while it runs.
 - A schedule can start over other playback, or skip if the Hatch is busy.
 - A schedule's slow light can use **Sunrise colors**: from deep red through amber to its own color.

@@ -33,6 +33,7 @@ SCRIPT = [
     "wav.js",            # a WAV file from decoded sound: names, sizes, mixing, the bytes (nothing of the page in it)
     "stock.js",          # the favourites the original firmware kept on the card: reading its file (nothing of the page in it)
     "buttons.js",        # Settings, Buttons: SHARED word for word with the Home Assistant card (nothing of the page in it)
+    "editor.js",         # the editor of a ring item or a schedule: SHARED word for word with the Home Assistant card
     "library.js",        # the card's sound list; a person's own recordings and sending one; the original's favourites offered
     "zones.js",          # timezones
     "draw_home.js",      # the Home and Schedule screens, and what several screens share
