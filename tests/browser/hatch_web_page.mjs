@@ -85,6 +85,11 @@ await p.goto(base + '/', { waitUntil: 'networkidle' }); await sleep(600);
 await section('first look: an empty Hatch that does not know where it is', async () => {
   ok((await p.locator('.tabs button').allInnerTexts()).map((x) => x.trim()).join(' | ') === 'Play | Schedule | Settings' && await p.locator('.tabs button.on').getAttribute('data-v') === 'play', 'three tabs, Play first, and the page opens on it', (await p.locator('.tabs button').allInnerTexts()).join('|'));
   ok((await p.locator('.seg [data-a="lib"]').allInnerTexts()).map((x) => x.trim()).join(' | ') === 'Sound | Light | Touch ring' && await p.locator('.seg button.on').getAttribute('data-v') === 'sound', 'Play has three parts: Sound, Light, Touch ring; with nothing on it shows the sounds');
+  { // Laid out for three: the tabs fill the bar, and Play's three parts stand on one row.
+    const box = (sel) => p.locator(sel).evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right)]; }));
+    const tb = await box('.tabs button'), sg = await box('.seg [data-a="lib"]'), bar = (await box('.tabs'))[0];
+    ok(new Set(sg.map((r) => r[1])).size === 1 && new Set(tb.map((r) => r[1])).size === 1 && bar[2] - tb[2][2] < 16 && tb[0][0] - bar[0] < 16, 'both rows are laid out for three: one line each, the tabs across the whole bar', JSON.stringify([tb, sg, bar]));
+  }
   await ring();
   ok(/^Off$/.test((await txt('.top .st')).trim()) && /Nothing on the touch ring yet/.test(await txt()) && await p.locator('.seg button.on').getAttribute('aria-selected') === 'true', 'a new Hatch: off (the top row says so), an empty touch ring');
   await sleep(3000);
