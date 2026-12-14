@@ -44,7 +44,7 @@
   {
     "screen": "editor",
     "side": "card",
-    "line": "text \"Playlist\"",
+    "line": "text \"Playlist\"|^body: text \"None\"$|^body: button \"Choose\"$",
     "why": "Music Assistant playlists need Home Assistant"
   },
   {
