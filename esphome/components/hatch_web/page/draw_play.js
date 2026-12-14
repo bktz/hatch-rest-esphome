@@ -34,14 +34,21 @@ function soundList(mode, chosen) {
     ${S.files ? "" : `<div class="warn"><span>${S.reading ? "Reading the sounds on the card…" : "This Hatch has hundreds more sounds on its card."}</span>${S.reading ? "" : `<button class="primary" data-a="readfiles">Read the sound list</button>`}</div>`}
     <div id="list">${add}${rows}</div>`;
 }
-function play() {
-  const s = S.s, l = s.light, snd = s.sound, vol = snd.vol, k = s.clock, kb = held("kb", k.b), side = ["sound", "light", "ring"].includes(S.lib) ? S.lib : "sound";
+// The sound's own row, on every screen: mute, how loud, and pause or play. (On Play > Sound it stands under the
+// three parts' row; everywhere else it is the first thing under the top row.)
+function volRow() {
+  const snd = S.s.sound, vol = snd.vol;
   const pp = snd.state === "playing" ? `<button class="pp" data-a="pause" aria-label="Pause">${I.pause}</button>` : snd.state === "paused" ? `<button class="pp" data-a="resume" aria-label="Resume">${I.play}</button>`
     : `<button class="pp" data-a="playlast" aria-label="Play" ${store.get("hatch-last") ? "" : "disabled"}>${I.play}</button>`;
+  return `<div class="row"><button class="iconbtn ${snd.muted ? "on" : ""}" data-a="mute" aria-pressed="${snd.muted}" aria-label="${snd.muted ? "Unmute" : "Mute"}">${snd.muted ? I.mute : I.vol}</button>
+        ${range(`data-k="vol" aria-label="Volume" class="${snd.muted ? "dim" : ""}"`, vol, 0)}<span class="val">${vol}%</span>${pp}</div>`;
+}
+const playSide = () => ["sound", "light", "ring"].includes(S.lib) ? S.lib : "sound";
+function play() {
+  const s = S.s, l = s.light, k = s.clock, kb = held("kb", k.b), side = playSide();
   return `${nowBar()}
     <div class="seg" role="tablist">${[["sound", "Sound"], ["light", "Light"], ["ring", "Touch ring"]].map(([v, n]) => `<button class="${side === v ? "on" : ""}" role="tab" aria-selected="${side === v}" data-a="lib" data-v="${v}">${n}</button>`).join("")}</div>
-    ${side === "ring" ? ringList() : side === "sound" ? `<div class="row"><button class="iconbtn ${snd.muted ? "on" : ""}" data-a="mute" aria-pressed="${snd.muted}" aria-label="${snd.muted ? "Unmute" : "Mute"}">${snd.muted ? I.mute : I.vol}</button>
-        ${range(`data-k="vol" aria-label="Volume" class="${snd.muted ? "dim" : ""}"`, vol, 0)}<span class="val">${vol}%</span>${pp}</div>${soundList("play")}`
+    ${side === "ring" ? ringList() : side === "sound" ? `${volRow()}${soundList("play")}`
       : (([color, effect]) => `<h3 class="sec">Color</h3><section>${color}</section>
         <h3 class="sec">Effect</h3><section>${effect}</section>
         <h3 class="sec">Clock</h3>

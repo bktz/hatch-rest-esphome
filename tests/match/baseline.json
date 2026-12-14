@@ -12,22 +12,12 @@
   "layout": 15
  },
  "Play / Light": {
-  "content": [
-   "card body: button \"Mute\"",
-   "card body: button \"Pause\"",
-   "card body: slider \"Volume\" = #",
-   "card body: text \"#%\""
-  ],
-  "layout": 32
+  "content": [],
+  "layout": 0
  },
  "Play / Touch ring": {
-  "content": [
-   "card body: button \"Mute\"",
-   "card body: button \"Pause\"",
-   "card body: slider \"Volume\" = #",
-   "card body: text \"#%\""
-  ],
-  "layout": 11
+  "content": [],
+  "layout": 0
  },
  "Touch ring / Add (editor)": {
   "content": [
@@ -56,23 +46,15 @@
  },
  "Timer (top row)": {
   "content": [
-   "card body: button \"# more minutes\"",
-   "card body: button \"Mute\"",
-   "card body: button \"Pause\"",
-   "card body: slider \"Volume\" = #",
-   "card body: text \"#%\""
+   "card body: button \"# more minutes\""
   ],
-  "layout": 11
+  "layout": 15
  },
  "Schedule": {
   "content": [
-   "card body: button \"Mute\"",
-   "card body: button \"Pause\"",
-   "card body: button \"Start “Bedtime” (#:#) now\"",
-   "card body: slider \"Volume\" = #",
-   "card body: text \"#%\""
+   "card body: button \"Start “Bedtime” (#:#) now\""
   ],
-  "layout": 13
+  "layout": 11
  },
  "Schedule / Add (editor)": {
   "content": [
@@ -114,81 +96,49 @@
  },
  "Settings": {
   "content": [
-   "card body: button \"Mute\"",
-   "card body: button \"Pause\"",
-   "card body: button \"Updates · up to date\"",
-   "card body: slider \"Volume\" = #",
-   "card body: text \"#%\""
+   "card body: button \"Updates · up to date\""
   ],
-  "layout": 7
+  "layout": 0
  },
  "Settings / clock": {
   "content": [
-   "card body: button \"Mute\"",
-   "card body: button \"Pause\"",
    "card body: button \"Send\"",
    "card body: field \"Message to scroll once\"",
-   "card body: slider \"Volume\" = #",
    "card body: switch \"Display on\" [on]",
-   "card body: text \"#%\"",
    "card body: text \"Display on\"",
    "page body: button \"Change\"",
    "page body: text \"Always\"",
    "page body: text \"When it shows\""
   ],
-  "layout": 4
+  "layout": 0
  },
  "Settings / lock": {
-  "content": [
-   "card body: button \"Mute\"",
-   "card body: button \"Pause\"",
-   "card body: slider \"Volume\" = #",
-   "card body: text \"#%\""
-  ],
-  "layout": 11
+  "content": [],
+  "layout": 0
  },
  "Settings / lock / lockrule": {
-  "content": [
-   "card body: button \"Mute\"",
-   "card body: button \"Pause\"",
-   "card body: slider \"Volume\" = #",
-   "card body: text \"#%\""
-  ],
-  "layout": 4
+  "content": [],
+  "layout": 0
  },
  "Settings / lock / program": {
-  "content": [
-   "card body: button \"Mute\"",
-   "card body: button \"Pause\"",
-   "card body: slider \"Volume\" = #",
-   "card body: text \"#%\""
-  ],
-  "layout": 22
+  "content": [],
+  "layout": 0
  },
  "Settings / lock / night": {
-  "content": [
-   "card body: button \"Mute\"",
-   "card body: button \"Pause\"",
-   "card body: slider \"Volume\" = #",
-   "card body: text \"#%\""
-  ],
-  "layout": 14
+  "content": [],
+  "layout": 3
  },
  "Settings / sound": {
   "content": [
-   "card body: button \"Mute\"",
-   "card body: button \"Pause\"",
    "card body: button \"Show\"",
-   "card body: slider \"Volume\" = #",
    "card body: switch \"Loop sounds\" [on]",
    "card body: text \"# near-duplicates kept out of the lists\"",
-   "card body: text \"#%\"",
    "card body: text \"Archive\"",
    "card body: text \"Loop sounds\"",
    "card body: text \"Not read yet\"",
    "page body: text \"# read\""
   ],
-  "layout": 14
+  "layout": 1
  },
  "Settings / wifi": {
   "content": [],
@@ -196,13 +146,9 @@
  },
  "Settings / about": {
   "content": [
-   "card body: button \"Mute\"",
-   "card body: button \"Pause\"",
    "card body: link \"#.#.#.#\"",
-   "card body: slider \"Volume\" = #",
    "card body: switch \"Travel mode\"",
    "card body: text \"# kB\"",
-   "card body: text \"#%\"",
    "card body: text \"-# dBm\"",
    "card body: text \"Address\"",
    "card body: text \"Memory free\"",

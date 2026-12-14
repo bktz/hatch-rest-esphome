@@ -79,7 +79,9 @@ def test_the_page_is_one_file_that_asks_nothing_of_the_internet():
     assert html.count('const CDN = "https://cdn.jsdelivr.net/gh/redi2001/hatch-rest-card@main/"') == 1
     # (Only the catalogue is fetched from there, and its pictures are shown only once it has been reached.)
     assert html.count("fetch(CDN") == 1 and "if (!artOk" in html
-    assert len(html.encode()) < 192_000
+    # What a Hatch keeps and sends is the page gzipped (about 56 KB of a 3 MB slot, sent straight from flash): this
+    # only keeps the source from growing unnoticed.
+    assert len(html.encode()) < 240_000
 
 
 def test_the_page_takes_its_limits_from_the_hatch():

@@ -95,7 +95,7 @@ input.search{background:var(--card);margin:2px 0 8px}input::placeholder{color:va
 .uprow progress{flex:none;width:96px;height:8px;border-radius:99px;accent-color:var(--accent)}
 .nonebtn{width:100%;display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:0 14px;min-height:48px;margin-bottom:10px;border:2px solid transparent}.nonebtn.sel{border-color:var(--accent)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
-.stile{background:var(--card);border-radius:14px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13.5px;border:2px solid transparent;text-align:center}.stile svg{width:28px;height:28px;color:#c9d6f0}.stile.sel{border-color:var(--accent);color:var(--accent)}
+.stile{background:var(--card);border-radius:14px;padding:6px 6px 10px;display:flex;flex-direction:column;align-items:stretch;gap:8px;font-size:13.5px;border:2px solid transparent;text-align:center}.stile svg{width:28px;height:28px;color:#c9d6f0}.stile.sel{border-color:var(--accent);color:var(--accent)}
 .line{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px}.line+.line{border-top:1px solid #1d3157}
 .two{display:flex;flex-direction:column;min-width:0}.two small{color:var(--mute);font-size:13px}
 .sw-t{width:52px;height:32px;min-height:32px;border-radius:99px;background:var(--raise);position:relative;flex:none}
@@ -135,7 +135,7 @@ button{transition:transform .12s ease,background .15s ease,opacity .15s ease}but
 .links{display:flex;justify-content:center;gap:8px;margin-top:6px}.links button{color:var(--mute);font-size:14px;padding:0 14px;border-radius:99px}
 .addr{user-select:all;-webkit-user-select:all;font-size:15px;margin:10px 0 0}
 .next{text-align:center;margin-top:18px}.next p{margin:4px 0 14px}.next .hint{margin-top:14px}
-.pth,.sic{position:relative}.sic{width:44px;height:44px;border-radius:10px;overflow:hidden;display:grid;place-items:center}.pth{overflow:hidden}
+.pth,.sic{position:relative}.sic{aspect-ratio:1;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:var(--raise)}.pth{overflow:hidden}
 .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}.pic.in{opacity:1}
 
 /* ---- 2026-12-10: Settings as a list of groups, the clock's switch beside its heading, a round "turn off" ---- */

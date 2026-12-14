@@ -515,8 +515,11 @@ await section('read again and again: what did not change is not drawn again (a r
   await p.evaluate(() => { window.__kids = [...document.querySelectorAll('.scroll > *, .scroll .card, .tabs button, .top .lamp')]; window.__muts = []; new MutationObserver((m) => window.__muts.push(...m)).observe(document.getElementById('app'), { subtree: true, childList: true, attributes: true, characterData: true }); });
   await doOp({ op: 'vol', v: 44 }); await look();
   const changed = await p.evaluate(() => window.__muts.map((m) => (m.target.nodeType === 3 ? m.target.parentElement : m.target)));
-  ok(/44%/.test(await txt('.now')) && await p.evaluate(() => window.__kids.every((n) => n.isConnected) && window.__muts.length > 0 && window.__muts.every((m) => m.type === 'characterData' && (m.target.parentElement.closest('.top .st')))),
-    'a new volume changes only its own text', String(await p.evaluate(() => window.__muts.map((m) => m.type + ':' + (m.target.nodeType === 3 ? m.target.parentElement.tagName : m.target.tagName)).join(','))));
+  ok(/44%/.test(await txt('.now')) && await p.evaluate(() => window.__kids.every((n) => n.isConnected) && window.__muts.length > 0 && window.__muts.every((m) => {
+      // (The text in the top row, and the sound's own row where a screen has it: its slider and the figure beside it. No element is made or taken away.)
+      const el = m.target.nodeType === 3 ? m.target.parentElement : m.target;
+      return m.type === 'characterData' ? !!el.closest('.top .st, .row .val') : m.type === 'attributes' && el.matches('.row input[data-k="vol"]'); })),
+    'a new volume changes only its own text and its own slider', String(await p.evaluate(() => window.__muts.map((m) => m.type + ':' + (m.target.nodeType === 3 ? m.target.parentElement.tagName : m.target.tagName)).join(','))));
 });
 await section('a sound on repeat: no 22-second bar going round; "on repeat" on its own line and the turn-off time; the box keeps its height', async () => {
   await p.route('**/api/state', async (r) => { const res = await r.fetch(); const j = await res.json(); if (j.sound && j.sound.state !== 'idle') Object.assign(j.sound, { dur: 21.9, pos: 5, loop: true }); j.off_in = 1800; await r.fulfill({ response: res, json: j }); });
