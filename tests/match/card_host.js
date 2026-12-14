@@ -62,7 +62,7 @@ window.matchHost = async function (FIX, STOCK) {
       H.calls.push(`esphome.${m.service}`); return { response: {} };
     } });
   put(await get('/api/state'));
-  const el = (window.__el = document.createElement('hatch-app')); el.setConfig({ type: 'custom:hatch-app' }); document.body.appendChild(el); el.hass = H.hass();
+  const el = (window.__el = document.createElement('hatch-app')); el.setConfig({ type: 'custom:hatch-app' }); el.style.setProperty('--app-h', '100vh'); document.body.appendChild(el); el.hass = H.hass();
   H.look = async () => { if (put(await get('/api/state'))) el.hass = H.hass(); };
   setInterval(() => H.look().catch(() => {}), 1000);
   el._open(P);

@@ -1,62 +1,98 @@
 [
- {
-  "screen": "^Settings / wifi$",
-  "side": "page",
-  "line": "^SCREEN",
-  "why": "Wi-Fi is set on the Hatch's own page"
- },
- {
-  "screen": "^Settings$",
-  "side": "page",
-  "line": "button \"Wi-Fi ",
-  "why": "Wi-Fi is set on the Hatch's own page"
- },
- {
-  "screen": "^Settings / copy$",
-  "side": "card",
-  "line": "^SCREEN",
-  "why": "Copy from another Hatch needs Home Assistant"
- },
- {
-  "screen": "^Settings$",
-  "side": "card",
-  "line": "button \"Copy from another Hatch\"",
-  "why": "Copy from another Hatch needs Home Assistant"
- },
- {
-  "screen": "",
-  "side": "card",
-  "line": "^top: button \"All Hatches\"$",
-  "why": "the card has several Hatches in front"
- },
- {
-  "screen": "^Settings / recent$",
-  "side": "",
-  "line": "^body: ",
-  "why": "Recent: the card shows Home Assistant's logbook, the page the Hatch's own list"
- },
- {
-  "screen": "^Settings / clock$",
-  "side": "page",
-  "line": "Timezone|select \"\" = .*\\(of 27\\)|Chosen here|Use this phone's|The Hatch's clock says",
-  "why": "the time zone is set on the Hatch's own page"
- },
- {
-  "screen": "editor",
-  "side": "card",
-  "line": "text \"Playlist\"",
-  "why": "Music Assistant playlists need Home Assistant"
- },
- {
-  "screen": "^Settings / about$",
-  "side": "card",
-  "line": "Reload from Home Assistant|Edit this dashboard",
-  "why": "Home Assistant's own"
- },
- {
-  "screen": "^Settings / about$",
-  "side": "page",
-  "line": "Update password|Shown in Home Assistant",
-  "why": "the update password is told to Home Assistant only"
- }
+  {
+    "screen": "^Settings / wifi$",
+    "side": "page",
+    "line": "^SCREEN",
+    "why": "Wi-Fi is set on the Hatch's own page"
+  },
+  {
+    "screen": "^Settings$",
+    "side": "page",
+    "line": "button \"Wi-Fi ",
+    "why": "Wi-Fi is set on the Hatch's own page"
+  },
+  {
+    "screen": "^Settings / copy$",
+    "side": "card",
+    "line": "^SCREEN",
+    "why": "Copy from another Hatch needs Home Assistant"
+  },
+  {
+    "screen": "^Settings$",
+    "side": "card",
+    "line": "button \"Copy from another Hatch\"",
+    "why": "Copy from another Hatch needs Home Assistant"
+  },
+  {
+    "screen": "",
+    "side": "card",
+    "line": "^top: button \"All Hatches\"$",
+    "why": "the card has several Hatches in front"
+  },
+  {
+    "screen": "^Settings / recent$",
+    "side": "",
+    "line": "^body: ",
+    "why": "Recent: the card shows Home Assistant's logbook, the page the Hatch's own list"
+  },
+  {
+    "screen": "^Settings / clock$",
+    "side": "page",
+    "line": "Timezone|select \"\" = .*\\(of 27\\)|Chosen here|Use this phone's|The Hatch's clock says",
+    "why": "the time zone is set on the Hatch's own page"
+  },
+  {
+    "screen": "editor",
+    "side": "card",
+    "line": "text \"Playlist\"",
+    "why": "Music Assistant playlists need Home Assistant"
+  },
+  {
+    "screen": "^Settings / about$",
+    "side": "card",
+    "line": "Reload from Home Assistant|Edit this dashboard",
+    "why": "Home Assistant's own"
+  },
+  {
+    "screen": "^Settings / about$",
+    "side": "page",
+    "line": "Update password|Shown in Home Assistant",
+    "why": "the update password is told to Home Assistant only"
+  },
+  {
+    "screen": "^Settings$",
+    "side": "page",
+    "line": "text \"Name\"|field \"This Hatch's name\"",
+    "why": "The page renames the Hatch itself, in a box on the list; in Home Assistant a name is the device's, changed in Home Assistant's own dialog."
+  },
+  {
+    "screen": "^Settings$",
+    "side": "card",
+    "line": "button \"Name ",
+    "why": "See above: the card's Name row opens Home Assistant's rename dialog."
+  },
+  {
+    "screen": "^Settings$",
+    "side": "page",
+    "line": "button \"Clock ",
+    "why": "The page's Clock line ends with the timezone, which only the Hatch's page sets."
+  },
+  {
+    "screen": "^Settings$",
+    "side": "card",
+    "line": "button \"Clock ",
+    "why": "See above."
+  },
+  {
+    "screen": "^Settings$",
+    "side": "page",
+    "line": "text \"Start over\"|text \"Forget everything and set up again\"|button \"Start over\"",
+    "why": "Starting over needs the Hatch's own page."
+  },
+  {
+    "screen": "^Settings$",
+    "side": "card",
+    "line": "text \"Hatch app ",
+    "why": "The app's own version."
+  }
 ]

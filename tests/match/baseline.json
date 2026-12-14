@@ -1,68 +1,33 @@
 {
  "Play / Sound": {
   "content": [
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Meditation\"",
    "card body: button \"Read the sound list\"",
    "card body: button \"Stories\"",
-   "card body: button \"Turn off after a while\"",
-   "card body: button \"Turn off\"",
    "card body: text \"This Hatch has hundreds more sounds on its card. Reading the list takes a few seconds and only needs doing once.\"",
-   "card top: text \"Hatch Test\"",
-   "order body: tab \"Light\"",
-   "order body: tab \"Sound\" [on]",
-   "order body: tab \"Touch ring\"",
    "page body: button \"My recordings\"",
    "page body: button \"Sleep\"",
-   "page body: button \"Wake-ups\"",
-   "page top: button \"Hatch Test Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Light and sound\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
+   "page body: button \"Wake-ups\""
   ],
-  "layout": 25
+  "layout": 15
  },
  "Play / Light": {
   "content": [
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Mute\"",
-   "card body: button \"Off\"",
    "card body: button \"Pause\"",
-   "card body: button \"Turn off after a while\"",
-   "card body: button \"Turn off\"",
    "card body: slider \"Volume\" = #",
-   "card body: text \"#%\"",
-   "card top: text \"Hatch Test\"",
-   "order body: slider \"Brightness\" = #",
-   "order body: text \"#%\"",
-   "page body: button \"Light off\"",
-   "page top: button \"Hatch Test Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Light and sound\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
+   "card body: text \"#%\""
   ],
-  "layout": 33
+  "layout": 32
  },
  "Play / Touch ring": {
   "content": [
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Mute\"",
-   "card body: button \"Night light Stays on\"",
-   "card body: button \"Ocean Stays on\"",
    "card body: button \"Pause\"",
-   "card body: button \"Turn off after a while\"",
-   "card body: button \"Turn off\"",
    "card body: slider \"Volume\" = #",
-   "card body: text \"#%\"",
-   "card top: text \"Hatch Test\"",
-   "page body: button \"Night light Light #% · No sound\"",
-   "page body: button \"Ocean Light #% · Ocean #%\"",
-   "page top: button \"Hatch Test Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Light and sound\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
+   "card body: text \"#%\""
   ],
-  "layout": 13
+  "layout": 11
  },
  "Touch ring / Add (editor)": {
   "content": [
@@ -72,7 +37,6 @@
    "card body: text \"How long\"",
    "card body: text \"Light\"",
    "card body: text \"WHAT PLAYS\"",
-   "card top: button \"Cancel\"",
    "order body: slider \"Brightness\" = #",
    "order body: text \"#%\"",
    "page body: button \"Add a step\"",
@@ -86,50 +50,29 @@
    "page body: text \"Child Lock during this routine\"",
    "page body: text \"End this step\"",
    "page body: text \"Light fade in seconds\"",
-   "page body: text \"When the top is tapped\"",
-   "page top: button \"Back\""
+   "page body: text \"When the top is tapped\""
   ],
-  "layout": 33
+  "layout": 28
  },
  "Timer (top row)": {
   "content": [
    "card body: button \"# more minutes\"",
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Mute\"",
-   "card body: button \"Night light Stays on\"",
-   "card body: button \"Ocean Stays on\"",
    "card body: button \"Pause\"",
-   "card body: button \"Turn off after a while\" [open]",
-   "card body: button \"Turn off\"",
    "card body: slider \"Volume\" = #",
-   "card body: text \"#%\"",
-   "card top: text \"Hatch Test\"",
-   "page body: button \"Night light Light #% · No sound\"",
-   "page body: button \"Ocean Light #% · Ocean #%\"",
-   "page top: button \"Hatch Test Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Light and sound\"",
-   "page top: button \"Turn off after a while\" [open]",
-   "page top: button \"Turn off\""
+   "card body: text \"#%\""
   ],
-  "layout": 20
+  "layout": 11
  },
  "Schedule": {
   "content": [
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Mute\"",
    "card body: button \"Pause\"",
    "card body: button \"Start “Bedtime” (#:#) now\"",
-   "card body: button \"Turn off after a while\"",
-   "card body: button \"Turn off\"",
    "card body: slider \"Volume\" = #",
-   "card body: text \"#%\"",
-   "card top: text \"Hatch Test\"",
-   "page top: button \"Hatch Test Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Light and sound\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
+   "card body: text \"#%\""
   ],
-  "layout": 17
+  "layout": 13
  },
  "Schedule / Add (editor)": {
   "content": [
@@ -142,7 +85,6 @@
    "card body: text \"Light\"",
    "card body: text \"SLOW LIGHT\"",
    "card body: text \"WHAT PLAYS\"",
-   "card top: button \"Cancel\"",
    "order body: select \"\" = At once (of #)",
    "order body: select \"\" = On the days above (of #)",
    "order body: slider \"Brightness\" = #",
@@ -166,50 +108,25 @@
    "page body: text \"End this step\"",
    "page body: text \"If something is playing\"",
    "page body: text \"Light fade in seconds\"",
-   "page body: text \"When the top is tapped\"",
-   "page top: button \"Back\""
+   "page body: text \"When the top is tapped\""
   ],
-  "layout": 43
+  "layout": 28
  },
  "Settings": {
   "content": [
-   "card body: button \"About Plugged in · charging #%\"",
-   "card body: button \"Clock #-hour · On\"",
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Mute\"",
-   "card body: button \"Name Hatch Test\"",
    "card body: button \"Pause\"",
-   "card body: button \"Turn off after a while\"",
-   "card body: button \"Turn off\"",
-   "card body: button \"Updates · Up to date\"",
+   "card body: button \"Updates · up to date\"",
    "card body: slider \"Volume\" = #",
-   "card body: text \"#%\"",
-   "card body: text \"Hatch app #.#.#.\"",
-   "card top: text \"Hatch Test\"",
-   "page body: button \"About Plugged in · #%\"",
-   "page body: button \"Clock #-hour · Central (Chicago)\"",
-   "page body: button \"Restart\"",
-   "page body: button \"Start over\"",
-   "page body: field \"This Hatch's name\"",
-   "page body: text \"Forget everything and set up again\"",
-   "page body: text \"Name\"",
-   "page body: text \"Restart the Hatch\"",
-   "page body: text \"Start over\"",
-   "page top: button \"Hatch Test Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Light and sound\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
+   "card body: text \"#%\""
   ],
-  "layout": 8
+  "layout": 7
  },
  "Settings / clock": {
   "content": [
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Mute\"",
    "card body: button \"Pause\"",
    "card body: button \"Send\"",
-   "card body: button \"Turn off after a while\"",
-   "card body: button \"Turn off\"",
    "card body: field \"Message to scroll once\"",
    "card body: slider \"Volume\" = #",
    "card body: switch \"#-hour\"",
@@ -219,103 +136,58 @@
    "card body: text \"#%\"",
    "card body: text \"As bright as the night light\"",
    "card body: text \"Display on\"",
-   "card top: button \"Settings\"",
-   "card top: text \"Clock\"",
    "page body: button \"Change\"",
    "page body: select \"\" = Central (Chicago) (of #)",
    "page body: switch \"#-hour time\"",
    "page body: switch \"Show the clock\" [on]",
    "page body: text \"Always\"",
    "page body: text \"From the phone it was set up with\"",
-   "page body: text \"When it shows\"",
-   "page top: button \"Back\"",
-   "page top: button \"Clock Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
+   "page body: text \"When it shows\""
   ],
-  "layout": 6
+  "layout": 2
  },
  "Settings / lock": {
   "content": [
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Mute\"",
    "card body: button \"Pause\"",
-   "card body: button \"Turn off after a while\"",
-   "card body: button \"Turn off\"",
    "card body: slider \"Volume\" = #",
-   "card body: text \"#%\"",
-   "card top: button \"Settings\"",
-   "card top: text \"Buttons\"",
-   "page top: button \"Back\"",
-   "page top: button \"Buttons Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
+   "card body: text \"#%\""
   ],
-  "layout": 15
+  "layout": 11
  },
  "Settings / lock / lockrule": {
   "content": [
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Mute\"",
    "card body: button \"Pause\"",
-   "card body: button \"Turn off after a while\"",
-   "card body: button \"Turn off\"",
    "card body: slider \"Volume\" = #",
-   "card body: text \"#%\"",
-   "card top: button \"Buttons\"",
-   "card top: text \"Lock automatically\"",
-   "page top: button \"Back\"",
-   "page top: button \"Lock automatically Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
+   "card body: text \"#%\""
   ],
-  "layout": 8
+  "layout": 4
  },
  "Settings / lock / program": {
   "content": [
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Mute\"",
    "card body: button \"Pause\"",
-   "card body: button \"Turn off after a while\"",
-   "card body: button \"Turn off\"",
    "card body: slider \"Volume\" = #",
-   "card body: text \"#%\"",
-   "card top: button \"Buttons\"",
-   "card top: text \"Program buttons\"",
-   "page top: button \"Back\"",
-   "page top: button \"Program buttons Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
+   "card body: text \"#%\""
   ],
-  "layout": 26
+  "layout": 22
  },
  "Settings / lock / night": {
   "content": [
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Mute\"",
    "card body: button \"Pause\"",
-   "card body: button \"Turn off after a while\"",
-   "card body: button \"Turn off\"",
    "card body: slider \"Volume\" = #",
-   "card body: text \"#%\"",
-   "card top: button \"Buttons\"",
-   "card top: text \"Night light button\"",
-   "page top: button \"Back\"",
-   "page top: button \"Night light button Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
+   "card body: text \"#%\""
   ],
-  "layout": 18
+  "layout": 14
  },
  "Settings / sound": {
   "content": [
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Mute\"",
    "card body: button \"Pause\"",
    "card body: button \"Read list\"",
    "card body: button \"Show\"",
-   "card body: button \"Turn off after a while\"",
-   "card body: button \"Turn off\"",
    "card body: slider \"Volume\" = #",
    "card body: switch \"Loop sounds\" [on]",
    "card body: text \"# near-duplicates kept out of the lists\"",
@@ -323,20 +195,14 @@
    "card body: text \"Archive\"",
    "card body: text \"Loop sounds\"",
    "card body: text \"Not read from this Hatch yet\"",
-   "card top: button \"Settings\"",
-   "card top: text \"Sound\"",
    "page body: button \"Refresh\"",
    "page body: switch \"Wake-up alarms\" [on]",
    "page body: text \"# read\"",
    "page body: text \"On\"",
    "page body: text \"Sounds on the card\"",
-   "page body: text \"Wake-up alarms\"",
-   "page top: button \"Back\"",
-   "page top: button \"Sound Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
+   "page body: text \"Wake-up alarms\""
   ],
-  "layout": 12
+  "layout": 8
  },
  "Settings / wifi": {
   "content": [],
@@ -344,12 +210,8 @@
  },
  "Settings / about": {
   "content": [
-   "card body: button \"Light #% · Brahms Lullaby #%\"",
    "card body: button \"Mute\"",
    "card body: button \"Pause\"",
-   "card body: button \"Restart the Hatch\"",
-   "card body: button \"Turn off after a while\"",
-   "card body: button \"Turn off\"",
    "card body: link \"#.#.#.#\"",
    "card body: slider \"Volume\" = #",
    "card body: switch \"Travel mode\"",
@@ -360,32 +222,17 @@
    "card body: text \"ESPHome #.#.#\"",
    "card body: text \"Memory free\"",
    "card body: text \"None\"",
-   "card body: text \"Plugged in · charging #%\"",
    "card body: text \"Power fault\"",
    "card body: text \"Travel mode\"",
    "card body: text \"Wi-Fi signal\"",
-   "card top: button \"Settings\"",
-   "card top: text \"About\"",
    "page body: text \"#.#.# (pretend)\"",
-   "page body: text \"No problems reported.\"",
-   "page body: text \"Plugged in · #%\"",
-   "page top: button \"About Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Back\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
+   "page body: text \"No problems reported.\""
   ],
-  "layout": 10
+  "layout": 7
  },
  "Settings / recent": {
-  "content": [
-   "card top: button \"Settings\"",
-   "card top: text \"Recent\"",
-   "page top: button \"Back\"",
-   "page top: button \"Recent Light on #% · Brahms Lullaby #% · on repeat\"",
-   "page top: button \"Turn off after a while\"",
-   "page top: button \"Turn off\""
-  ],
-  "layout": 4
+  "content": [],
+  "layout": 0
  },
  "Settings / updates": {
   "content": [

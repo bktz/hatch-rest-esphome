@@ -136,8 +136,11 @@ if (mode === 'sim') {
       h.callWS = (m) => { if (m && !wsRead(m)) { window.__caught.push(`ws ${m.domain}.${m.service} ${op(m)}`); return Promise.resolve({ response: { status: 200, body: '{"ok":true}' } }); } return cw.call(h, m); };
       h.__fenced = true; }, 10); }, [TOKEN, HA]);
   cp = await cctx.newPage();
+  // MATCH_CARD_FILE: a card file to try in Home Assistant before it is deployed there (served to this browser only).
+  if (process.env.MATCH_CARD_FILE) await cp.route(/\/hatch-app\.js(\?|$)/, (r) => r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(process.env.MATCH_CARD_FILE, 'utf8') }));
   await Promise.all([pp.goto(HATCH + '/', { waitUntil: 'networkidle' }).then(() => sleep(2500)),
-    cp.goto(HA + '/hatch-app/hatch', { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {}).then(() => sleep(9000)).then(() => cp.locator('hatch-app').evaluate((e, d) => e._open(d), DEV)).then(() => sleep(8000))]);
+    cp.goto(HA + '/hatch-app/hatch', { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {}).then(() => sleep(9000)).then(() => cp.screenshot({ path: path.join(OUT, 'card-list-of-hatches.png') }).catch(() => {}))
+      .then(() => cp.locator('hatch-app').evaluate((e, d) => e._open(d), DEV)).then(() => sleep(8000))]);
   cardCalls = () => cp.evaluate(() => window.__caught || []);
 }
 pp.on('pageerror', (e) => errs.page.push(String(e).slice(0, 200))); cp.on('pageerror', (e) => errs.card.push(String(e).slice(0, 200)));
