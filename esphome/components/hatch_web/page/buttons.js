@@ -65,8 +65,8 @@ const BUTTONS = (() => {
       const t = words(m), on = !!m.lock, n = m.night;
       const rows = (m.buttons ? nav("program", TITLES.program[0], "What each button controls and sends") : "")
         + (hasNight(m) ? nav("night", TITLES.night[0], `<i class="nd" style="--c:${x.css(n.rgbw)}"></i>${n.b}%`) : "");
-      return `<h3 class="sec">Child Lock</h3><section><div class="line wrap"><span>Buttons are</span><div class="seg mini st" role="group" aria-label="Child Lock">${[[0, "Unlocked"], [1, "Locked"]].map(([v, l]) => `<button class="${on === !!v ? "on" : ""}" ${a("b-lock", v)} aria-pressed="${on === !!v}">${l}</button>`).join("")}</div>${t.why ? `<small class="why${on ? " on" : ""}">${on ? LOCK : ""}${t.why}</small>` : ""}</div>
-      <div class="line"><span class="two">${TITLES.lockrule[0]}<small>${t.rule}</small></span><button class="small" ${a("set", "lockrule")}>Change</button></div>
+      return `<h3 class="sec">Child Lock</h3><section><div class="line bl wrap"><span>Buttons are</span><div class="seg mini st" role="group" aria-label="Child Lock">${[[0, "Unlocked"], [1, "Locked"]].map(([v, l]) => `<button class="${on === !!v ? "on" : ""}" ${a("b-lock", v)} aria-pressed="${on === !!v}">${l}</button>`).join("")}</div>${t.why ? `<small class="why${on ? " on" : ""}">${on ? LOCK : ""}${t.why}</small>` : ""}</div>
+      <div class="line bl"><span class="two">${TITLES.lockrule[0]}<small>${t.rule}</small></span><button class="small" ${a("set", "lockrule")}>Change</button></div>
       <p class="inl">While locked, presses are ignored.${!m.buttons || m.buttons.night_light ? "<br>Night light button still works." : ""}</p></section>
       ${rows ? `<section class="navs">${rows}</section>` : ""}`;
     }
