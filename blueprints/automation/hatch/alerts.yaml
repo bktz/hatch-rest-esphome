@@ -2,7 +2,8 @@ blueprint:
   name: Hatch alerts
   description: >-
     Phone alerts for one Hatch running this firmware: offline, on battery, battery low, a schedule that didn't start,
-    a restart nobody asked for, a power cut, no sounds, silent. Make one automation per Hatch.
+    a restart nobody asked for, a power cut, no sounds, silent. Make one automation per Hatch. Each alert is
+    written into the Hatch's logbook too.
 
 
     The automation only reads what the Hatch reports to Home Assistant; it sends nothing to the Hatch. An update, the
@@ -139,6 +140,12 @@ triggers:
     value_template: >-
       {% set e = device_entities(hatch) | select('match', 'binary_sensor\..*_card_problem$') | first | default('') %}
       {{ e != '' and is_state(e, 'on') }}
+  # The card works again. (Only after a problem: see "kind" below.)
+  - trigger: template
+    id: sounds
+    value_template: >-
+      {% set e = device_entities(hatch) | select('match', 'binary_sensor\..*_card_problem$') | first | default('') %}
+      {{ e != '' and is_state(e, 'off') }}
   - trigger: template
     id: amplifier
     for:
@@ -186,6 +193,8 @@ actions:
       kind: >-
         {%- if trigger.id in ['even', 'odd'] -%}schedule
         {%- elif trigger.id in ['amplifier', 'stuck'] -%}silent
+        {%- elif trigger.id == 'sounds' -%}
+        {{ 'sounds' if trigger.from_state is defined and trigger.from_state is not none and trigger.from_state.state == 'on' else 'none' }}
         {%- elif trigger.id != 'restart' -%}{{ trigger.id }}
         {%- elif up | float(999999) >= 600 -%}none
         {%- elif why is search('panic|watchdog|unknown', ignorecase=True) -%}restart
@@ -198,12 +207,12 @@ actions:
         {%- set at = strptime(decision[2] ~ ' ' ~ decision[3], '%Y-%m-%d %H:%M', none) if decision | count >= 5 else none -%}
         {{ kind != 'schedule' or (at is not none and (now() - (at | as_local)).total_seconds() | abs < 7200) }}
   - condition: template
-    value_template: "{{ kind in alerts and fresh }}"
+    value_template: "{{ ('card' if kind == 'sounds' else kind) in alerts and fresh }}"
   - variables:
       title: >-
         {{ name }} {{ {'offline': 'is offline', 'battery': 'is on battery', 'low': 'battery is low',
                        'schedule': 'missed a schedule', 'restart': 'restarted itself', 'power': 'lost power',
-                       'card': 'has no sounds', 'silent': 'is silent'}[kind] }}
+                       'card': 'has no sounds', 'sounds': 'has sounds again', 'silent': 'is silent'}[kind] }}
       message: >-
         {%- set on_now -%}
         {%- if light_on and playing -%}Light on, sound playing.
@@ -223,6 +232,7 @@ actions:
         {%- endif %} {{ on_now }}
         {%- elif kind == 'power' -%}Power is back. {{ on_now }}
         {%- elif kind == 'card' -%}Sound card didn't start. Hatch keeps retrying.
+        {%- elif kind == 'sounds' -%}Sound card started.
         {%- elif trigger.id == 'amplifier' -%}Speaker didn't switch on. Restart in Home Assistant.
         {%- else -%}Player is stuck. Restart in Home Assistant.
         {%- endif -%}
@@ -239,3 +249,12 @@ actions:
         interruption-level: "{{ 'time-sensitive' if urgent else 'active' }}"
       ttl: 0
       priority: high
+  # The same in the Hatch's logbook, with the reason for a start as the Hatch gave it.
+  - action: logbook.log
+    continue_on_error: true
+    data:
+      name: "{{ name }}"
+      message: >-
+        {{ ('started again: ' ~ why) if kind in ['restart', 'power'] else (title | replace(name ~ ' ', '') ~ ': ' ~ message) }}
+      entity_id: "{{ ents | select('match', 'media_player\\..*_speaker$') | first | default('') }}"
+      domain: esphome

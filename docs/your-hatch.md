@@ -94,11 +94,13 @@ With Home Assistant and its app on your phone, a blueprint sends an alert when a
 | Restarted itself | it started again without being asked | **Nursery Hatch restarted itself**<br>It froze and reset. Light on, sound playing. |
 | Lost power | it started after a power cut | **Nursery Hatch lost power**<br>Power is back. Light on, sound off. |
 | No sounds | the card inside has not started for two minutes | **Nursery Hatch has no sounds**<br>Sound card didn't start. Hatch keeps retrying. |
+| | the card works again | **Nursery Hatch has sounds again**<br>Sound card started. |
 | Silent | a sound should play and the speaker or the player is not running | **Nursery Hatch is silent**<br>Speaker didn't switch on. Restart in Home Assistant. |
 
-Each alert can be switched off in the automation, and the three waiting times and the battery level can be changed
-there. A schedule that didn't start, a restart, no sounds and silent arrive as time-sensitive on an iPhone. An
-update, the Restart button and travel mode send no alert. A Rest has no battery: its two battery alerts stay quiet.
+Each alert is written into the Hatch's logbook in Home Assistant too. Each alert can be switched off in the
+automation, and the three waiting times and the battery level can be changed there. A schedule that didn't start, a
+restart, no sounds and silent arrive as time-sensitive on an iPhone. An update, the Restart button and travel mode
+send no alert. A Rest has no battery: its two battery alerts stay quiet.
 
 ## Travel mode
 

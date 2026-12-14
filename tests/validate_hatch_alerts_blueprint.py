@@ -25,7 +25,7 @@ from homeassistant.util import dt as dt_util, yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 KINDS = ["offline", "battery", "low", "schedule", "restart", "power", "card", "silent"]
-TRIGGERS = ["offline", "battery", "low", "even", "odd", "restart", "card", "amplifier", "stuck"]
+TRIGGERS = ["offline", "battery", "low", "even", "odd", "restart", "card", "sounds", "amplifier", "stuck"]
 ENTITIES = ["media_player.nursery_speaker", "light.nursery_night_light", "sensor.nursery_battery",
             "sensor.nursery_restart_reason", "sensor.nursery_uptime", "sensor.nursery_schedule_decision",
             "binary_sensor.nursery_external_power_present", "binary_sensor.nursery_wireless_voltage_present"]
@@ -60,7 +60,8 @@ async def validate(config_dir):
         template_trigger.TRIGGER_SCHEMA({**item, "platform": "template"} if "platform" in item else item)
     assert config["triggers"][0]["for"] == {"minutes": 15} and config["triggers"][1]["for"] == {"minutes": 20}
     assert expand({"offline_minutes": 30})[0]["triggers"][0]["for"] == {"minutes": 30}
-    notify = config["actions"][-1]
+    notify, logbook = config["actions"][-2:]
+    assert logbook["action"] == "logbook.log" and logbook["continue_on_error"] is True
     assert notify["domain"] == "mobile_app" and notify["type"] == "notify" and notify["device_id"] == "phonedevice"
     print(f"PASS HA {__version__}: alerts blueprint, inputs, {len(TRIGGERS)} template triggers, actions schema")
 
@@ -74,14 +75,16 @@ async def validate(config_dir):
     def state(entity, value):
         hass.states.async_set(entity, value)
 
-    def tell(trigger_id, alerts=KINDS):
-        variables = {"trigger": {"id": trigger_id}, "hatch": "hatchdevice", "alerts": alerts,
+    def tell(trigger_id, alerts=KINDS, was=None):
+        variables = {"trigger": {"id": trigger_id, **({"from_state": {"state": was}} if was else {})}, "hatch": "hatchdevice", "alerts": alerts,
                      "offline_minutes": 15, "battery_minutes": 20, "ents": ENTITIES, "name": "Nursery Hatch"}
         for step in steps[1:]:
             for key, value in step.items():
                 variables[key] = Template(str(value), hass).async_render(variables) if isinstance(value, (str, Template)) else value
             if "fresh" in step and not Template(str(condition), hass).async_render(variables):
                 return None
+        tell.logbook = Template(str(raw["actions"][-1]["data"]["message"]), hass).async_render(variables)
+        assert Template(str(raw["actions"][-1]["data"]["entity_id"]), hass).async_render(variables) == ENTITIES[0]
         return variables["title"], variables["message"], variables["urgent"]
 
     now = dt_util.now()
@@ -109,6 +112,7 @@ async def validate(config_dir):
     state("sensor.nursery_restart_reason", "power-on event")
     state("media_player.nursery_speaker", "playing")
     assert tell("restart") == ("Nursery Hatch lost power", "Power is back. Light off, sound playing.", False)
+    assert tell.logbook == "started again: power-on event"
     # A start that was asked for, and a Hatch that has been up for a while when Home Assistant finds it again.
     state("sensor.nursery_restart_reason", "software via esp_restart")
     assert tell("restart") is None
@@ -116,6 +120,11 @@ async def validate(config_dir):
     state("sensor.nursery_uptime", "5000")
     assert tell("restart") is None
     assert tell("card") == ("Nursery Hatch has no sounds", "Sound card didn't start. Hatch keeps retrying.", True)
+    assert tell.logbook == "has no sounds: Sound card didn't start. Hatch keeps retrying."
+    # The card works again: told after a problem, not when the Hatch is found again with a working card.
+    assert tell("sounds", was="on") == ("Nursery Hatch has sounds again", "Sound card started.", False)
+    assert tell("sounds", was="unavailable") is None and tell("sounds") is None
+    assert tell("sounds", alerts=["offline"], was="on") is None
     assert tell("amplifier") == ("Nursery Hatch is silent", "Speaker didn't switch on. Restart in Home Assistant.", True)
     assert tell("stuck") == ("Nursery Hatch is silent", "Player is stuck. Restart in Home Assistant.", True)
     # An alert that is switched off says nothing; the others still do.
