@@ -74,7 +74,8 @@ for its people: [Your Hatch](your-hatch.md). Build and updates: [release.md](rel
    (with "Watch the clock for my address" until a Home Assistant has found it) and when it could not join: these
    are always said. "Travel mode on" and "off", "Starting over", "Changes are allowed now" (and "Bluetooth on" and
    "off" in the Bluetooth build) are said only for a button on the Hatch and with Spoken Messages on (Settings,
-   Sound and buttons; the switch Spoken Messages; state `spoken`, request `{"op":"spoken","on":false}`). A button's
+   Sound and buttons; the switch Spoken Messages; state `spoken`, request `{"op":"spoken","on":false}`; a switch for each button that makes it only tell Home
+   Assistant: state `buttons`, request `{"op":"button","name":"touch","only":true}`). A button's
    line is said over whatever plays: a sound from the card gives way and goes on afterwards from where it was
    (`hatch_plus/interlude.h`); the set-up's lines are not said over a sound. The Hatch's volume is put back after a
    line (`hatch_web/voice.h`).

@@ -118,6 +118,12 @@ void HatchPlus::setup() {
     local_settings_ = local;
     clock_policy_dirty_ = true;
   }
+  button_jobs_preference_ = global_preferences->make_preference<ButtonJobs>(BUTTON_JOBS_KEY);
+  ButtonJobs jobs;
+  if (button_jobs_preference_.load(&jobs) && valid_button_jobs(jobs)) {
+    button_jobs_ = jobs;
+    for (int i = 0; i < BUTTON_JOB_COUNT; i++) input_.set_only_tell(BUTTON_JOB_NAMES[i], (jobs.only_tell >> i) & 1u);
+  }
 #ifdef USE_ESP32
   if (resume_uri_ && resume_ == nullptr) {
     resume_ = &rtc_resume_record;
@@ -393,6 +399,32 @@ void HatchPlus::set_child_lock(bool locked) {
   manual_child_lock_ = locked;
   input_.set_locked((runner_.slot() >= 0 && runner_.plan().child_lock) ||
                     local_child_lock(local_settings_.lock, local_day_, local_minute_, routine_on_(), locked));
+}
+
+uint32_t HatchPlus::buttons_only_tell(uint32_t *offered) const {
+  if (offered != nullptr) {
+    *offered = 0;
+    // Without a way to know that Home Assistant is there, the choice is not offered at all.
+    if (listening_) for (const auto &button : input_.buttons())
+      for (int i = 0; i < BUTTON_JOB_COUNT; i++)
+        if (button.name == BUTTON_JOB_NAMES[i] && (button.own_tap != "none" || button.own_hold != "none")) *offered |= 1u << i;
+  }
+  return button_jobs_.only_tell;
+}
+bool HatchPlus::set_button_only_tell(const std::string &button, bool on) {
+  uint32_t offered = 0;
+  this->buttons_only_tell(&offered);
+  for (int i = 0; i < BUTTON_JOB_COUNT; i++) {
+    if (button != BUTTON_JOB_NAMES[i] || !(offered & (1u << i))) continue;
+    ButtonJobs jobs = button_jobs_;
+    jobs.only_tell = on ? (jobs.only_tell | (1u << i)) : (jobs.only_tell & ~(1u << i));
+    if (jobs.only_tell != button_jobs_.only_tell && (!button_jobs_preference_.save(&jobs) || !global_preferences->sync()))
+      return false;
+    button_jobs_ = jobs;
+    input_.set_only_tell(button, on);
+    return true;
+  }
+  return false;
 }
 
 bool HatchPlus::set_local_settings(const LocalSettings &settings) {

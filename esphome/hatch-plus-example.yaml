@@ -1585,6 +1585,9 @@ hatch_plus:
   next_schedule_name_sensor_id: next_schedule_name
   turns_off_sensor_id: turns_off
   keep_sound_switch_id: keep_same_sound
+  # A button can be set (on the Hatch's page) to only tell Home Assistant its taps and holds: it then does nothing on
+  # the Hatch while Home Assistant is connected, and its own job while it is not.
+  connected_id: ha_connected
   wall_clock: !lambda |-
     if (!id(hatch_controller).clock_set()) return 0ULL;
     auto t = id(ha_time).now();

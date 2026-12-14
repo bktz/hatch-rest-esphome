@@ -20,6 +20,11 @@ struct Button {
   bool scene_hold{false}, delete_preview{false};
   int delete_target{-1};
   uint32_t ramp_steps{0};  // steps a held volume or brightness button has made since it began to ramp
+  // "Only tell Home Assistant": the button's own job is left out and only its gestures are told. `tap` and `hold`
+  // above are what is in force for the press under way; these two are what the button was given.
+  std::string own_tap, own_hold;
+  bool only_tell{false};
+  bool quiet{false};  // the gesture under way is only told
 };
 // Where a favourite saved from the buttons goes: the first free place. With a ring size set that is a place on the
 // ring or right after it (the ring then grows by one), never one of the slots that schedules use. -1: none is free.
@@ -37,6 +42,9 @@ class InputHost {
   virtual bool input_scenes_ready() const = 0;
   // What the clock shows for a favourite.
   virtual std::string input_label(int slot) const = 0;
+  // Someone listens for the buttons' gestures (Home Assistant is connected). A button that only tells does its own
+  // job while nobody does: a tap must never do nothing.
+  virtual bool input_listening() const = 0;
   // ---- What is asked ----
   // Who the changes that follow are by (nullptr: nobody in particular). Returns who it was before.
   virtual const char *input_by(const char *who) = 0;
@@ -79,8 +87,17 @@ class Input {
   void set_tap_start_ms(uint32_t ms) { tap_start_ms_ = ms; }
   void set_allow_when_locked(bool allow) { allow_when_locked_ = allow; }
   void add_button(const std::string &name, const std::string &tap, const std::string &hold) {
-    buttons_.push_back({name, tap, hold});
+    Button button;
+    button.name = name;
+    button.tap = button.own_tap = tap;
+    button.hold = button.own_hold = hold;
+    buttons_.push_back(button);
   }
+  // "Only tell Home Assistant" for one button: its taps and holds are told (double and triple taps too) and do
+  // nothing on the Hatch, as long as someone listens. In force from the button's next press. False: no such button.
+  bool set_only_tell(const std::string &name, bool on);
+  bool only_tell(const std::string &name) const;
+  const std::vector<Button> &buttons() const { return buttons_; }
 
   // A button went down or came up.
   void button_event(const std::string &name, bool pressed);
@@ -113,6 +130,7 @@ class Input {
   void finish_clicks_(Button &button);
   void preview_scene_delete_(Button &button);
   void finish_scene_hold_(Button &button, uint32_t duration);
+  void settle_job_(Button &button);
   bool lock_on_() const { return locked_ && !allow_when_locked_; }
   InputHost &host_;
   const FavoriteStore &store_;

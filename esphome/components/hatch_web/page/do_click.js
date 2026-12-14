@@ -97,6 +97,7 @@ async function click(ev) {
   else if (a === "lock") act("lock", { on: !S.s.local_controls.manual_lock }, false, pathGuess("local_controls.manual_lock", !S.s.local_controls.manual_lock));
   else if (a === "alarms") act("alarms", { on: !S.s.local_controls.alarms_enabled }, false, pathGuess("local_controls.alarms_enabled", !S.s.local_controls.alarms_enabled));
   else if (a === "spoken") act("spoken", { on: !S.s.spoken }, false, pathGuess("spoken", !S.s.spoken));
+  else if (a === "button" && S.s.buttons && v in S.s.buttons) act("button", { name: v, only: !S.s.buttons[v] }, false, pathGuess("buttons." + v, !S.s.buttons[v]));
   else if (a === "controls") {
     const { clock_24h, clock, child_lock } = S.s.local_controls;
     S.controls = { clock_24h, clock: { ...clock }, child_lock: { ...child_lock }, only: v === "child_lock" ? v : "clock" };

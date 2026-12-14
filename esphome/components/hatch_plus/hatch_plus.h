@@ -100,6 +100,14 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
     input_.add_button(name, tap, hold);
   }
   void add_button_trigger(Trigger<std::string, std::string> *trigger) { triggers_.push_back(trigger); }
+  // "Only tell Home Assistant", a choice for each button that has a job of its own (the names in BUTTON_JOB_NAMES):
+  // its taps and holds are told and do nothing on the Hatch while Home Assistant is connected (set_connected_sensor);
+  // while it is not, the button does its own job. Kept through a restart. The lock still covers such a button.
+  template<typename Sensor> void set_connected_sensor(Sensor *sensor) { listening_ = [sensor]() { return sensor->state; }; }
+  // The buttons the choice can be made for, in the order they were given, and what is chosen: a bit a button, by its
+  // place in BUTTON_JOB_NAMES. `offered`: the buttons this Hatch has.
+  uint32_t buttons_only_tell(uint32_t *offered = nullptr) const;
+  bool set_button_only_tell(const std::string &button, bool on);
   void set_stock_sound(select::Select *value) { stock_sound_ = value; }
   void set_loop_switch(switch_::Switch *value) { loop_switch_ = value; }
   void set_clock_switch(switch_::Switch *value) { clock_switch_ = value; }
@@ -614,6 +622,10 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   bool input_anything_on() const override { return routine_on_(); }
   bool input_alarm_snoozed() const override { return scheduler_.snoozed(); }
   bool input_scenes_ready() const override { return scene_controls_ready_(); }
+  bool input_listening() const override { return listening_ && listening_(); }
+  std::function<bool()> listening_;
+  ButtonJobs button_jobs_{};
+  ESPPreferenceObject button_jobs_preference_;
   std::string input_label(int slot) const override { return favorite_label_(slot); }
   const char *input_by(const char *who) override;
   void input_by_hand() override;

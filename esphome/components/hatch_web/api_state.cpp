@@ -142,6 +142,12 @@ Reply Api::state_(const access::Where &where) {
   doc["off_in"] = (dev_.off_in_ms() + 999) / 1000;
   doc["loudest"] = dev_.loudest();
   if (const int spoken = dev_.spoken(); spoken >= 0) doc["spoken"] = spoken != 0;
+  uint32_t offered = 0;
+  if (const uint32_t only = dev_.buttons_only_tell(&offered); offered != 0) {
+    auto buttons = doc["buttons"].to<JsonObject>();
+    for (int i = 0; i < hatch_plus::BUTTON_JOB_COUNT; i++)
+      if (offered & (1u << i)) buttons[hatch_plus::BUTTON_JOB_NAMES[i]] = (only & (1u << i)) != 0;
+  }
   const auto hl = dev_.health();
   auto health = doc["health"].to<JsonObject>();
   health["card"] = hl.card_problem;

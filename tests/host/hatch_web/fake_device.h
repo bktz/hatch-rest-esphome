@@ -332,6 +332,16 @@ class FakeDevice : public Device {
     st.schedules.entries[index].skip = static_cast<uint8_t>(times); return true;
   }
   int loudest() override { return loud; }
+  uint32_t buttons_offered{0}, buttons_only{0};   // a bit a button, as hatch_plus::BUTTON_JOB_NAMES
+  uint32_t buttons_only_tell(uint32_t *offered) override { if (offered != nullptr) *offered = buttons_offered; return buttons_only; }
+  bool set_button_only_tell(const std::string &button, bool on) override {
+    for (int i = 0; i < esphome::hatch_plus::BUTTON_JOB_COUNT; i++)
+      if (button == esphome::hatch_plus::BUTTON_JOB_NAMES[i] && (buttons_offered & (1u << i))) {
+        buttons_only = on ? (buttons_only | (1u << i)) : (buttons_only & ~(1u << i));
+        return true;
+      }
+    return false;
+  }
   int spoken_now{-1};   // -1: a build without spoken lines
   int spoken() override { return spoken_now; }
   void set_spoken(bool on) override { spoken_now = on ? 1 : 0; }

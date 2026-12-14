@@ -102,7 +102,8 @@ void Input::finish_clicks_(Button &button) {
   button.clicks = 0;
   if (clicks == 0) return;
   // Classify before acting: a double/triple must never advance native favorites.
-  if (clicks == 1) this->action_(button.tap);
+  // (A button that only tells asks nothing of the Hatch: not even that a hand was at it.)
+  if (clicks == 1 && !button.quiet) this->action_(button.tap);
   host_.input_gesture(button.name, clicks == 1 ? "tap" : clicks == 2 ? "double" : "triple");
 }
 void Input::taps_loop() {
@@ -179,16 +180,37 @@ void Input::buttons_loop() {
     this->action_(button.tap);
   }
 }
+// What a button does for the gesture that begins: its own job, or nothing but the telling. Decided at the first
+// press of a gesture and kept to its end, so that a double tap is not half one and half the other.
+void Input::settle_job_(Button &button) {
+  button.quiet = button.only_tell && host_.input_listening();
+  button.tap = button.quiet ? "none" : button.own_tap;
+  button.hold = button.quiet ? "none" : button.own_hold;
+}
+bool Input::set_only_tell(const std::string &name, bool on) {
+  for (auto &button : buttons_) {
+    if (button.name != name) continue;
+    button.only_tell = on;
+    return true;
+  }
+  return false;
+}
+bool Input::only_tell(const std::string &name) const {
+  for (const auto &button : buttons_) if (button.name == name) return button.only_tell;
+  return false;
+}
 void Input::button_event(const std::string &name, bool pressed) {
   for (auto &button : buttons_) {
     if (button.name != name || button.pressed == pressed) continue;
     const uint32_t now = host_.input_now_ms();
+    if (pressed && button.clicks == 0) this->settle_job_(button);
     // The lock. On the original it does not cover the night-light button, and a locked top shows " Loc". Only that
     // button's tap is free: what a hold on it is given here (saving and deleting favourites) stays locked.
     const bool lock_on = this->lock_on_();
-    const bool locked = lock_on && !(stock_ && button.tap == "night_light");
+    // (The lock goes by the button, not by what it does now: a night-light button that only tells stays free.)
+    const bool locked = lock_on && !(stock_ && button.own_tap == "night_light");
     if (locked) {
-      if (stock_ && !pressed && button.pressed && button.tap == "next") host_.input_show(" Loc");
+      if (stock_ && !pressed && button.pressed && button.own_tap == "next") host_.input_show(" Loc");
       button.pressed = pressed;
       button.clicks = 0;
       button.cancelled = pressed;
@@ -240,13 +262,15 @@ void Input::button_event(const std::string &name, bool pressed) {
       }
       if (button.scene_hold) {
         if (host_.input_scenes_ready()) this->finish_scene_hold_(button, duration);
-      } else if (!button.repeating) this->action_(button.hold);
+      } else if (!button.repeating && !button.quiet) this->action_(button.hold);
       host_.input_gesture(button.name, "hold");
     } else {
       button.pressed = false;
       button.released_at = now;
       // Adjustment taps act on every release instead of joining a multi-click gesture.
-      if (++button.clicks == 3 || is_adjustment_action(button.tap) || is_stepping_action(button.tap))
+      // Under the lock too (only the night-light button gets this far then): nothing waits for a second tap,
+      // because buttons_loop() stands still while the lock is on.
+      if (++button.clicks == 3 || is_adjustment_action(button.tap) || is_stepping_action(button.tap) || lock_on)
         this->finish_clicks_(button);
     }
     return;

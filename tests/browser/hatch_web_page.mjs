@@ -507,6 +507,23 @@ await section('Settings, Sound and buttons: spoken messages can be switched off 
   ok(!(await p.locator('[data-a="spoken"]').count()) && /Wake-up alarms/.test(await txt()), 'a Hatch that has no spoken lines: no switch');
   await p.unroute('**/api/state'); await look(); await tap('[data-a="tab"][data-v="home"]');
 });
+await section('Settings, Sound and buttons: a button can be set to only tell Home Assistant; a Hatch without the choice shows none', async () => {
+  await tap('[data-a="tab"][data-v="more"]'); await tap('[data-a="set"][data-v="sound"]');
+  const rows = p.locator('[data-a="button"]');
+  ok(await rows.count() === 6 && /Only tell Home Assistant\s*Top/.test(await txt()) && /Brightness down/.test(await txt()), 'one switch a button, the top first');
+  ok(Object.values((await state()).buttons).every((x) => x === false) && !(await p.locator('[data-a="button"].on').count()), 'all off to begin with');
+  await tap('[data-a="button"][data-v="touch"]');
+  ok((await state()).buttons.touch === true && (await state()).buttons.volume_up === false, 'one tap: the top only tells, on the Hatch');
+  ok(await p.locator('[data-a="button"][data-v="touch"].on').count() === 1 && await p.locator('[data-a="button"].on').count() === 1, 'and on the page, that switch alone');
+  await tap('[data-a="button"][data-v="night_light"]'); await tap('[data-a="button"][data-v="touch"]');
+  const b = (await state()).buttons;
+  ok(b.touch === false && b.night_light === true, 'each button by itself');
+  await tap('[data-a="button"][data-v="night_light"]');
+  await p.route('**/api/state', async (r) => { const res = await r.fetch(); const j = await res.json(); delete j.buttons; await r.fulfill({ response: res, json: j }); });
+  await look();
+  ok(!(await p.locator('[data-a="button"]').count()) && !/Only tell Home Assistant/.test(await txt()) && /Night-light button/.test(await txt()), 'a Hatch without the choice: no such rows');
+  await p.unroute('**/api/state'); await look(); await tap('[data-a="tab"][data-v="home"]');
+});
 await section('the battery in the top row: a bolt whenever the Hatch has power, full or not; none on battery', async () => {
   let power = { battery: 100, ext: false, wireless: true, charging: false };
   await p.route('**/api/state', async (r) => { const res = await r.fetch(); const j = await res.json(); j.power = power; await r.fulfill({ response: res, json: j }); });

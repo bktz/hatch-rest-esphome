@@ -149,6 +149,17 @@ int main() {
       assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"spoken"})", false}).status == 400 && fw.dev.spoken_now == 1);
       assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"spoken","on":false})", false}).status == 200 && fw.dev.spoken_now == 0);
       assert(fw.api.handle(Request{false, "/api/state", "", "", false}).body.find("\"spoken\":false") != std::string::npos);
+      // The buttons that only tell Home Assistant: not there where the Hatch gives no choice; else one by one.
+      assert(fw.api.handle(Request{false, "/api/state", "", "", false}).body.find("\"buttons\"") == std::string::npos);
+      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"touch","only":true})", false}).status == 403);
+      fw.dev.buttons_offered = 0x0b;   // the top, volume up, the night light
+      assert(fw.api.handle(Request{false, "/api/state", "", "", false}).body.find(R"("buttons":{"touch":false,"volume_up":false,"night_light":false})") != std::string::npos);
+      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"touch"})", false}).status == 400);
+      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"volume_down","only":true})", false}).status == 400);
+      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"bottom","only":true})", false}).status == 400 && fw.dev.buttons_only == 0);
+      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"night_light","only":true})", false}).status == 200 && fw.dev.buttons_only == 8);
+      assert(fw.api.handle(Request{false, "/api/state", "", "", false}).body.find(R"("buttons":{"touch":false,"volume_up":false,"night_light":true})") != std::string::npos);
+      assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"button","name":"night_light","only":false})", false}).status == 200 && fw.dev.buttons_only == 0);
       assert(fw.api.handle(Request{true, "/api/do", "", R"({"op":"spoken","on":true})", false}).status == 200 && fw.dev.spoken_now == 1);
       // Where the page needs no password, the set-up goes without one; never from the home network.
       Rig open;

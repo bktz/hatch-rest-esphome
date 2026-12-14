@@ -256,6 +256,10 @@ class Device {
   virtual std::string partitions() { return ""; }
   // The original firmware's namespace NVSC is still in the settings store (something of it, at least).
   virtual bool stock_identity() { return false; }
+  // The buttons that only tell Home Assistant (hatch_plus: BUTTON_JOB_NAMES, a bit a button): which are set so, and
+  // in `offered` which buttons this Hatch gives the choice for (none where the build cannot know Home Assistant).
+  virtual uint32_t buttons_only_tell(uint32_t *offered) { if (offered != nullptr) *offered = 0; return 0; }
+  virtual bool set_button_only_tell(const std::string &, bool) { return false; }
   // "Spoken messages": -1 where the build has no spoken lines, else off (0) or on (1).
   virtual int spoken() { return -1; }
   virtual void set_spoken(bool) {}

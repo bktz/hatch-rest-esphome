@@ -24,6 +24,20 @@ struct LocalSettings {
   uint8_t alarms_enabled{1};
 };
 
+// The buttons that only tell Home Assistant (input.h): one bit a button, in the order of BUTTON_JOB_NAMES. A record
+// of its own, so that a Hatch that has the settings above from an earlier version reads them as they are.
+constexpr uint32_t BUTTON_JOBS_VERSION = 1;
+constexpr uint32_t BUTTON_JOBS_KEY = 0x48424a31;  // HBJ1
+constexpr const char *BUTTON_JOB_NAMES[] = {"touch", "volume_up", "volume_down", "night_light", "brightness_up", "brightness_down"};
+constexpr int BUTTON_JOB_COUNT = sizeof(BUTTON_JOB_NAMES) / sizeof(BUTTON_JOB_NAMES[0]);
+struct ButtonJobs {
+  uint32_t version{BUTTON_JOBS_VERSION};
+  uint32_t only_tell{0};
+};
+inline bool valid_button_jobs(const ButtonJobs &jobs) {
+  return jobs.version == BUTTON_JOBS_VERSION && jobs.only_tell < (1u << BUTTON_JOB_COUNT);
+}
+
 inline bool valid_local_rule(const LocalRule &rule) {
   return rule.mode <= LocalMode::IDLE && rule.days > 0 && rule.days <= 127 &&
          rule.start < 1440 && rule.end < 1440 &&

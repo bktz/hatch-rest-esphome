@@ -61,6 +61,11 @@ allowed now", for 5 minutes. Updates, starting over, the page password and recor
   Assistant: the switch Spoken Messages). It never speaks by itself, for a schedule, or for anything done from the
   page or Home Assistant. A sound that is playing stops for the line and goes on afterwards from where it was. The
   lines of set-up are always said.
+- **Buttons for Home Assistant only:** Settings, Sound and buttons, Only tell Home Assistant, with a switch for the
+  top and each button. Switched on, that button no longer does its usual job: its tap, double tap, triple tap and
+  hold are told to Home Assistant for your own automations (the
+  [buttons blueprint](rest-plus-2-esphome.md#buttons-and-blueprint)). While Home Assistant is not connected, and in
+  travel mode, the button does its usual job. Child Lock still covers it. The two-arrows button has no switch.
 - **Time zone:** Settings, Clock, Timezone. Without a choice there it uses Home Assistant's, else your phone's from
   set-up. "Automatic" takes a choice off again.
 - **Home Assistant** (optional) finds it as an ESPHome device. The

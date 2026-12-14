@@ -15,7 +15,7 @@ using namespace esphome::hatch_plus;
 
 struct Host : InputHost {
   uint32_t now{HATCH_TEST_CLOCK_BASE};
-  bool on{false}, snoozed{false}, scenes{false}, plan_takes{false}, play_ok{true}, command_ok{true}, erase_ok{true}, save_ok{true};
+  bool on{false}, snoozed{false}, scenes{false}, listening{true}, plan_takes{false}, play_ok{true}, command_ok{true}, erase_ok{true}, save_ok{true};
   const char *who{nullptr};
   const Input *input{nullptr};
   int hands{0}, plan_taps{0}, clears{0}, ring{-1};
@@ -27,6 +27,7 @@ struct Host : InputHost {
   bool input_anything_on() const override { return on; }
   bool input_alarm_snoozed() const override { return snoozed; }
   bool input_scenes_ready() const override { return scenes; }
+  bool input_listening() const override { return listening; }
   std::string input_label(int slot) const override { return "#" + std::to_string(slot + 1); }
   const char *input_by(const char *w) override { const char *before = who; who = w; return before; }
   void input_by_hand() override { ++hands; }
@@ -257,6 +258,59 @@ int main() {
     r.press("top", 50);
     r.pass(600);
     assert(r.h.played.size() == 1);
+  }
+  {  // A button that only tells Home Assistant: every gesture is told and nothing is asked of the Hatch.
+    Rig r;
+    r.use({0, 1});
+    r.in.set_stock(true);
+    r.in.add_button("top", "next", "stop");
+    r.in.add_button("up", "volume_up", "none");
+    r.in.add_button("night", "night_light", "none");
+    assert(r.in.set_only_tell("top", true) && r.in.set_only_tell("up", true) && r.in.set_only_tell("night", true));
+    assert(!r.in.set_only_tell("nosuch", true) && r.in.only_tell("top") && !r.in.only_tell("nosuch"));
+    r.press("top", 50); r.pass(600);                       // a tap waits to see whether a second follows
+    r.press("top", 50); r.pass(100); r.press("top", 50); r.pass(600);
+    r.press("top", 50); r.pass(100); r.press("top", 50); r.pass(100); r.press("top", 50); r.pass(600);
+    r.press("top", 1200); r.pass(600);
+    assert((r.h.gestures == std::vector<std::string>{"top:tap", "top:double", "top:triple", "top:hold"}));
+    r.press("up", 50); r.pass(600); r.press("up", 3000); r.pass(600);   // no step at the press, no ramp
+    r.press("night", 50); r.pass(600); r.press("night", 1200); r.pass(600);
+    assert((std::vector<std::string>(r.h.gestures.begin() + 4, r.h.gestures.end()) ==
+            std::vector<std::string>{"up:tap", "up:hold", "night:tap", "night:hold"}));
+    assert(r.h.commands.empty() && r.h.steps.empty() && r.h.played.empty() && r.h.shown.empty() && !r.in.taps_pending());
+    assert(r.h.hands == 0);                                 // nor is a hand counted as at the Hatch
+    // Nobody listens (Home Assistant is away): the button does its own job, so a tap is never for nothing.
+    r.h.listening = false;
+    r.press("top", 50); r.pass(600);
+    assert(r.h.played == std::vector<int>{0} && r.h.gestures.back() == "top:tap");
+    r.press("up", 50);
+    assert(r.steps_total() == 1);
+    r.press("top", 1200);
+    assert(r.h.commands == std::vector<std::string>{"stop"});
+    // Home Assistant goes away in the middle of a double tap: the gesture ends as it began.
+    r.h.listening = true;
+    r.h.commands.clear(); r.h.played.clear(); r.h.gestures.clear();
+    const int steps_before = r.steps_total();
+    r.press("up", 50); r.pass(100);
+    r.h.listening = false;
+    r.press("up", 50); r.pass(600);
+    assert(r.h.gestures == std::vector<std::string>{"up:double"} && r.steps_total() == steps_before && r.h.commands.empty());
+    r.h.listening = true;
+    // The night-light button, back with Home Assistant: told after the wait, the night light left alone.
+    r.press("night", 50); r.pass(600);
+    assert(r.h.commands.empty() && r.h.gestures.back() == "night:tap");
+    // The choice is taken back: the button is as it was.
+    assert(r.in.set_only_tell("top", false));
+    r.press("top", 50); r.pass(600);
+    assert(r.h.played.size() == 1);
+    // The lock covers a button that only tells (the night-light button stays free, as it is for its own job).
+    r.in.set_only_tell("top", true);
+    r.in.set_locked(true);
+    r.h.gestures.clear(); r.h.shown.clear();
+    r.press("top", 50); r.pass(600);
+    assert(r.h.gestures.empty() && r.h.shown == std::vector<std::string>{" Loc"});
+    r.press("night", 50); r.pass(600);
+    assert(r.h.gestures == std::vector<std::string>{"night:tap"} && r.h.commands.empty());
   }
   {  // A button down for twenty seconds is dropped until it is released.
     Rig r;

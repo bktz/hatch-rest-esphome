@@ -14,6 +14,7 @@ using namespace esphome::hatch_web;
 int main() {
   FakeDevice dev;
   dev.spoken_now = 1;   // a release image: it has spoken lines, and they are on
+  dev.buttons_offered = 0x3f;   // a Rest+: the top and five buttons
   Api api{dev};
   bool window = false;   // the bottom button's window for requests over the Hatch's own network
   std::string line;

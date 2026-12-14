@@ -32,6 +32,13 @@ Step buttons are those whose native `tap` is `volume_up`, `volume_down`, `bright
 
 Explicit hold actions are release-only. Scene holds: [below](#on-device-scene-buttons).
 
+A button can be set to only tell Home Assistant (the Hatch's page: Settings, Sound and buttons; request
+`{"op":"button","name":"touch","only":true}`; state `buttons`): its native actions are left out and every gesture
+of it is emitted, `double` and `triple` included, while the `connected_id` binary sensor of `hatch_plus` is on (a
+`status` sensor: Home Assistant is connected). While it is off the button keeps its native actions. The names are
+`touch`, `volume_up`, `volume_down`, `night_light`, `brightness_up`, `brightness_down`; the choice is kept through a
+restart. Child Lock covers such a button as any other.
+
 Blueprint: import `blueprints/automation/hatch-rest-plus-2/buttons.yaml` (**Hatch Rest+ 2 buttons**).
 
 1. Match the event device name to the config's `${name}` substitution.
