@@ -68,6 +68,11 @@ async function click(ev) {
   // An effect that is on is tapped off again: the light stays on in its color.
   else if (a === "l-rainbow") light(S.s.light.on && fx(S.s.light) === "rainbow" ? { on: true, effect: "none", rainbow: false } : { on: true, rainbow: true });
   else if (a === "l-fx" && FX[v]) light(S.s.light.on && fx(S.s.light) === v ? { on: true, effect: "none", rainbow: false } : { on: true, effect: v });
+  else if (a === "moretime") { S.timer = false; if (await act("more_time", { minutes: Number(v) || 15 })) say(`${Number(v) || 15} more minutes`); }
+  else if (a === "startnext") { if (await act("start_next", {})) say("Started. It ends when it would have ended anyway."); }
+  else if (a === "clockon") act("clock", { on: !S.s.clock.on }, false, pathGuess("clock.on", !S.s.clock.on));
+  else if (a === "sendtext") { const t = (S.msg || "").trim(); if (t && (await act("scroll", { text: t }))) { S.msg = ""; render(); } }
+  else if (a === "loopsounds") act("loop", { on: !S.s.sound.loop }, false, pathGuess("sound.loop", !S.s.sound.loop));
   else if (a === "showclock") act("clock", { show: !S.s.clock.show }, false, pathGuess("clock.show", !S.s.clock.show));
   else if (a === "clockauto") { const follow = v == null ? !S.s.clock.follow : v === "1"; if (follow !== !!S.s.clock.follow) act("clock", follow ? { follow: true } : { b: S.s.clock.b }, false, pathGuess("clock.follow", follow)); }
   else if (a === "alarms") act("alarms", { on: !S.s.local_controls.alarms_enabled }, false, pathGuess("local_controls.alarms_enabled", !S.s.local_controls.alarms_enabled));

@@ -122,7 +122,8 @@ class FakeDevice : public Device {
     return true;
   }
   NetNow net() override { return NetNow{"home-wifi", "192.168.1.50", -57}; }
-  PowerNow power() override { return PowerNow{87.0f, true, false, true}; }
+  PowerNow power_now{87.0f, true, false, true};
+  PowerNow power() override { return power_now; }
   // The lock as the controller keeps it: by hand, or by the rule unless someone unlocked past it.
   hatch_plus::ChildLock child_lock{};
   bool routine_lock{false};
@@ -254,6 +255,20 @@ class FakeDevice : public Device {
   }
   void all_off() override { light_now.on = false; light_now.rainbow = false; light_now.effect = 0; stop_sound(); off_ms = 0; playing_step = -1; alarm_snooze = alarm_snoozed = 0; log.push_back("off"); }
   void off_after(uint32_t minutes) override { off_ms = minutes * 60000u; log.push_back("timer " + std::to_string(minutes)); }
+  // More time: an end that is coming moves; with nothing on, what was last on would come back (here: a timer starts).
+  bool no_more_time{false};
+  bool more_time(uint32_t minutes) override {
+    log.push_back("more " + std::to_string(minutes));
+    if (no_more_time || (off_ms == 0 && (light_now.on || sound_now.state == Playing::PLAYING))) return false;
+    off_ms += minutes * 60000u;
+    return true;
+  }
+  bool next_due{false};
+  bool start_next_schedule() override { log.push_back("start_next"); return next_due; }
+  std::string scrolled;
+  void scroll_once(const std::string &text) override { scrolled = text; log.push_back("scroll"); }
+  uint32_t free_bytes{0};
+  uint32_t memory_free() override { return free_bytes; }
   void set_locked(bool l) override {
     const bool on = locked();
     child_lock.ask(l, lock_causes_now(), on);
@@ -263,6 +278,7 @@ class FakeDevice : public Device {
   void set_clock(const ClockWant &w) override {
     if (w.has_show) clock_now.show = w.show;
     if (w.has_follow) clock_now.follow = w.follow;
+    if (w.has_on) clock_now.on = w.on ? 1 : 0;
     if (w.has_brightness) { clock_now.brightness = w.brightness; clock_now.follow = false; }
     if (w.has_text && clock_now.has_text) clock_now.text = w.text;
     log.push_back("clock");

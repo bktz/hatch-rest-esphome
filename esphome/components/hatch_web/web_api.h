@@ -141,6 +141,9 @@ class Api {
   Reply op_next_step_(const Ask &ask);
   Reply op_snooze_(const Ask &ask);
   Reply op_timer_(const Ask &ask);
+  Reply op_more_time_(const Ask &ask);
+  Reply op_start_next_(const Ask &ask);
+  Reply op_scroll_(const Ask &ask);
   Reply op_play_(const Ask &ask);
   Reply op_play_sched_(const Ask &ask);
   Reply op_lock_(const Ask &ask);

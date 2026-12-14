@@ -13,6 +13,7 @@ function input(ev) {
     if ((k === "vol" || k === "l-b" || k === "l-hue") && Date.now() - sent > 250) { sent = Date.now(); change(ev, true); }
   }
   if (k === "q") { S.q = el.value; render(); }
+  if (k === "msg") S.msg = el.value;
   if (k === "ask" && S.ask) S.ask.input = el.value;
   if (e && /^e-/.test(k || "")) EDITOR.typed(k, el.value, e);
 }

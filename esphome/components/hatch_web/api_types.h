@@ -72,15 +72,18 @@ inline std::string cut_text(const std::string &text, size_t max) {
   return text.substr(0, end);
 }
 constexpr size_t CLOCK_TEXT_MAX = 128;  // as Home Assistant's "Display Text"
+constexpr size_t SCROLL_TEXT_MAX = 64;  // a message across the clock, once
 struct ClockNow {
   bool show{true}, follow{true}, held{false};
   float brightness{0.3f};
+  int on{-1};  // the display itself: 1 lit, 0 dark; -1 where the unit does not say
   // What the clock shows in place of the time while "show" is off (where the unit has such a text).
   bool has_text{false};
   std::string text;
 };
 struct ClockWant {
   bool has_show{false}, show{false}, has_follow{false}, follow{false}, has_brightness{false};
+  bool has_on{false}, on{false};  // the display itself, lit or dark
   float brightness{0.3f};
   bool has_text{false};
   std::string text;
@@ -128,6 +131,7 @@ struct PowerNow {
   float battery{-1};  // percent; -1 when not known
   bool external{false}, wireless{false};
   bool charging{false};  // on power, and the charger says it is charging
+  int fault{-1};         // the power chip reported a fault since the start: 1, 0; -1 where there is none to read
 };
 // A timezone as the clock needs it: seconds west of UTC for standard and summer time, and when summer time starts
 // and ends ("the w-th d-day of month m at t seconds", w 5 = the last). start[0] == 0: no summer time.
@@ -219,6 +223,11 @@ class Device {
   virtual bool play_favorite(int slot) = 0;
   virtual void all_off() = 0;
   virtual void off_after(uint32_t minutes) = 0;
+  // "A little longer": the end that is coming is put off by so many minutes; with everything off, what was last
+  // on comes back for that long. False: what is on has no end, or nothing has been on.
+  virtual bool more_time(uint32_t minutes) { (void) minutes; return false; }
+  // The schedule that would start next, within six hours, starts now. False: none is due, or the time is not known.
+  virtual bool start_next_schedule() { return false; }
   virtual void set_locked(bool locked) = 0;
   virtual void set_clock(const ClockWant &want) = 0;
   virtual bool capture_night_light() = 0;
@@ -227,6 +236,10 @@ class Device {
   virtual void night_light(uint8_t rgbw[4], int &percent) = 0;
   virtual bool set_night_light(const uint8_t rgbw[4], int percent) = 0;
   virtual void show_address() = 0;
+  // A text across the clock, once.
+  virtual void scroll_once(const std::string &text) { (void) text; }
+  // Memory free now, in bytes (0: not told).
+  virtual uint32_t memory_free() { return 0; }
   virtual void restart() = 0;
   virtual LibraryList library(const std::string &directory, int offset, int limit) = 0;
   // The favourites Hatch's own app saved on the card (one JSON text): "" and the text, or why there is none.

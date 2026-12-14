@@ -13,6 +13,7 @@
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
 #include <esp_random.h>
+#include <esp_system.h>
 #include <esp_timer.h>
 #include <cmath>
 #include <cstring>
@@ -83,6 +84,7 @@ ClockNow HatchWeb::clock() {
   now.follow = this->clock_follow_->state;
   now.held = this->controller_->clock_held();
   now.brightness = this->clock_light_->remote_values.get_brightness();
+  now.on = this->clock_light_->remote_values.is_on() ? 1 : 0;
 #ifdef USE_TEXT
   if (this->display_text_ != nullptr) {
     now.has_text = true;
@@ -236,8 +238,12 @@ PowerNow HatchWeb::power() {
   now.external = this->external_power_ != nullptr && this->external_power_->state;
   now.wireless = this->wireless_power_ != nullptr && this->wireless_power_->state;
   now.charging = (now.external || now.wireless) && this->charging_ != nullptr && this->charging_->state;
+#ifdef USE_HATCH_WEB_TRAVEL
+  if (this->travel_power_ != nullptr) now.fault = this->travel_power_->owner_fault() ? 1 : 0;
+#endif
   return now;
 }
+uint32_t HatchWeb::memory_free() { return esp_get_free_heap_size(); }
 
 bool HatchWeb::set_sched_skip(int index, int times) { return this->controller_->set_schedule_skip(index, times); }
 int HatchWeb::loudest() {
@@ -381,6 +387,8 @@ void HatchWeb::set_clock(const ClockWant &want) {
     this->clock_light_->make_call().set_state(true).set_brightness(want.brightness).perform();
   }
   if (want.has_follow) { if (want.follow) this->clock_follow_->turn_on(); else this->clock_follow_->turn_off(); }
+  // The display itself, as Home Assistant's "Clock Display" light switches it.
+  if (want.has_on) this->clock_light_->make_call().set_state(want.on).perform();
 #ifdef USE_TEXT
   // The same text Home Assistant has as "Display Text": kept by that entity, shown while the clock is off.
   if (want.has_text && this->display_text_ != nullptr) this->display_text_->make_call().set_value(want.text).perform();

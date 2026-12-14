@@ -66,6 +66,23 @@ Reply Api::op_timer_(const Ask &ask) {
   dev_.off_after(static_cast<uint32_t>(n));
   return ok();
 }
+Reply Api::op_more_time_(const Ask &ask) {
+  using namespace internal;
+  long n;
+  if (!whole(ask.doc["minutes"], 1, 240, n)) return fail("More time is 1 to 240 minutes");
+  return dev_.more_time(static_cast<uint32_t>(n)) ? ok() : fail("Nothing to give more time to: what is on has no end", 409);
+}
+Reply Api::op_start_next_(const Ask &) {
+  return dev_.start_next_schedule() ? internal::ok() : internal::fail("Nothing is scheduled in the next six hours", 409);
+}
+Reply Api::op_scroll_(const Ask &ask) {
+  using namespace internal;
+  if (!ask.doc["text"].is<const char *>()) return fail("The text is not text");
+  const std::string text = ask.doc["text"].as<const char *>();
+  if (text.empty() || text.size() > SCROLL_TEXT_MAX) return fail("The message is 1 to 64 characters");
+  dev_.scroll_once(text);
+  return ok();
+}
 Reply Api::op_play_(const Ask &ask) {
   using namespace internal;
   JsonDocument &doc = ask.doc;
@@ -94,6 +111,7 @@ Reply Api::op_clock_(const Ask &ask) {
   ClockWant w;
   if (!doc["show"].isNull()) { w.has_show = true; w.show = doc["show"] | false; }
   if (!doc["follow"].isNull()) { w.has_follow = true; w.follow = doc["follow"] | false; }
+  if (!doc["on"].isNull()) { w.has_on = true; w.on = doc["on"] | false; }
   if (!doc["b"].isNull()) {
     if (!whole(doc["b"], 1, 100, n)) return fail("The clock level is 1 to 100");
     w.has_brightness = true;

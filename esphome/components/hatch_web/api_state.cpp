@@ -136,6 +136,7 @@ Reply Api::state_(const access::Where &where) {
   if (p.battery >= 0) power["battery"] = static_cast<int>(std::lround(p.battery));
   power["ext"] = p.external;
   power["wireless"] = p.wireless;
+  if (p.fault >= 0) power["fault"] = p.fault != 0;
   if (p.battery >= 0 && (p.external || p.wireless)) {
     power["charging"] = p.charging;
     // How long until it reads full, by the rates the shown level rises with while charging (an estimate).
@@ -172,6 +173,7 @@ Reply Api::state_(const access::Where &where) {
   clock["follow"] = k.follow;
   clock["held"] = k.held;
   clock["b"] = pct(k.brightness);
+  if (k.on >= 0) clock["on"] = k.on != 0;
   if (k.has_text) clock["text"] = k.text;
   controls_(doc);
   doc["fav"] = dev_.favorite();
@@ -180,6 +182,7 @@ Reply Api::state_(const access::Where &where) {
   doc["snoozed_minutes"] = dev_.snoozed_minutes();
   doc["off_in"] = (dev_.off_in_ms() + 999) / 1000;
   doc["loudest"] = dev_.loudest();
+  if (const uint32_t free = dev_.memory_free()) doc["free"] = free;
   if (const int spoken = dev_.spoken(); spoken >= 0) doc["spoken"] = spoken != 0;
   const auto hl = dev_.health();
   auto health = doc["health"].to<JsonObject>();

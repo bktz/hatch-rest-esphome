@@ -322,6 +322,26 @@ int main() {
     r.post(R"({"op":"seek","pos":5})"); assert(r.status == 409);   // nothing to move
     assert(r.ok(R"({"op":"timer","minutes":30})") && r.dev.off_ms == 1800000 && r.ok(R"({"op":"timer","minutes":0})") && r.dev.off_ms == 0);
     assert(r.refused(R"({"op":"timer","minutes":1441})", 400) && r.refused(R"({"op":"timer"})", 400));
+    // More time: the end that is coming moves; refused where what is on has no end. The next schedule, now. A
+    // message across the clock, once.
+    assert(r.ok(R"({"op":"timer","minutes":30})") && r.ok(R"({"op":"more_time","minutes":15})") && r.dev.off_ms == 2700000);
+    assert(r.refused(R"({"op":"more_time","minutes":0})", 400) && r.refused(R"({"op":"more_time","minutes":241})", 400) && r.refused(R"({"op":"more_time"})", 400));
+    r.dev.no_more_time = true; r.post(R"({"op":"more_time","minutes":15})");
+    assert(r.status == 409 && std::string(r.doc["error"] | "") == "Nothing to give more time to: what is on has no end" && r.dev.off_ms == 2700000);
+    r.dev.no_more_time = false; assert(r.ok(R"({"op":"timer","minutes":0})"));
+    r.post(R"({"op":"start_next"})"); assert(r.status == 409 && std::string(r.doc["error"] | "") == "Nothing is scheduled in the next six hours");
+    r.dev.next_due = true; assert(r.ok(R"({"op":"start_next"})")); r.dev.next_due = false;
+    assert(r.ok(R"({"op":"scroll","text":"Dinner"})") && r.dev.scrolled == "Dinner");
+    assert(r.refused(R"({"op":"scroll","text":""})", 400) && r.refused(R"({"op":"scroll","text":5})", 400) && r.refused(R"({"op":"scroll"})", 400));
+    assert(r.refused(std::string(R"({"op":"scroll","text":")") + std::string(65, 'a') + "\"}", 400) && r.dev.scrolled == "Dinner");
+    assert(r.ok(std::string(R"({"op":"scroll","text":")") + std::string(64, 'a') + "\"}") && r.dev.scrolled.size() == 64);
+    // The display itself, the power chip's fault and the memory: told only where the unit says them.
+    assert(r.get("/api/state")["clock"]["on"].isNull() && r.get("/api/state")["power"]["fault"].isNull() && r.get("/api/state")["free"].isNull());
+    assert(r.ok(R"({"op":"clock","on":false})") && r.dev.clock_now.on == 0 && r.get("/api/state")["clock"]["on"] == false);
+    assert(r.ok(R"({"op":"clock","on":true})") && r.get("/api/state")["clock"]["on"] == true);
+    r.dev.power_now.fault = 1; r.dev.free_bytes = 109556;
+    assert(r.get("/api/state")["power"]["fault"] == true && r.get("/api/state")["free"] == 109556);
+    r.dev.power_now.fault = -1; r.dev.free_bytes = 0; r.dev.clock_now.on = -1;
     assert(r.ok(R"({"op":"lock","on":true})") && r.dev.lock && r.ok(R"({"op":"lock","on":false})") && !r.dev.lock);
     assert(r.ok(R"({"op":"clock","show":false})") && !r.dev.clock_now.show && r.dev.clock_now.follow);
     assert(r.ok(R"({"op":"clock","b":60})") && !r.dev.clock_now.follow && std::fabs(r.dev.clock_now.brightness - 0.6f) < 1e-6f);

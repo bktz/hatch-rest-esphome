@@ -257,6 +257,10 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   bool play_favorite(int slot) override { return controller_->play(slot); }
   void all_off() override { controller_->stop(); }
   void off_after(uint32_t minutes) override { controller_->off_after(minutes); }
+  bool more_time(uint32_t minutes) override { return controller_->more_time(static_cast<int>(minutes)); }
+  bool start_next_schedule() override { return controller_->start_next_schedule(); }
+  void scroll_once(const std::string &text) override { display_->show_scrolling_text_once(text); }
+  uint32_t memory_free() override;
   void set_locked(bool locked) override;
   void set_clock(const ClockWant &want) override;
   bool capture_night_light() override { return controller_->capture_night_light(); }

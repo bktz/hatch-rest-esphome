@@ -67,6 +67,8 @@ class HatchPlusPower : public PollingComponent {
   uint32_t power_hold_at() const { return power_hold_at_; }
   // True on a Hatch Rest (no battery or power chip), found at the start from the board's own pins.
   bool rest_board() const { return rest_board_; }
+  // What "Power Owner Fault" says: something about the power chip went wrong since the start.
+  bool owner_fault() const { return owner_fault_; }
   void prepare();
   void state_shutdown(unsigned reason);
   bool prepare_power_off();

@@ -24,10 +24,8 @@
   "layout": 0
  },
  "Timer (top row)": {
-  "content": [
-   "card body: button \"# more minutes\""
-  ],
-  "layout": 15
+  "content": [],
+  "layout": 0
  },
  "Schedule": {
   "content": [
@@ -47,10 +45,6 @@
  },
  "Settings / clock": {
   "content": [
-   "card body: button \"Send\"",
-   "card body: field \"Message to scroll once\"",
-   "card body: switch \"Display on\" [on]",
-   "card body: text \"Display on\"",
    "page body: button \"Change\"",
    "page body: text \"Always\"",
    "page body: text \"When it shows\""
@@ -76,10 +70,8 @@
  "Settings / sound": {
   "content": [
    "card body: button \"Show\"",
-   "card body: switch \"Loop sounds\" [on]",
    "card body: text \"# near-duplicates kept out of the lists\"",
    "card body: text \"Archive\"",
-   "card body: text \"Loop sounds\"",
    "card body: text \"Not read yet\"",
    "page body: text \"# read\""
   ],
@@ -91,18 +83,10 @@
  },
  "Settings / about": {
   "content": [
-   "card body: link \"#.#.#.#\"",
    "card body: switch \"Travel mode\"",
-   "card body: text \"# kB\"",
-   "card body: text \"-# dBm\"",
-   "card body: text \"Address\"",
-   "card body: text \"Memory free\"",
-   "card body: text \"None\"",
-   "card body: text \"Power fault\"",
-   "card body: text \"Travel mode\"",
-   "card body: text \"Wi-Fi signal\""
+   "card body: text \"Travel mode\""
   ],
-  "layout": 9
+  "layout": 0
  },
  "Settings / recent": {
   "content": [],

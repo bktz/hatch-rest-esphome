@@ -15,6 +15,7 @@ int main() {
   FakeDevice dev;
   dev.spoken_now = 1;   // a release image: it has spoken lines, and they are on
   dev.buttons_offered = 0x3f;   // a Rest+: the top and five buttons
+  dev.clock_now.on = 1; dev.power_now.fault = 0; dev.free_bytes = 109556;   // what a Rest+ reports about itself
   Api api{dev};
   bool window = false;   // the bottom button's window for requests over the Hatch's own network
   std::string line;

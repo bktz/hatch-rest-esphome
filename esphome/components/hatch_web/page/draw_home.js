@@ -37,9 +37,10 @@ function nowBar() {
 // Under the top row, on every screen: a routine's step, a snoozed alarm, and the timer once its button is tapped.
 function nowRows() {
   const s = S.s, end = s.off_in ? new Date(S.at + s.off_in * 1000) : null;
+  const more = '<button class="chip" data-a="moretime" data-v="15">15 more minutes</button>';
   return `${s.step >= 0 ? `<div class="timer"><span>Step ${s.step + 1}</span><button class="small" data-a="nextstep">Next step</button>${s.snooze_minutes ? `<button class="small" data-a="snooze">Snooze ${s.snooze_minutes} min</button>` : ""}</div>` : ""}${
     s.snoozed_minutes ? `<div class="timer"><span>Snoozed · ${s.snoozed_minutes} min</span><button class="small" data-a="endalarm">End alarm</button></div>` : ""}${
-    S.timer || end ? `<div class="timer${end ? "" : " pick"}">${end ? `<span>Turns off at ${fmtTime(end.getHours(), end.getMinutes())}</span><button class="small" data-a="timer" data-v="0">Cancel timer</button>` : `<span>Turn off in</span>${TIMERS.map((t) => `<button class="chip" data-a="timer" data-v="${t}" aria-label="${t} minutes">${t}</button>`).join("")}<span>min</span>`}</div>` : ""}`;
+    S.timer || end ? `<div class="timer${end ? "" : " pick"}">${end ? `<span>Turns off at ${fmtTime(end.getHours(), end.getMinutes())}</span><button class="small" data-a="timer" data-v="0">Cancel timer</button>${more}` : `<span>Turn off in</span>${TIMERS.map((t) => `<button class="chip" data-a="timer" data-v="${t}" aria-label="${t} minutes">${t}</button>`).join("")}<span>min</span>`}</div>${end ? "" : `<div class="timer">${more}</div>`}` : ""}`;
 }
 const notes = () => {
   const s = S.s, out = [nowRows()];
@@ -63,9 +64,24 @@ function ringList() {
       + ``
       : `<div class="empty">${I.ring}<p>Nothing on the touch ring yet.</p><button class="primary" data-a="addring">${I.plus}Add the first one</button><button class="ghost" data-a="stock-go">Bring over from the Hatch app</button></div>`}`;
 }
+// The schedule that starts next, within six hours by the Hatch's clock (what "start_next" starts), or null.
+function nextSched() {
+  const t = S.s.time; let best = null, wait = 361;
+  if (!t.valid || !S.items) return null;
+  for (const x of S.items.scheds) {
+    if (!x.enabled) continue;
+    for (let ahead = 0; ahead < 2; ahead++) {
+      if (!(x.days & (1 << ((t.dow - 1 + ahead) % 7)))) continue;
+      const until = ahead * 1440 + x.h * 60 + x.m - (t.h * 60 + t.m);
+      if (until >= 1 && until < wait) { wait = until; best = x; }
+    }
+  }
+  return best;
+}
 function sched() {
   const it = S.items, list = it.scheds.filter((x) => x.days & (1 << S.day)).sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m));
   return `<div class="title"><h2>Schedule</h2><button class="round" data-a="addsched" aria-label="Add a schedule">${I.plus}</button></div>
+    ${(() => { const nx = nextSched(); return nx ? `<button class="ghost wide" data-a="startnext">${I.play}Start “${esc(nx.name || "Schedule")}” (${minuteText(nx.h * 60 + nx.m)}) now</button>` : ""; })()}
     <div class="days week">${DAYS.map((l, d) => `<button class="day ${d === S.day ? "sel" : ""}" data-a="day" data-v="${d}" aria-label="${DAY_NAMES[d]}" aria-pressed="${d === S.day}">${l}${it.scheds.some((x) => x.days & (1 << d)) ? "<i></i>" : ""}</button>`).join("")}</div>
     ${list.length ? list.map((x) => `<div class="card ${x.enabled ? "" : "dim"}"><span class="when">${fmtTime(x.h, x.m).replace(" ", "<br>")}</span>
       <button class="main" data-a="editsched" data-i="${x.i}" data-v="s${x.i}">${art(x)}<span class="txt"><b>${esc(x.name || "Schedule")}</b><small>${x.enabled ? (x.minutes ? fmtMin(x.minutes) : "Stays on") + (x.once ? " · only once" : "") + (x.skip ? " · skips the next" + (x.skip > 1 ? ` ${x.skip}` : "") : "") : "Turned off"}</small></span></button>
