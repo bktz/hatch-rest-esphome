@@ -124,6 +124,9 @@ if (mode === 'sim') {
   const [from, to] = env('MATCH_HOURS').split('-').map(Number), hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: env('MATCH_TZ'), hour: 'numeric', hour12: false }).format(new Date()));
   if (hour < from || hour >= to) { console.log(`outside ${from}:00-${to}:00 there: not now`); await b.close(); process.exit(1); }
   const HATCH = env('MATCH_HATCH'), HA = env('MATCH_HA'), DEV = env('MATCH_DEV'), tf = fs.readFileSync(env('MATCH_HA_TOKEN_FILE'), 'utf8'), TOKEN = (tf.match(/\*\*Long-lived token:\*\* (\S+)/) || [0, tf.trim()])[1];
+  // Not in the Hatch's first 100 s: two pages loading while it starts used up its memory once (2026-12-14).
+  for (;;) { const up = await fetch(HATCH + '/api/state').then((r) => r.json()).then((s) => s.up).catch(() => null); if (up == null || up >= 100) break;
+    console.log(`the Hatch started ${up} s ago: waiting`); await sleep((100 - up) * 1000 + 1000); }
   // The Hatch's own page: of its requests only the ones that read go through.
   pp = await (await b.newContext(VIEW)).newPage();
   await pp.route('**/api/do', (r) => { let op = ''; try { op = JSON.parse(r.request().postData() || '{}').op; } catch (e) { /* not JSON */ }
