@@ -74,7 +74,7 @@ def test_the_page_is_one_file_that_asks_nothing_of_the_internet():
     assert set(re.findall(r"""(?:fetch|get)\(\s*[`"'](/[a-z_/]*)""", html)) <= {"/api/do", "/api/state", "/api/about", "/api/items", "/api/library", "/api/recent", "/api/stock"}
     # (An SVG's namespace, http://www.w3.org/2000/svg, is a name, not an address: nothing is fetched from it.)
     assert {u for u in re.findall(r"https?://[^\s\"'`)<>]*", html) if not u.startswith("http://www.w3.org/2000/svg")} <= {
-        "https://cdn.jsdelivr.net/gh/redi2001/hatch-rest-card@main/", "http://${esc(S.setupName",
+        "https://cdn.jsdelivr.net/gh/redi2001/hatch-rest-card@main/", "http://${esc(S.setupName", "http://${s.wifi.ip}/",
         "http://${S.setupName}.local/"}   # (the same address of the Hatch itself, as text for the clipboard)
     assert html.count('const CDN = "https://cdn.jsdelivr.net/gh/redi2001/hatch-rest-card@main/"') == 1
     # (Only the catalogue is fetched from there, and its pictures are shown only once it has been reached.)
