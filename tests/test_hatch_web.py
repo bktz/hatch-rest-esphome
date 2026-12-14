@@ -146,6 +146,29 @@ def test_the_page_makes_a_wav_file_of_what_the_hatch_cannot_play():
     assert done.returncode == 0 and "wav ok" in done.stdout, done.stderr[-2000:]
 
 
+def test_the_buttons_screens_are_one_file_that_uses_nothing_of_the_page():
+    """tests/page/buttons_test.mjs: page/buttons.js run by itself with a made-up place: the four screens of Settings,
+    Buttons drawn, pressed and changed, and what each asks of the Hatch. The Home Assistant card carries the same
+    file, so it must stand alone; buttons.css uses only what both places have."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    done = subprocess.run([node, str(ROOT / "tests/page/buttons_test.mjs")], capture_output=True, text=True)
+    assert done.returncode == 0 and "buttons ok" in done.stdout, done.stderr[-2000:]
+    import sys
+    sys.path.insert(0, str(ROOT / "esphome/components/hatch_web"))
+    import build_page
+    assert "buttons.css" in build_page.STYLE and "buttons.js" in build_page.SCRIPT
+    # The page's own parts name none of these screens' words: they are in the one file.
+    part = (build_page.PAGE / "buttons.js").read_text(encoding="utf-8")
+    for name in build_page.SCRIPT:
+        if name == "buttons.js":
+            continue
+        other = (build_page.PAGE / name).read_text(encoding="utf-8")
+        for words in ("Buttons are", "Program buttons", "Lock automatically", "Use the light as it is now", "Control<br>Hatch"):
+            assert words in part and words not in other, (name, words)
+
+
 def test_the_simulator_builds(tmp_path):
     """The pretend Hatch the browser test runs against (tests/hatch_web_sim.py) is built from the same sources."""
     build(tmp_path, "sim_main.cpp", "sim")

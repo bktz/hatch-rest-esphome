@@ -40,7 +40,8 @@ http page.
 Clock visibility and Child Lock can follow local time windows or light and sound activity. A window that crosses
 midnight uses the day it starts.
 
-Settings, Buttons holds Child Lock and, under Program buttons, two switches for each button:
+Settings, Buttons holds Child Lock, under Program buttons two switches for each button, and under Night light
+button the light that button turns on:
 
 - State `lock` is whether the buttons are locked now, `local_controls.manual_lock` whether by hand, and `lock_by`
   what holds the lock by itself (1 a routine, 2 the rule's time window, 4 the rule's "while light or sound is on").
@@ -51,8 +52,15 @@ Settings, Buttons holds Child Lock and, under Program buttons, two switches for 
   the Hatch, `"tell":false` stops its taps and holds being sent to Home Assistant; one request can carry both.
   `volume` and `brightness` name both buttons of the pair. The settings are kept through a restart and do not
   depend on Home Assistant being connected.
-- `{"op":"controls"}` answers with `lock`, `lock_by`, `local_controls`, `buttons` and the Hatch's `time` in one reply,
-  for an app that reaches the Hatch through Home Assistant's `hatch_request` and sees no state.
+- State `night` is what the night light button turns on: `{"rgbw":[0,0,0,255],"b":55}` (the color, and the
+  brightness in percent). `{"op":"night","rgbw":[255,0,0,0],"b":12}` sets it without lighting the Hatch;
+  `{"op":"night"}` alone takes the light as it is now (refused with 409 while the light is off).
+- `{"op":"controls"}` answers with `lock`, `lock_by`, `local_controls`, `buttons`, `night` and the Hatch's `time` in
+  one reply, for an app that reaches the Hatch through Home Assistant's `hatch_request` and sees no state.
+- These four screens are drawn by one file, `page/buttons.js`, styled by `page/buttons.css`. Neither uses anything
+  of the page: what a place has of its own (its attribute for a press, its color helpers, its brightness slider)
+  is handed in. The [Home Assistant card](https://github.com/redi2001/hatch-rest-card) carries both files word
+  for word, so the screens are the same in both places; change them here.
 - In Home Assistant, the binary sensor Buttons Locked is on whenever the buttons are locked, whatever holds the
   lock. The Toddler Lock switch is the lock by hand alone: switching it off does not lift a lock the Hatch's own
   rule or a routine holds.

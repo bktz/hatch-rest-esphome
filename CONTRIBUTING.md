@@ -23,6 +23,8 @@ node flasher/test_dashboard.cjs                         # the flasher's page
 The card is tested where its source is kept: `node --test "test/*.test.mjs"` in that folder.
 
 After changing a file in `esphome/components/hatch_web/page/`, run `python3 esphome/components/hatch_web/build_page.py`.
+`page/buttons.js` and `page/buttons.css` are also part of the Home Assistant card: keep them free of anything the
+page alone has.
 Anything kept on a Hatch (settings, files on its card) must still load after an update.
 
 **Release.** A build goes to the early channel first, runs a day on a Hatch with Early Updates on, and only then

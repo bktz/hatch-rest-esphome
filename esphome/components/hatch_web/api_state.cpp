@@ -64,6 +64,14 @@ void Api::controls_(JsonDocument &doc) {
       button["tell"] = (jobs.no_tell & (1u << i)) == 0;
     }
   }
+  // What the night light button turns on.
+  uint8_t rgbw[4];
+  int percent = 0;
+  dev_.night_light(rgbw, percent);
+  auto night = doc["night"].to<JsonObject>();
+  auto c = night["rgbw"].to<JsonArray>();
+  for (int i = 0; i < 4; i++) c.add(rgbw[i]);
+  night["b"] = percent;
 }
 Reply Api::op_controls_(const Ask &) {
   JsonDocument doc;

@@ -222,6 +222,10 @@ class Device {
   virtual void set_locked(bool locked) = 0;
   virtual void set_clock(const ClockWant &want) = 0;
   virtual bool capture_night_light() = 0;
+  // What the night light button turns on (red, green, blue, white 0..255; brightness in per cent), and setting it from
+  // such values without lighting the Hatch. False: not a light the button can have, or it could not be kept.
+  virtual void night_light(uint8_t rgbw[4], int &percent) = 0;
+  virtual bool set_night_light(const uint8_t rgbw[4], int percent) = 0;
   virtual void show_address() = 0;
   virtual void restart() = 0;
   virtual LibraryList library(const std::string &directory, int offset, int limit) = 0;

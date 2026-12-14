@@ -64,7 +64,7 @@ function render() {
     return;
   }
   if (!S.s || !S.items) { put(".scroll", `<div class="empty">${S.offline ? "Can't reach the Hatch." : "Loading…"}</div>`); return; }
-  const s = S.s, e = S.edit, c = S.controls, set = !S.edit && !S.pick && !S.controls && S.tab === "more" && (SETS[S.set] || SUBS[S.set]) && (S.set !== "updates" || s.update) ? S.set : "", title = c ? (c.only === "child_lock" ? "Lock automatically" : "Clock") : set ? SETS[set] || SUBS[set][0] : S.pick ? "Choose a sound" : e ? (e.kind === "ring" ? (e.i == null ? "New touch ring item" : "Edit touch ring item") : e.i == null ? "New schedule" : "Edit schedule") : s.label || s.name;
+  const s = S.s, e = S.edit, c = S.controls, set = !S.edit && !S.pick && !S.controls && S.tab === "more" && (SETS[S.set] || SUBS[S.set]) && (S.set !== "updates" || s.update) ? S.set : "", title = c ? "Clock" : set ? SETS[set] || SUBS[set][0] : S.pick ? "Choose a sound" : e ? (e.kind === "ring" ? (e.i == null ? "New touch ring item" : "Edit touch ring item") : e.i == null ? "New schedule" : "Edit schedule") : s.label || s.name;
   const sub = e || S.pick || c, lit = s.light.on, active = lit || s.sound.state !== "idle", w = S.offline ? null : powerOf(s);
   put(".top", sub ? `<button class="nav" data-a="${c ? "controls-cancel" : S.pick ? "pickback" : "e-cancel"}" aria-label="Back">${I.back}</button><h1>${esc(title)}</h1>`
     : `${set ? `<button class="nav" data-a="set" data-v="${SUBS[set] ? SUBS[set][1] : ""}" aria-label="Back">${I.back}</button>` : `<button class="lampb" data-a="nowgo" aria-label="Light and sound">${lit ? `<span class="lamp lit" style="${lampCss(s.light)}"></span>` : `<span class="mark">${I.moon}</span>`}</button>`}

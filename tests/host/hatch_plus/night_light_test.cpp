@@ -98,6 +98,25 @@ int main() {
     r.light.remote_values.on = false;
     r.tap("night");
     assert(r.light.remote_values.on && r.light.remote_values.blue == 1 && near(r.light.remote_values.green, 0.92f) && near(r.light.remote_values.brightness, 0.3f));
+    // What the button has, as the page and Home Assistant are told it: the light's four numbers and a per cent.
+    uint8_t c[4]; int percent = 0;
+    r.controller.night_light_values(c, percent);
+    assert(c[0] == 0 && c[1] == 235 && c[2] == 255 && c[3] == 0 && percent == 30 && r.controller.night_light_text() == "0,235,255,0,30");
+    // Given as such numbers instead (the page's and the app's editor): kept, read back the same, and the button's
+    // light, which is on, changes to it at once. A light with nothing in it is refused and changes nothing.
+    assert(r.controller.set_night_light(1.0f, 20 / 255.0f, 0, 0, 0.12f));
+    r.controller.night_light_values(c, percent);
+    assert(c[0] == 255 && c[1] == 20 && c[2] == 0 && c[3] == 0 && percent == 12);
+    r.run(3000);
+    assert(r.light.remote_values.on && r.light.remote_values.red == 1 && near(r.light.remote_values.brightness, 0.12f));
+    assert(!r.controller.set_night_light(1.0f, 0, 0, 0, 0.0f));
+    r.controller.night_light_values(c, percent);
+    assert(c[0] == 255 && c[1] == 20 && percent == 12);
+    // White alone when no color is named.
+    assert(r.controller.set_night_light(0, 0, 0, 0.5f, 0.4f));
+    r.controller.night_light_values(c, percent);
+    assert(c[0] == 0 && c[1] == 0 && c[2] == 0 && c[3] == 128 && percent == 40);
+    assert(r.controller.set_night_light(0, 0.92f, 1, 0, 0.3f));   // as it was, for what follows
   }
   {
     Rig r;                                               // and that is kept too

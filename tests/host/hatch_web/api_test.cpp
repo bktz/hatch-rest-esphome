@@ -335,9 +335,23 @@ int main() {
     assert(r.refused(R"({"op":"clock","text":5})", 400));
     assert(r.refused(std::string(R"({"op":"clock","text":")") + std::string(129, 'a') + "\"}", 400) && r.dev.clock_now.text.empty());
     assert(r.ok(std::string(R"({"op":"clock","text":")") + std::string(128, 'a') + "\"}") && r.dev.clock_now.text.size() == 128);
-    r.post(R"({"op":"night"})"); assert(r.status == 409);          // the light is off
+    // The night light button's light: told in the state, taken from the light as it is, or given as numbers
+    // (then the Hatch is not lit for it).
+    auto night_is = [&](int red, int white, int b) { auto n = r.get("/api/state")["night"]; return n["rgbw"][0] == red && n["rgbw"][3] == white && n["b"] == b && n["rgbw"].size() == 4; };
+    assert(night_is(0, 255, 55));
+    r.post(R"({"op":"night"})"); assert(r.status == 409 && night_is(0, 255, 55));          // the light is off
+    assert(r.ok(R"({"op":"night","rgbw":[255,20,0,0],"b":12})") && r.dev.log.back() == "night_set" && night_is(255, 0, 12) && !r.dev.light_now.on);
+    assert(r.refused(R"({"op":"night","rgbw":[0,0,0,0],"b":12})", 400) && r.refused(R"({"op":"night","rgbw":[255,0,0],"b":12})", 400));
+    assert(r.refused(R"({"op":"night","rgbw":[255,0,0,0]})", 400) && r.refused(R"({"op":"night","rgbw":[255,0,0,0],"b":0})", 400));
+    assert(r.refused(R"({"op":"night","b":40})", 400) && r.refused(R"({"op":"night","rgbw":[255,0,0,0],"b":101})", 400) && night_is(255, 0, 12));
+    r.dev.fail_save = true;
+    r.post(R"({"op":"night","rgbw":[0,0,255,0],"b":40})"); assert(r.status == 500 && !(r.doc["ok"] | true) && night_is(255, 0, 12));
+    r.dev.fail_save = false;
+    // Home Assistant's card reads it with the rest of the Buttons screens.
+    { JsonDocument out; r.api.ha_request(R"({"op":"controls"})", out.to<JsonObject>()); assert(out["status"] == 200 && std::string(out["body"] | "").find(R"("night":{"rgbw":[255,20,0,0],"b":12})") != std::string::npos); }
     r.dev.light_now.on = true;
-    assert(r.ok(R"({"op":"night"})") && r.ok(R"({"op":"address"})") && r.ok(R"({"op":"restart"})"));
+    assert(r.ok(R"({"op":"night"})") && night_is(r.dev.light_now.rgbw[0], r.dev.light_now.rgbw[3], static_cast<int>(r.dev.light_now.brightness * 100.0f + 0.5f)));
+    assert(r.ok(R"({"op":"address"})") && r.ok(R"({"op":"restart"})"));
     assert(r.dev.log.back() == "restart");
     assert(r.ok(R"({"op":"off"})") && !r.dev.light_now.on);
     assert(r.refused(R"({"op":"fly"})", 400) && r.refused("not json", 400) && r.refused("[1,2]", 400) && r.refused("", 400));

@@ -108,5 +108,17 @@ Reply Api::op_clock_(const Ask &ask) {
   dev_.set_clock(w);
   return ok();
 }
-Reply Api::op_night_(const Ask &) { return dev_.capture_night_light() ? internal::ok() : internal::fail("Turn the light on first, the way the button should have it", 409); }
+// The night light button's own light. With nothing named: the light as it is now. With "rgbw" and "b": those, and
+// the Hatch is not lit for it.
+Reply Api::op_night_(const Ask &ask) {
+  using namespace internal;
+  JsonDocument &doc = ask.doc;
+  if (doc["rgbw"].isNull() && doc["b"].isNull())
+    return dev_.capture_night_light() ? ok() : fail("Turn the light on first, the way the button should have it", 409);
+  uint8_t rgbw[4];
+  long n;
+  if (!color(doc["rgbw"], rgbw) || (rgbw[0] | rgbw[1] | rgbw[2] | rgbw[3]) == 0) return fail("That is not a color");
+  if (!whole(doc["b"], 1, 100, n)) return fail("The brightness is 1 to 100");
+  return dev_.set_night_light(rgbw, static_cast<int>(n)) ? ok() : fail("The Hatch could not save that", 500);
+}
 }  // namespace esphome::hatch_web

@@ -267,7 +267,23 @@ class FakeDevice : public Device {
     if (w.has_text && clock_now.has_text) clock_now.text = w.text;
     log.push_back("clock");
   }
-  bool capture_night_light() override { log.push_back("night"); return light_now.on; }
+  bool capture_night_light() override {
+    log.push_back("night");
+    if (!light_now.on) return false;
+    std::memcpy(night_rgbw, light_now.rgbw, 4);
+    night_percent = static_cast<int>(light_now.brightness * 100.0f + 0.5f);
+    return true;
+  }
+  uint8_t night_rgbw[4]{0, 0, 0, 255};
+  int night_percent{55};
+  void night_light(uint8_t rgbw[4], int &percent) override { std::memcpy(rgbw, night_rgbw, 4); percent = night_percent; }
+  bool set_night_light(const uint8_t rgbw[4], int percent) override {
+    log.push_back("night_set");
+    if (fail_save) return false;
+    std::memcpy(night_rgbw, rgbw, 4);
+    night_percent = percent;
+    return true;
+  }
   void show_address() override { log.push_back("address"); }
   void restart() override { log.push_back("restart"); }
   std::string stock_text;

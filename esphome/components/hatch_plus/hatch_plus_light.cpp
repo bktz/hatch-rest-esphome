@@ -100,12 +100,20 @@ bool HatchPlus::set_night_light(float red, float green, float blue, float white,
   if (light_sound_.night_active() && light_->remote_values.is_on()) light_sound_.send_light(LightSnapshot::of_record(s), LIGHT_FADE_MS);
   return stores_.write_night_light();
 }
+void HatchPlus::night_light_values(uint8_t rgbw[4], int &percent) const {
+  const auto byte = [](float v) { return static_cast<uint8_t>(std::min(255.0f, std::max(0.0f, v * 255.0f + 0.5f))); };
+  rgbw[0] = byte(night_.color_brightness * night_.red);
+  rgbw[1] = byte(night_.color_brightness * night_.green);
+  rgbw[2] = byte(night_.color_brightness * night_.blue);
+  rgbw[3] = byte(night_.white);
+  percent = static_cast<int>(night_.brightness * 100.0f + 0.5f);
+}
 std::string HatchPlus::night_light_text() const {
-  const auto byte = [](float v) { return static_cast<int>(v * 255.0f + 0.5f); };
+  uint8_t c[4];
+  int percent;
+  this->night_light_values(c, percent);
   char text[40];
-  snprintf(text, sizeof(text), "%d,%d,%d,%d,%d", byte(night_.color_brightness * night_.red),
-           byte(night_.color_brightness * night_.green), byte(night_.color_brightness * night_.blue), byte(night_.white),
-           static_cast<int>(night_.brightness * 100.0f + 0.5f));
+  snprintf(text, sizeof(text), "%d,%d,%d,%d,%d", c[0], c[1], c[2], c[3], percent);
   return text;
 }
 void HatchPlus::stop() {

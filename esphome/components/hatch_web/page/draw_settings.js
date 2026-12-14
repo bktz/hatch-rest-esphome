@@ -16,28 +16,21 @@ function recentList() {
   return `<ul class="recent">${r.recent.map((x) => `<li><b>${esc(x.what.replace(/^Played (.+)$/, (m, f) => `Played ${stemTitle(f)}`))}</b><small>${esc(x.who)} · ${esc(when(x))}</small></li>`).join("")}</ul>`;
 }
 // Settings: a short list, each line with what it is set to now; a tap opens that group on a screen of its own.
-const SETS = { clock: "Clock", lock: "Buttons", sound: "Sound", updates: "Updates", wifi: "Wi-Fi", about: "About", recent: "Recent" };
-// A screen under one of the groups: its title and the group it goes back to.
-const SUBS = { program: ["Program buttons", "lock"] };
-// The rows of Program buttons: what the Hatch calls the button (or the pair, without _up and _down), its name, its job.
-const BUTTON_ROWS = [["touch", "Top ring", "Next favorite · hold: all off"], ["volume", "Volume", "Up · down"], ["brightness", "Brightness", "Up · down"], ["night_light", "Night light", "Light on · off"]];
-const buttonsOf = (s, k) => [k, k + "_up", k + "_down"].map((n) => (s.buttons || {})[n]).filter(Boolean);
-// Child Lock's own rule in words, and the line under "Buttons are": why it is locked now, or when it locks next.
-function lockWords(s) {
-  const c = s.local_controls, r = c.child_lock, t = s.time, at = (m) => c.clock_24h ? minuteText(m) : fmtTime(Math.floor(m / 60), m % 60);
-  const days = r.days === 127 ? "Every day" : r.days === 62 ? "Mon to Fri" : r.days === 65 ? "Sat, Sun" : DAY_NAMES.filter((n, d) => r.days & (1 << d)).map((n) => n.slice(0, 3)).join(", ");
-  const rule = r.mode === 1 ? `${days} · ${at(r.start)} – ${at(r.end)}` : r.mode === 2 ? "While light or sound is on" : "Never";
-  let why = "";
-  if (s.lock) why = c.manual_lock ? "" : s.lock_by & 2 ? `Automatic · until ${at(r.end)}` : s.lock_by & 4 ? "Automatic · while light or sound is on" : s.lock_by & 1 ? "Automatic · while this plays" : "";
-  else if (r.mode === 2) why = "Automatic · locks when light or sound is on";
-  else if (r.mode === 1) {
-    // The next start: today if it is still ahead, else the next day the rule names (a day's name when that is not within a day).
-    const now = t.h * 60 + t.m, d0 = (t.dow + 6) % 7;
-    let k = 0;
-    while (k < 8 && !(r.days & (1 << ((d0 + k) % 7)) && (k > 0 || now < r.start))) k++;
-    why = `Automatic · locks ${!t.valid || k === 0 || (k === 1 && now >= r.start) ? "at" : DAY_NAMES[(d0 + k) % 7].slice(0, 3)} ${at(r.start)}`;
-  }
-  return { rule, why };
+const SETS = { clock: "Clock", lock: BUTTONS.TITLES.lock[0], sound: "Sound", updates: "Updates", wifi: "Wi-Fi", about: "About", recent: "Recent" };
+// A screen under one of the groups: its title and the group it goes back to. (All of them are the Buttons screens',
+// which buttons.js draws: the same file the Home Assistant card draws them from.)
+const SUBS = Object.fromEntries(Object.entries(BUTTONS.TITLES).filter(([, t]) => t[1]));
+// What the page has of its own for those screens.
+const buttonsPlace = () => ({ a: "data-a", lit: !!S.s.light.on, colors: D.colors, css: cssColor, hue: rgbwToHue, fromHue: hueToRgbw,
+  level: (v, k) => `<div class="row last">${I.sun}${range(`data-k="${k}" aria-label="Brightness"`, v)}<span class="val">${v}%</span></div>` });
+// What follows from a press on one of them (see buttons.js, press()).
+async function buttonsDo(r) {
+  if (!r.ask) { if (r.say) say(r.say); return; }
+  const { op, ...body } = r.ask;
+  if (!(await act(op, body, false, r.guess ? { apply: r.guess, done: r.seen || (() => false) } : undefined))) return;
+  if (r.done) r.done();
+  if (r.go != null && BUTTONS.TITLES[S.set]) S.set = r.go;
+  if (r.say) say(r.say);
 }
 function more() {
   const s = S.s, t = s.time, z = zoneName(t), mine = browserZone(), c = s.local_controls, u = s.update;
@@ -52,24 +45,7 @@ function more() {
       ${mine && mine[0] !== z ? `<button class="ghost wide" data-a="zonehere">Use this phone's: ${esc(mine[0])}</button>` : ""}
       <p class="hint flat">${s.time.valid ? `The Hatch's clock says ${c.clock_24h ? minuteText(s.time.h * 60 + s.time.m) : fmtTime(s.time.h, s.time.m)}, ${DAY_NAMES[(s.time.dow + 6) % 7]}.` : "The Hatch doesn't know the time yet."}</p>
       ${s.time.valid ? "" : '<button class="ghost wide" data-a="timehere">Set time from this phone</button>'}</section>`;
-  if (S.set === "lock") {
-    const w = lockWords(s);
-    return `<h3 class="sec">Child Lock</h3><section><div class="line wrap"><span>Buttons are</span><div class="seg mini st" role="group" aria-label="Child Lock">${[[0, "Unlocked"], [1, "Locked"]].map(([v, l]) => `<button class="${!!s.lock == !!v ? "on" : ""}" data-a="lock" data-v="${v}" aria-pressed="${!!s.lock == !!v}">${l}</button>`).join("")}</div>${w.why ? `<small class="why${s.lock ? " on" : ""}">${s.lock ? I.lock : ""}${w.why}</small>` : ""}</div>
-      <div class="line"><span class="two">Lock automatically<small>${w.rule}</small></span><button class="small" data-a="controls" data-v="child_lock">Change</button></div>
-      <p class="inl">While locked, presses are ignored.${!s.buttons || s.buttons.night_light ? "<br>Night light button still works." : ""}</p></section>
-      <section class="navs"><button class="navrow plain" data-a="set" data-v="program"><span class="two">Program buttons<small>What each button controls and sends</small></span>${I.go}</button></section>`;
-  }
-  if (S.set === "program") {
-    const row = ([k, name, job]) => {
-      const b = buttonsOf(s, k), held = s.lock && k !== "night_light";
-      if (!b.length) return "";
-      const sw = (f, l) => `<span class="c">${toggle("button", b.every((x) => x[f]), `${name} ${l}`, `data-v="${k}" data-f="${f}"`)}</span>`;
-      return `<span class="n">${name}<small class="${held ? "on" : ""}">${held ? `${I.lock}Child Lock on` : job}</small></span>${sw("act", "controls the Hatch")}${sw("tell", "is sent to Home Assistant")}`;
-    };
-    return `${s.buttons ? `<section><div class="bt"><span></span><span class="h">Control<br>Hatch</span><span class="h">Sent to Home<br>Assistant</span>${BUTTON_ROWS.map(row).join("")}</div>
-      <p class="inl">Home Assistant can use a single, double or triple tap, or a hold.<br>With Control Hatch off, that button doesn't change the Hatch.</p></section>` : ""}
-      <section><div class="line"><span class="two">Night light button<small>Saves the light as it is now</small></span><button class="small" data-a="night">Save</button></div></section>`;
-  }
+  if (BUTTONS.TITLES[S.set]) return BUTTONS.draw(S.set, s, S.bw, buttonsPlace());
   if (S.set === "sound") return `<section><div class="lbl">Loudest volume</div><div class="row">${I.vol}<input type="range" min="10" max="100" step="5" value="${held("loudest", s.loudest)}" style="--p:${held("loudest", s.loudest)}%" data-k="loudest" aria-label="Loudest volume"><span class="val">${held("loudest", s.loudest)}%</span></div>
       <div class="line"><span class="two">Wake-up alarms<small>${c.alarms_enabled ? "On" : "Paused"}</small></span>${toggle("alarms", c.alarms_enabled, "Wake-up alarms")}</div>
       ${s.spoken !== undefined ? `<div class="line"><span class="two">Spoken messages<small>${s.spoken ? "On" : "Off"}</small></span>${toggle("spoken", s.spoken, "Spoken messages")}</div>` : ""}
@@ -85,7 +61,7 @@ function more() {
       ${S.about?.update_password_in_ha ? "<dt>Update password</dt><dd>Shown in Home Assistant</dd>" : ""}</dl></section>`;
   if (S.set === "recent") return `<section>${recentList()}<button class="ghost wide" data-a="recent">${S.recent ? "Refresh" : "Show what happened lately"}</button></section>`;
   const h = s.health || {}, bad = ["card", "amp", "stuck", "reconnecting"].filter((k) => h[k]).length;
-  const now = { clock: [s.clock.show ? (c.clock_24h ? "24-hour" : "12-hour") : "Off", z].join(" · "), lock: s.lock ? "Locked" : "Unlocked",
+  const now = { clock: [s.clock.show ? (c.clock_24h ? "24-hour" : "12-hour") : "Off", z].join(" · "), lock: BUTTONS.summary(s),
     sound: `Loudest ${s.loudest}%${c.alarms_enabled ? "" : " · alarms paused"}`,
     updates: u ? `${u.current}${u.state === 2 ? ` · ${u.latest} is ${u.older ? "older" : "ready"}` : u.state === 1 ? " · up to date" : u.state === 3 ? " · installing" : u.state === 4 ? " · couldn't check" : ""}` : "",
     wifi: s.travel && s.travel.on ? "Travel mode" : s.wifi.ssid, about: bad ? `${bad} ${bad === 1 ? "problem" : "problems"}` : power, recent: "" };
@@ -109,11 +85,5 @@ function controlsEditor() {
       <label class="field">From<input type="time" data-k="${key}-start" value="${minuteText(r.start)}"></label>
       <label class="field">Until<input type="time" data-k="${key}-end" value="${minuteText(r.end)}"></label>` : ""}</section>`;
   };
-  if (c.only !== "child_lock") return rule("clock", "When the clock shows", ["Always show when enabled", "During a scheduled window", "While light or sound is active", "While light and sound are off"]);
-  // "Lock automatically": three choices, the times and days under the one they belong to.
-  const r = c.child_lock, opt = (m, label) => `<button class="opt ${r.mode === m ? "on" : ""}" data-a="rule-mode" data-v="${m}" role="radio" aria-checked="${r.mode === m}"><i class="rd"></i>${label}</button>`;
-  return `<section role="radiogroup" aria-label="Lock automatically">${opt(0, "Never")}${opt(1, "At set times")}
-      ${r.mode === 1 ? `<div class="times"><input type="time" data-k="child_lock-start" value="${minuteText(r.start)}" aria-label="From"><span>to</span><input type="time" data-k="child_lock-end" value="${minuteText(r.end)}" aria-label="Until"></div>
-      <div class="days in">${DAYS.map((label, d) => `<button class="day ${r.days & (1 << d) ? "sel" : ""}" data-a="rule-day" data-rule="child_lock" data-v="${d}" aria-label="${DAY_NAMES[d]}" aria-pressed="${!!(r.days & (1 << d))}">${label}</button>`).join("")}</div>` : ""}
-      ${opt(2, "While light or sound is on")}</section>${r.mode ? `<p class="hint">${r.mode === 1 ? "Unlocks by itself when the time is over." : "Unlocks by itself when light and sound are off."}</p>` : ""}`;
+  return rule("clock", "When the clock shows", ["Always show when enabled", "During a scheduled window", "While light or sound is active", "While light and sound are off"]);
 }

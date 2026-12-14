@@ -55,6 +55,7 @@ function change(ev, moving) {
     el.blur();
     render();
   }
+  else if (/^b-/.test(k || "")) BUTTONS.change(k, el.value, S.s, S.bw, buttonsPlace());
   else if (S.controls && k) {
     const [key, field] = k.split("-");
     if (k === "clock-format") S.controls.clock_24h = n === 1;

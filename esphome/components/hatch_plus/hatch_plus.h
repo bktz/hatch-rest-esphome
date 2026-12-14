@@ -75,7 +75,9 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   // The same, given as values (each 0..1; no colour at all means white alone): for an app that sets the button's light
   // without lighting the Hatch. If the button's light is on, it changes at once.
   bool set_night_light(float red, float green, float blue, float white, float brightness);
-  // What the button turns on, as "red,green,blue,white,brightness" (the first four 0..255, the last in per cent).
+  // What the button turns on: red, green, blue and white 0..255 and the brightness in per cent.
+  void night_light_values(uint8_t rgbw[4], int &percent) const;
+  // The same as "red,green,blue,white,brightness".
   std::string night_light_text() const;
   // What a tap on the night-light button does (see LightSound::night_button()), for Home Assistant.
   void night_light_toggle() {

@@ -260,6 +260,10 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   void set_locked(bool locked) override;
   void set_clock(const ClockWant &want) override;
   bool capture_night_light() override { return controller_->capture_night_light(); }
+  void night_light(uint8_t rgbw[4], int &percent) override { controller_->night_light_values(rgbw, percent); }
+  bool set_night_light(const uint8_t rgbw[4], int percent) override {
+    return controller_->set_night_light(rgbw[0] / 255.0f, rgbw[1] / 255.0f, rgbw[2] / 255.0f, rgbw[3] / 255.0f, percent / 100.0f);
+  }
   void show_address() override;
   void restart() override { restart_at_ = (millis() + 700) | 1u; }  // never 0: that means "none asked for"
   LibraryList library(const std::string &directory, int offset, int limit) override;

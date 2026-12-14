@@ -71,7 +71,10 @@ allowed now", for 5 minutes. Updates, starting over, the page password and recor
   [buttons blueprint](rest-plus-2-esphome.md#buttons-and-blueprint); its "Event device name" is the Hatch's own
   name, like `hatch-1a2b3c`, the one in its page's address). With both off the button does nothing. Off means off,
   with or without Home Assistant. Child Lock still covers every button but the night light. The two-arrows button
-  has no switches. The night light button's Save (the light it turns on) is on the same screen.
+  has no switches.
+- **Night light button:** Settings, Buttons, Night light button. Choose the color and the brightness the button
+  turns on and tap Save; the Hatch does not light up for it. "Use the light as it is now" takes the light the
+  Hatch shows at that moment.
 - **Time zone:** Settings, Clock, Timezone. Without a choice there it uses Home Assistant's, else your phone's from
   set-up. "Automatic" takes a choice off again.
 - **Home Assistant** (optional) finds it as an ESPHome device. The

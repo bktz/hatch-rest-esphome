@@ -24,13 +24,14 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 PAGE = HERE / "page"
 FRAME = "page.html"
-STYLE = ["page.css"]
+STYLE = ["page.css", "buttons.css"]   # buttons.css: shared with the Home Assistant card, as buttons.js is
 SCRIPT = [
     "helpers.js",        # the catalogue's data, icons, colours, how times and lengths are written
     "sounds.js",         # names for what is on the card
     "state.js",          # what the page knows, and its requests to the Hatch (get, act, poll)
     "wav.js",            # a WAV file from decoded sound: names, sizes, mixing, the bytes (nothing of the page in it)
     "stock.js",          # the favourites the original firmware kept on the card: reading its file (nothing of the page in it)
+    "buttons.js",        # Settings, Buttons: SHARED word for word with the Home Assistant card (nothing of the page in it)
     "library.js",        # the card's sound list; a person's own recordings and sending one; the original's favourites offered
     "zones.js",          # timezones
     "draw_home.js",      # the Home and Schedule screens, and what several screens share
