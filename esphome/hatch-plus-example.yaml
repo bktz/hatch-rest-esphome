@@ -889,6 +889,14 @@ switch:
   on_turn_off:
   - lambda: id(hatch_controller).set_child_lock(false);
 binary_sensor:
+# Whether the buttons are locked now: by hand (the Toddler Lock switch), by the Hatch's own rule ("Lock
+# automatically") or by a routine. Someone who unlocks at the Hatch's page while the rule holds turns this off; the
+# switch is the lock by hand alone.
+- platform: template
+  name: Buttons Locked
+  id: buttons_locked
+  icon: mdi:lock
+  lambda: return id(hatch_controller).get_child_lock();
 # The card with the sounds did not mount (it is tried again by itself: after 5 s, 15 s, a minute, then every five
 # minutes; while that lasts every sound from the card is refused), or it mounted and now fails: two read or write
 # errors in a row, until a read succeeds again.

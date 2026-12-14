@@ -105,6 +105,12 @@ struct ChildLock {
     if (locked) lifted = 0;
     else if (on) lifted = causes;
   }
+  // The lock by hand alone (Home Assistant's switch, which is also put back to what it was at every start): taking
+  // it off lifts nothing of what the Hatch locks by itself.
+  void hand(bool locked) {
+    manual = locked;
+    if (locked) lifted = 0;
+  }
   // Whether the lock is on while `causes` hold. A lifted cause that is over is forgotten here, so call it at every
   // change.
   bool on(uint8_t causes) {

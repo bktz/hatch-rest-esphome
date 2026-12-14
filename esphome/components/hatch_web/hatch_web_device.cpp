@@ -366,6 +366,11 @@ bool HatchWeb::seek(float position_s, float duration_s) {
   return this->source_->seek(static_cast<uint32_t>(position_s * 1000.0f), static_cast<uint32_t>(duration_s * 1000.0f));
 }
 void HatchWeb::set_locked(bool locked) {
+  // Asked of the controller itself: "unlocked" past the Hatch's own rule is asked while the switch (the lock by
+  // hand) is already off, and a switch that is told what it already is tells nobody. The switch then follows, so
+  // that Home Assistant sees the lock by hand and it is kept through a restart.
+  this->controller_->ask_child_lock(locked);
+  if (this->lock_switch_->state == locked) return;
   if (locked) this->lock_switch_->turn_on(); else this->lock_switch_->turn_off();
 }
 void HatchWeb::set_clock(const ClockWant &want) {

@@ -404,6 +404,10 @@ uint8_t HatchPlus::child_lock_causes(uint8_t *lifted) const {
 // Someone locks or unlocks (the page, Home Assistant's switch). Unlocking while the lock is on by itself lifts what
 // holds it until that is over (ChildLock).
 void HatchPlus::set_child_lock(bool locked) {
+  child_lock_.hand(locked);
+  this->apply_child_lock_();
+}
+void HatchPlus::ask_child_lock(bool locked) {
   child_lock_.ask(locked, this->child_lock_causes(), input_.locked());
   this->apply_child_lock_();
 }

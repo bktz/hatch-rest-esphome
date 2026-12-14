@@ -268,26 +268,31 @@ int main() {
     assert(r.controller.set_local_settings(settings));
     r.controller.refresh_local_settings(2, 18 * 60);
     assert(!r.controller.get_child_lock() && r.controller.child_lock_causes() == 0);
-    r.controller.set_child_lock(false);                          // an "unlocked" that changes nothing (the switch put back at a start)
+    r.controller.ask_child_lock(false);                          // an "unlocked" that changes nothing
     r.controller.refresh_local_settings(2, 19 * 60);
     assert(r.controller.get_child_lock() && !r.controller.manual_child_lock() && r.controller.child_lock_causes() == LOCK_BY_WINDOW);
-    r.controller.set_child_lock(false);                          // someone unlocks in the evening
+    // The switch in Home Assistant is the lock by hand alone: put back to off (as at every start) it lifts nothing.
+    r.controller.set_child_lock(false);
+    assert(r.controller.get_child_lock() && r.controller.child_lock_causes() == LOCK_BY_WINDOW);
+    r.controller.ask_child_lock(false);                          // someone unlocks in the evening, at the page
     uint8_t lifted = 0;
     assert(!r.controller.get_child_lock() && r.controller.child_lock_causes(&lifted) == LOCK_BY_WINDOW && lifted == LOCK_BY_WINDOW);
     r.controller.refresh_local_settings(3, 3 * 60); assert(!r.controller.get_child_lock());        // the rest of that night
     r.controller.refresh_local_settings(3, 6 * 60 + 30); assert(!r.controller.get_child_lock());
     r.controller.child_lock_causes(&lifted); assert(lifted == 0);                                   // the window is over: forgotten
     r.controller.refresh_local_settings(3, 19 * 60); assert(r.controller.get_child_lock());        // the next window locks again
-    // Locked by hand on top of the window, then unlocked: both go.
+    // Locked by hand on top of the window, then unlocked at the page: both go. Unlocked at the switch: the window's stays.
     r.controller.set_child_lock(true); assert(r.controller.manual_child_lock());
-    r.controller.set_child_lock(false); assert(!r.controller.get_child_lock());
+    r.controller.set_child_lock(false); assert(r.controller.get_child_lock() && !r.controller.manual_child_lock());
+    r.controller.ask_child_lock(true); assert(r.controller.manual_child_lock());
+    r.controller.ask_child_lock(false); assert(!r.controller.get_child_lock());
     // Locking by hand ends the lifting, and no window ends a lock made by hand.
-    r.controller.set_child_lock(true);
+    r.controller.ask_child_lock(true);
     r.controller.refresh_local_settings(4, 12 * 60); assert(r.controller.get_child_lock());
-    r.controller.set_child_lock(false); assert(!r.controller.get_child_lock());
+    r.controller.ask_child_lock(false); assert(!r.controller.get_child_lock());
     // A new rule is a new statement: nothing unlocked under the old one stands against it.
     r.controller.refresh_local_settings(4, 20 * 60); assert(r.controller.get_child_lock());
-    r.controller.set_child_lock(false); assert(!r.controller.get_child_lock());
+    r.controller.ask_child_lock(false); assert(!r.controller.get_child_lock());
     settings.lock.end = 7 * 60; assert(r.controller.set_local_settings(settings)); assert(r.controller.get_child_lock());
     settings.lock = LocalRule{}; assert(r.controller.set_local_settings(settings)); assert(!r.controller.get_child_lock());
     // A routine's own lock: lifted until that routine ends; the next one locks again.
@@ -298,7 +303,8 @@ int main() {
     assert(r.controller.replace_routine(st.favorites, st.schedules, 0, plan));
     assert(r.controller.play(0)); r.run(3000);
     assert(r.controller.get_child_lock() && r.controller.child_lock_causes() == LOCK_BY_ROUTINE);
-    r.controller.set_child_lock(false); r.run(20000);
+    r.controller.set_child_lock(false); assert(r.controller.get_child_lock());   // the switch does not lift a routine's lock
+    r.controller.ask_child_lock(false); r.run(20000);
     assert(!r.controller.get_child_lock() && r.controller.routine_step() == 0);
     r.light.remote_values.on = false; r.run(6000);
     assert(r.controller.routine_step() == -1 && !r.controller.get_child_lock());

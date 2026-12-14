@@ -53,6 +53,9 @@ Settings, Buttons holds Child Lock and, under Program buttons, two switches for 
   depend on Home Assistant being connected.
 - `{"op":"controls"}` answers with `lock`, `lock_by`, `local_controls`, `buttons` and the Hatch's `time` in one reply,
   for an app that reaches the Hatch through Home Assistant's `hatch_request` and sees no state.
+- In Home Assistant, the binary sensor Buttons Locked is on whenever the buttons are locked, whatever holds the
+  lock. The Toddler Lock switch is the lock by hand alone: switching it off does not lift a lock the Hatch's own
+  rule or a routine holds.
 
 Touch-ring items and schedules:
 

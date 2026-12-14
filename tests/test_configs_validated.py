@@ -245,6 +245,16 @@ def test_the_hatch_tells_home_assistant_its_address(release, bluetooth):
         assert len(found) == 1 and found[0]["name"] == "IP Address" and found[0]["entity_category"] == "diagnostic"
 
 
+def test_home_assistant_is_told_whether_the_buttons_are_locked(release, bluetooth):
+    """The lock switch is the lock by hand alone; "Buttons Locked" also covers the lock's own rule and a routine's
+    lock, and the card reads the Hatch again when it changes."""
+    for config in (release, bluetooth):
+        found = [e for e in config["binary_sensor"] if e.get("platform") == "template" and e.get("name") == "Buttons Locked"]
+        assert len(found) == 1 and "get_child_lock()" in str(found[0]["lambda"]) and "entity_category" not in found[0]
+        lock = [e for e in config["switch"] if e.get("name") == "Toddler Lock"]
+        assert len(lock) == 1 and "set_child_lock(true)" in str(lock[0]["on_turn_on"]) and "set_child_lock(false)" in str(lock[0]["on_turn_off"])
+
+
 @pytest.mark.parametrize("which", ["release", "bluetooth", "gift"])
 def test_the_page_is_told_the_track_of_music_from_another_app(which, request):
     """Music Assistant names the track it sends: the Hatch's page shows it, from the source that plays that music and

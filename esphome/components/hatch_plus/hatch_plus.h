@@ -87,7 +87,12 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   // The loudest the volume can be set (0.1 to 1), as the player has it: the buttons stop there and show that.
   void set_volume_limit(float limit) { light_sound_.set_volume_limit(limit); }
   void set_allow_when_locked(bool allow) { input_.set_allow_when_locked(allow); }
+  // The lock by hand, as Home Assistant's switch has it (the switch also sets it at every start, from what it kept):
+  // it changes nothing of what the Hatch locks by itself.
   void set_child_lock(bool locked);
+  // Someone at the Hatch's page or in an app asks for locked or unlocked: "unlocked" while the Hatch locked itself
+  // (its rule, a routine) lifts that until it is over.
+  void ask_child_lock(bool locked);
   bool get_child_lock() const { return input_.locked(); }
   bool manual_child_lock() const { return child_lock_.manual; }
   // What holds the lock by itself now (LOCK_BY_ bits), and in `lifted` which of them someone has unlocked past.

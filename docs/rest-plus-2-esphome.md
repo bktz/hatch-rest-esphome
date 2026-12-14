@@ -19,7 +19,7 @@ Guide to `esphome/hatch-plus-example.yaml`, the config the release image is buil
 ## Buttons and blueprint
 
 Each of the seven buttons emits `esphome.hatch_button` with `device`, `button` and `gesture` (`tap`, `hold`,
-`double`, `triple`). `device` is the Hatch's own name: with the release image `hatch-1a2b3c` (before 2026.12.66 every
+`double`, `triple`). `device` is the Hatch's own name: with the release image `hatch-1a2b3c` (before 2026.12.67 every
 Hatch on the release image sent `hatch`). Native tap/hold actions stay active.
 
 Step buttons are those whose native `tap` is `volume_up`, `volume_down`, `brightness_up` or `brightness_down`.
@@ -82,7 +82,8 @@ data:
 - Presets persist across reboot; a reboot does not apply one or start playback.
 - Store and recall need no Home Assistant or Wi-Fi. Stock audio must be on the SD card.
 - Favorite next/previous/play share these slots. Capturing into a named slot keeps its name.
-- Toddler Lock is retained.
+- Toddler Lock is retained. The binary sensor Buttons Locked is on whenever the buttons are locked: by that switch,
+  by the lock's own rule or by a routine.
 
 ## On-device scene buttons
 
