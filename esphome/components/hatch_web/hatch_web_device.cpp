@@ -13,7 +13,7 @@
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
 #include <esp_random.h>
-#include <esp_system.h>
+#include <esp_heap_caps.h>
 #include <esp_timer.h>
 #include <cmath>
 #include <cstring>
@@ -243,7 +243,8 @@ PowerNow HatchWeb::power() {
 #endif
   return now;
 }
-uint32_t HatchWeb::memory_free() { return esp_get_free_heap_size(); }
+// The chip's own memory, as Home Assistant's "Memory Free" has it (not the added memory chip's).
+uint32_t HatchWeb::memory_free() { return heap_caps_get_free_size(MALLOC_CAP_INTERNAL); }
 
 bool HatchWeb::set_sched_skip(int index, int times) { return this->controller_->set_schedule_skip(index, times); }
 int HatchWeb::loudest() {
