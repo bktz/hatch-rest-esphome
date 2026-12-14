@@ -129,22 +129,14 @@
    "card body: button \"Send\"",
    "card body: field \"Message to scroll once\"",
    "card body: slider \"Volume\" = #",
-   "card body: switch \"#-hour\"",
-   "card body: switch \"As bright as the night light\" [on]",
    "card body: switch \"Display on\" [on]",
-   "card body: switch \"Show the time\" [on]",
    "card body: text \"#%\"",
-   "card body: text \"As bright as the night light\"",
    "card body: text \"Display on\"",
    "page body: button \"Change\"",
-   "page body: select \"\" = Central (Chicago) (of #)",
-   "page body: switch \"#-hour time\"",
-   "page body: switch \"Show the clock\" [on]",
    "page body: text \"Always\"",
-   "page body: text \"From the phone it was set up with\"",
    "page body: text \"When it shows\""
   ],
-  "layout": 2
+  "layout": 4
  },
  "Settings / lock": {
   "content": [
@@ -186,7 +178,6 @@
   "content": [
    "card body: button \"Mute\"",
    "card body: button \"Pause\"",
-   "card body: button \"Read list\"",
    "card body: button \"Show\"",
    "card body: slider \"Volume\" = #",
    "card body: switch \"Loop sounds\" [on]",
@@ -194,15 +185,10 @@
    "card body: text \"#%\"",
    "card body: text \"Archive\"",
    "card body: text \"Loop sounds\"",
-   "card body: text \"Not read from this Hatch yet\"",
-   "page body: button \"Refresh\"",
-   "page body: switch \"Wake-up alarms\" [on]",
-   "page body: text \"# read\"",
-   "page body: text \"On\"",
-   "page body: text \"Sounds on the card\"",
-   "page body: text \"Wake-up alarms\""
+   "card body: text \"Not read yet\"",
+   "page body: text \"# read\""
   ],
-  "layout": 8
+  "layout": 14
  },
  "Settings / wifi": {
   "content": [],
@@ -219,16 +205,13 @@
    "card body: text \"#%\"",
    "card body: text \"-# dBm\"",
    "card body: text \"Address\"",
-   "card body: text \"ESPHome #.#.#\"",
    "card body: text \"Memory free\"",
    "card body: text \"None\"",
    "card body: text \"Power fault\"",
    "card body: text \"Travel mode\"",
-   "card body: text \"Wi-Fi signal\"",
-   "page body: text \"#.#.# (pretend)\"",
-   "page body: text \"No problems reported.\""
+   "card body: text \"Wi-Fi signal\""
   ],
-  "layout": 7
+  "layout": 9
  },
  "Settings / recent": {
   "content": [],

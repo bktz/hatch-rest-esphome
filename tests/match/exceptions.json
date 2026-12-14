@@ -38,7 +38,7 @@
   {
     "screen": "^Settings / clock$",
     "side": "page",
-    "line": "Timezone|select \"\" = .*\\(of 27\\)|Chosen here|Use this phone's|The Hatch's clock says",
+    "line": "Timezone|select \"\" = .*\\(of \\d+\\)|Chosen here|From Home Assistant|From the phone it was set up with|From Hatch's app|Built in|Use this phone's|The Hatch's clock says",
     "why": "the time zone is set on the Hatch's own page"
   },
   {
