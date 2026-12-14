@@ -1,0 +1,241 @@
+blueprint:
+  name: Hatch alerts
+  description: >-
+    Phone alerts for one Hatch running this firmware: offline, on battery, battery low, a schedule that didn't start,
+    a restart nobody asked for, a power cut, no sounds, silent. Make one automation per Hatch.
+
+
+    The automation only reads what the Hatch reports to Home Assistant; it sends nothing to the Hatch. An update, the
+    Restart button and travel mode's restarts send no alert. A plain Rest has no battery, so its battery alerts never fire.
+  domain: automation
+  homeassistant:
+    min_version: 2024.10.0
+  source_url: https://github.com/redi2001/hatch-rest-esphome/blob/home/blueprints/automation/hatch/alerts.yaml
+  input:
+    hatch:
+      name: Hatch
+      selector:
+        device:
+          filter:
+            - integration: esphome
+    phone:
+      name: Phone
+      description: A phone or tablet with the Home Assistant app.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    alerts:
+      name: Alerts
+      default: [offline, battery, low, schedule, restart, power, card, silent]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Offline
+              value: offline
+            - label: On battery
+              value: battery
+            - label: Battery low
+              value: low
+            - label: A schedule didn't start
+              value: schedule
+            - label: Restarted itself
+              value: restart
+            - label: Lost power
+              value: power
+            - label: No sounds (the card inside)
+              value: card
+            - label: Silent while it should play
+              value: silent
+    offline_minutes:
+      name: Offline for
+      default: 15
+      selector:
+        number:
+          min: 2
+          max: 120
+          unit_of_measurement: min
+    battery_minutes:
+      name: On battery for
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 120
+          unit_of_measurement: min
+    low_battery:
+      name: Battery low at
+      default: 20
+      selector:
+        number:
+          min: 5
+          max: 50
+          step: 5
+          unit_of_measurement: "%"
+
+mode: queued
+max: 10
+max_exceeded: silent
+
+# A Hatch's entities are found through its device and the end of their ids (..._battery, ..._restart_reason), so a
+# Hatch that was renamed in Home Assistant is still found.
+trigger_variables:
+  hatch: !input hatch
+  low: !input low_battery
+
+triggers:
+  - trigger: template
+    id: offline
+    for:
+      minutes: !input offline_minutes
+    value_template: >-
+      {% set e = device_entities(hatch) | select('match', 'media_player\..*_speaker$') | first | default('') %}
+      {{ e != '' and is_state(e, 'unavailable') }}
+  - trigger: template
+    id: battery
+    for:
+      minutes: !input battery_minutes
+    value_template: >-
+      {% set d = device_entities(hatch) %}
+      {% set x = d | select('match', 'binary_sensor\..*_external_power_present$') | first | default('') %}
+      {% set w = d | select('match', 'binary_sensor\..*_wireless_voltage_present$') | first | default('') %}
+      {{ x != '' and w != '' and is_state(x, 'off') and is_state(w, 'off') }}
+  - trigger: template
+    id: low
+    for:
+      minutes: 1
+    value_template: >-
+      {% set d = device_entities(hatch) %}
+      {% set x = d | select('match', 'binary_sensor\..*_external_power_present$') | first | default('') %}
+      {% set w = d | select('match', 'binary_sensor\..*_wireless_voltage_present$') | first | default('') %}
+      {% set b = d | select('match', 'sensor\..*_battery$') | first | default('') %}
+      {{ x != '' and w != '' and b != '' and is_state(x, 'off') and is_state(w, 'off')
+         and states(b) | float(101) <= low | float(20) }}
+  # The Hatch's own report of each decision about a schedule: "<count> <schedule> <date> <HH:MM> <word>". A template
+  # trigger fires when it turns true, so two take turns by the count: a second miss in a row is told as well.
+  - trigger: template
+    id: even
+    value_template: >-
+      {% set s = device_entities(hatch) | select('match', 'sensor\..*_schedule_decision$') | first | default('') %}
+      {% set p = (states(s) if s != '' else '').split() %}
+      {{ p | count >= 5 and p[-1] in ['missed', 'failed'] and (p[0] | int(0)) % 2 == 0 }}
+  - trigger: template
+    id: odd
+    value_template: >-
+      {% set s = device_entities(hatch) | select('match', 'sensor\..*_schedule_decision$') | first | default('') %}
+      {% set p = (states(s) if s != '' else '').split() %}
+      {{ p | count >= 5 and p[-1] in ['missed', 'failed'] and (p[0] | int(0)) % 2 == 1 }}
+  # The Hatch is back and says why it started.
+  - trigger: template
+    id: restart
+    value_template: >-
+      {% set r = device_entities(hatch) | select('match', 'sensor\..*_restart_reason$') | first | default('') %}
+      {{ r != '' and states(r) not in ['unavailable', 'unknown'] }}
+  - trigger: template
+    id: card
+    for:
+      minutes: 2
+    value_template: >-
+      {% set e = device_entities(hatch) | select('match', 'binary_sensor\..*_card_problem$') | first | default('') %}
+      {{ e != '' and is_state(e, 'on') }}
+  - trigger: template
+    id: amplifier
+    for:
+      seconds: 30
+    value_template: >-
+      {% set e = device_entities(hatch) | select('match', 'binary_sensor\..*_amplifier_problem$') | first | default('') %}
+      {{ e != '' and is_state(e, 'on') }}
+  - trigger: template
+    id: stuck
+    value_template: >-
+      {% set e = device_entities(hatch) | select('match', 'binary_sensor\..*_sound_task_stuck$') | first | default('') %}
+      {{ e != '' and is_state(e, 'on') }}
+
+variables:
+  hatch: !input hatch
+  alerts: !input alerts
+  offline_minutes: !input offline_minutes
+  battery_minutes: !input battery_minutes
+
+actions:
+  # After a start the light and the sound are back within ten seconds: the alert says what is on then.
+  - if: "{{ trigger.id == 'restart' }}"
+    then:
+      - delay:
+          seconds: 20
+  - variables:
+      ents: "{{ device_entities(hatch) }}"
+      name: "{{ device_attr(hatch, 'name_by_user') or device_attr(hatch, 'name') or 'Hatch' }}"
+  - variables:
+      why: >-
+        {{ states(ents | select('match', 'sensor\..*_restart_reason$') | first | default('none.none')) }}
+      up: >-
+        {{ states(ents | select('match', 'sensor\..*_uptime$') | first | default('none.none')) | float(999999) }}
+      level: >-
+        {{ states(ents | select('match', 'sensor\..*_battery$') | first | default('none.none')) | float(0) | round(0) | int }}
+      decision: >-
+        {{ states(ents | select('match', 'sensor\..*_schedule_decision$') | first | default('none.none')).split() }}
+      light_on: >-
+        {{ is_state(ents | select('match', 'light\..*_night_light$') | first | default('none.none'), 'on') }}
+      playing: >-
+        {{ is_state(ents | select('match', 'media_player\..*_speaker$') | first | default('none.none'), 'playing') }}
+  - variables:
+      # A start within the last ten minutes that nobody asked for is a restart by itself or a power cut; any other
+      # start (an update, the Restart button, Home Assistant reconnecting) is nothing to tell.
+      kind: >-
+        {%- if trigger.id in ['even', 'odd'] -%}schedule
+        {%- elif trigger.id in ['amplifier', 'stuck'] -%}silent
+        {%- elif trigger.id != 'restart' -%}{{ trigger.id }}
+        {%- elif up | float(999999) >= 600 -%}none
+        {%- elif why is search('panic|watchdog|unknown', ignorecase=True) -%}restart
+        {%- elif why is search('power-on|brownout', ignorecase=True) -%}power
+        {%- else -%}none
+        {%- endif -%}
+  # A decision from more than two hours ago is the Hatch telling its last one again after a start, not a new miss.
+  - variables:
+      fresh: >-
+        {%- set at = strptime(decision[2] ~ ' ' ~ decision[3], '%Y-%m-%d %H:%M', none) if decision | count >= 5 else none -%}
+        {{ kind != 'schedule' or (at is not none and (now() - (at | as_local)).total_seconds() | abs < 7200) }}
+  - condition: template
+    value_template: "{{ kind in alerts and fresh }}"
+  - variables:
+      title: >-
+        {{ name }} {{ {'offline': 'is offline', 'battery': 'is on battery', 'low': 'battery is low',
+                       'schedule': 'missed a schedule', 'restart': 'restarted itself', 'power': 'lost power',
+                       'card': 'has no sounds', 'silent': 'is silent'}[kind] }}
+      message: >-
+        {%- set on_now -%}
+        {%- if light_on and playing -%}Light on, sound playing.
+        {%- elif light_on -%}Light on, sound off.
+        {%- elif playing -%}Light off, sound playing.
+        {%- else -%}Light and sound off.
+        {%- endif -%}
+        {%- endset -%}
+        {%- if kind == 'offline' -%}No contact for {{ offline_minutes | int }} min. Schedules still run.
+        {%- elif kind == 'battery' -%}Off base {{ battery_minutes | int }} min. Battery {{ level }} %.
+        {%- elif kind == 'low' -%}Battery {{ level }} %. Still off base.
+        {%- elif kind == 'schedule' -%}{{ decision[3] }} schedule {% if decision[-1] == 'missed' %}didn't start{% else %}failed to start{% endif %}.
+        {%- elif kind == 'restart' -%}
+        {%- if why is search('watchdog', ignorecase=True) -%}It froze and reset.
+        {%- elif why is search('panic', ignorecase=True) -%}It crashed.
+        {%- else -%}Cause unknown.
+        {%- endif %} {{ on_now }}
+        {%- elif kind == 'power' -%}Power is back. {{ on_now }}
+        {%- elif kind == 'card' -%}Sound card didn't start. Hatch keeps retrying.
+        {%- elif trigger.id == 'amplifier' -%}Speaker didn't switch on. Restart in Home Assistant.
+        {%- else -%}Player is stuck. Restart in Home Assistant.
+        {%- endif -%}
+      urgent: "{{ kind in ['schedule', 'restart', 'card', 'silent'] }}"
+  - domain: mobile_app
+    type: notify
+    device_id: !input phone
+    title: "{{ title }}"
+    message: "{{ message }}"
+    data:
+      tag: "hatch-{{ kind }}-{{ hatch }}"
+      group: hatch-alerts
+      push:
+        interruption-level: "{{ 'time-sensitive' if urgent else 'active' }}"
+      ttl: 0
+      priority: high

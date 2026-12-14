@@ -74,6 +74,32 @@ allowed now", for 5 minutes. Updates, starting over, the page password and recor
 Schedules live on the Hatch and run without your phone, the internet or Home Assistant. After a restart or a power
 cut the Hatch goes back to what was on, and it ends at its own time.
 
+## Phone alerts
+
+With Home Assistant and its app on your phone, a blueprint sends an alert when a Hatch needs a look.
+
+[![Import the alerts blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fredi2001%2Fhatch-rest-esphome%2Fblob%2Fhome%2Fblueprints%2Fautomation%2Fhatch%2Falerts.yaml)
+
+1. Import the blueprint (the button above, or Settings, Automations, Blueprints, Import, with the address of
+   [`blueprints/automation/hatch/alerts.yaml`](../blueprints/automation/hatch/alerts.yaml)).
+2. Create an automation from it: choose the Hatch and the phone.
+3. Make one automation for each Hatch.
+
+| Alert | Sent when | On the phone |
+|---|---|---|
+| Offline | Home Assistant has not heard from the Hatch for 15 minutes | **Nursery Hatch is offline**<br>No contact for 15 min. Schedules still run. |
+| On battery | off its base and its cable for 20 minutes | **Nursery Hatch is on battery**<br>Off base 20 min. Battery 62 %. |
+| Battery low | on battery at 20 % or under | **Nursery Hatch battery is low**<br>Battery 20 %. Still off base. |
+| A schedule didn't start | the Hatch reports a schedule as missed or failed | **Nursery Hatch missed a schedule**<br>06:00 schedule didn't start. |
+| Restarted itself | it started again without being asked | **Nursery Hatch restarted itself**<br>It froze and reset. Light on, sound playing. |
+| Lost power | it started after a power cut | **Nursery Hatch lost power**<br>Power is back. Light on, sound off. |
+| No sounds | the card inside has not started for two minutes | **Nursery Hatch has no sounds**<br>Sound card didn't start. Hatch keeps retrying. |
+| Silent | a sound should play and the speaker or the player is not running | **Nursery Hatch is silent**<br>Speaker didn't switch on. Restart in Home Assistant. |
+
+Each alert can be switched off in the automation, and the three waiting times and the battery level can be changed
+there. A schedule that didn't start, a restart, no sounds and silent arrive as time-sensitive on an iPhone. An
+update, the Restart button and travel mode send no alert. A Rest has no battery: its two battery alerts stay quiet.
+
 ## Travel mode
 
 For taking a Rest+ away from home. The Hatch leaves Wi-Fi alone and runs from its buttons, touch and schedules.

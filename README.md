@@ -39,11 +39,12 @@ Hatch in the house on one dashboard; it reads and saves the touch ring and sched
 
 <img src="docs/images/card.png" width="300" alt="The Hatch card in Home Assistant">
 
-Blueprints for your own automations on the buttons:
+Blueprints:
 
 | Blueprint | |
 |---|---|
-| Rest+ buttons: tap, hold, double and triple press on all seven | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fredi2001%2Fhatch-rest-esphome%2Fblob%2Fhome%2Fblueprints%2Fautomation%2Fhatch-rest-plus-2%2Fbuttons.yaml) |
+| [Phone alerts](docs/your-hatch.md#phone-alerts): offline, on battery, battery low, a schedule that didn't start, restarted itself, lost power, no sounds, silent | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fredi2001%2Fhatch-rest-esphome%2Fblob%2Fhome%2Fblueprints%2Fautomation%2Fhatch%2Falerts.yaml) |
+| Rest+ buttons: your own automations on tap, hold, double and triple press on all seven | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fredi2001%2Fhatch-rest-esphome%2Fblob%2Fhome%2Fblueprints%2Fautomation%2Fhatch-rest-plus-2%2Fbuttons.yaml) |
 | Touch ring favorites, for [the original Rest firmware](docs/original-rest-firmware.md#touch-ring-blueprint) | [![Import](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fredi2001%2Fhatch-rest-esphome%2Fblob%2Fhome%2Fblueprints%2Fautomation%2Fhatch-rest%2Ftouch-ring-favorites.yaml) |
 
 ## Rest and Rest+

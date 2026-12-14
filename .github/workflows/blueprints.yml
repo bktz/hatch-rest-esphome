@@ -2,9 +2,9 @@ name: Blueprint check
 on:
   workflow_dispatch:
   push:
-    paths: ['blueprints/**', 'tests/validate_hatch_blueprints.py', '.github/workflows/blueprints.yml']
+    paths: ['blueprints/**', 'tests/validate_hatch_blueprints.py', 'tests/validate_hatch_alerts_blueprint.py', '.github/workflows/blueprints.yml']
   pull_request:
-    paths: ['blueprints/**', 'tests/validate_hatch_blueprints.py', '.github/workflows/blueprints.yml']
+    paths: ['blueprints/**', 'tests/validate_hatch_blueprints.py', 'tests/validate_hatch_alerts_blueprint.py', '.github/workflows/blueprints.yml']
 permissions:
   contents: read
 jobs:
@@ -19,3 +19,4 @@ jobs:
           python-version: '3.13'
       - run: pip install homeassistant
       - run: python tests/validate_hatch_blueprints.py
+      - run: python tests/validate_hatch_alerts_blueprint.py
