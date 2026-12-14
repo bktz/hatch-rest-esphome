@@ -1,0 +1,767 @@
+{
+"about": "A Hatch as Home Assistant shows one: its entities (domain.name: [state, attributes]) and the names of its ESPHome actions. Recorded from a Rest+ on 2026.12.68; what follows the Hatch's state is replaced by card_host.js.",
+"entities": {
+"button.favorite_current_song": [
+"unknown",
+{}
+],
+"text.display_text": [
+"unknown",
+{
+"mode": "text",
+"min": 0,
+"max": 128,
+"pattern": ""
+}
+],
+"number.loudest_volume": [
+"100.0",
+{
+"min": 10.0,
+"max": 100.0,
+"step": 5.0,
+"mode": "auto",
+"unit_of_measurement": "%"
+}
+],
+"number.pulse_strength": [
+"75.0",
+{
+"min": 0.0,
+"max": 100.0,
+"step": 5.0,
+"mode": "auto"
+}
+],
+"button.clear_sd_cache": [
+"unknown",
+{}
+],
+"button.restart": [
+"2026-12-12T23:49:03.205755+00:00",
+{
+"device_class": "restart"
+}
+],
+"sensor.current_favorite": [
+"2.0",
+{}
+],
+"sensor.wi_fi_signal": [
+"-65.0",
+{
+"state_class": "measurement",
+"unit_of_measurement": "dBm",
+"device_class": "signal_strength"
+}
+],
+"sensor.uptime": [
+"3961.94604492188",
+{
+"state_class": "total_increasing",
+"unit_of_measurement": "s",
+"device_class": "duration"
+}
+],
+"sensor.memory_free": [
+"109104.0",
+{
+"state_class": "measurement",
+"unit_of_measurement": "B"
+}
+],
+"sensor.memory_largest_block": [
+"36864.0",
+{
+"state_class": "measurement",
+"unit_of_measurement": "B"
+}
+],
+"sensor.memory_free_lowest": [
+"58628.0",
+{
+"state_class": "measurement",
+"unit_of_measurement": "B"
+}
+],
+"sensor.loop_time": [
+"51.0",
+{
+"state_class": "measurement",
+"unit_of_measurement": "ms"
+}
+],
+"sensor.start_count": [
+"329.0",
+{
+"state_class": "total_increasing"
+}
+],
+"sensor.button_bus_errors": [
+"0.0",
+{
+"state_class": "total_increasing"
+}
+],
+"sensor.button_read_failures": [
+"0.0",
+{
+"state_class": "total_increasing"
+}
+],
+"sensor.card_errors": [
+"0.0",
+{
+"state_class": "total_increasing"
+}
+],
+"sensor.card_free_space": [
+"7908.0",
+{
+"state_class": "measurement",
+"unit_of_measurement": "MB",
+"device_class": "data_size"
+}
+],
+"sensor.sd_cache_used": [
+"0.0",
+{
+"state_class": "measurement",
+"unit_of_measurement": "MB",
+"device_class": "data_size"
+}
+],
+"sensor.sd_cache_files": [
+"0.0",
+{
+"state_class": "measurement"
+}
+],
+"sensor.media_position": [
+"30.3360004425049",
+{
+"unit_of_measurement": "s",
+"device_class": "duration"
+}
+],
+"sensor.media_duration": [
+"54.0209999084473",
+{
+"unit_of_measurement": "s",
+"device_class": "duration"
+}
+],
+"sensor.acceleration_x": [
+"0.001953125",
+{
+"state_class": "measurement",
+"unit_of_measurement": "g"
+}
+],
+"sensor.acceleration_y": [
+"-0.074951171875",
+{
+"state_class": "measurement",
+"unit_of_measurement": "g"
+}
+],
+"sensor.acceleration_z": [
+"-1.007080078125",
+{
+"state_class": "measurement",
+"unit_of_measurement": "g"
+}
+],
+"sensor.tilt_angle": [
+"4.25776958465576",
+{
+"state_class": "measurement",
+"unit_of_measurement": "\u00b0"
+}
+],
+"sensor.battery": [
+"99.0",
+{
+"state_class": "measurement",
+"unit_of_measurement": "%",
+"device_class": "battery"
+}
+],
+"sensor.battery_report_age": [
+"0.0",
+{
+"state_class": "measurement",
+"unit_of_measurement": "s",
+"device_class": "duration"
+}
+],
+"sensor.power_status": [
+"5.0",
+{}
+],
+"sensor.charge_state": [
+"2.0",
+{
+"state_class": "measurement"
+}
+],
+"sensor.charge_temperature_index": [
+"45.0",
+{
+"state_class": "measurement"
+}
+],
+"sensor.power_source_flags": [
+"4.0",
+{
+"state_class": "measurement"
+}
+],
+"sensor.battery_comparator_step": [
+"20.0",
+{
+"state_class": "measurement"
+}
+],
+"sensor.battery_voltage_estimate": [
+"4232.0",
+{
+"state_class": "measurement",
+"unit_of_measurement": "mV",
+"device_class": "voltage"
+}
+],
+"sensor.charge_control_register": [
+"32.0",
+{
+"state_class": "measurement"
+}
+],
+"sensor.charge_state_changes": [
+"1.0",
+{
+"state_class": "total_increasing"
+}
+],
+"sensor.battery_reports_rejected": [
+"0.0",
+{
+"state_class": "total_increasing"
+}
+],
+"sensor.power_chip_resets": [
+"0.0",
+{
+"state_class": "total_increasing"
+}
+],
+"sensor.charge_write_failures": [
+"0.0",
+{
+"state_class": "total_increasing"
+}
+],
+"sensor.hardware_id_voltage": [
+"844.0",
+{
+"state_class": "measurement",
+"unit_of_measurement": "mV",
+"device_class": "voltage"
+}
+],
+"sensor.amplifier_enable_failures": [
+"0.0",
+{
+"state_class": "total_increasing"
+}
+],
+"sensor.charge_temperature_read_failures": [
+"0.0",
+{
+"state_class": "total_increasing"
+}
+],
+"sensor.restart_reason": [
+"Reboot request from esphome.ota",
+{}
+],
+"sensor.motion_sensor_part": [
+"DA213 at 0x27",
+{}
+],
+"sensor.now_playing": [
+"hatch-library:///Rest_Sounds/wav/011_brahms16.wav",
+{}
+],
+"sensor.brightness_scale": [
+"stock",
+{}
+],
+"sensor.hardware_version": [
+"8.0.2",
+{}
+],
+"sensor.power_fault_causes": [
+"none",
+{}
+],
+"light.clock_display": [
+"on",
+{
+"supported_color_modes": [
+"brightness"
+],
+"color_mode": "brightness",
+"brightness": 91
+}
+],
+"light.wi_fi_indicator": [
+"on",
+{
+"effect_list": [
+"None",
+"Automatic"
+],
+"supported_color_modes": [
+"rgb"
+],
+"effect": "Automatic",
+"color_mode": "rgb",
+"brightness": 255,
+"hs_color": [
+0.0,
+0.0
+],
+"rgb_color": [
+255,
+255,
+255
+],
+"xy_color": [
+0.323,
+0.329
+]
+}
+],
+"light.battery_indicator": [
+"on",
+{
+"effect_list": [
+"None",
+"Automatic"
+],
+"supported_color_modes": [
+"rgb"
+],
+"effect": "Automatic",
+"color_mode": "rgb",
+"brightness": 255,
+"hs_color": [
+0.0,
+0.0
+],
+"rgb_color": [
+255,
+255,
+255
+],
+"xy_color": [
+0.323,
+0.329
+]
+}
+],
+"light.toddler_lock_indicator": [
+"on",
+{
+"effect_list": [
+"None",
+"Automatic"
+],
+"supported_color_modes": [
+"rgb"
+],
+"effect": "Automatic",
+"color_mode": "rgb",
+"brightness": 255,
+"hs_color": [
+0.0,
+0.0
+],
+"rgb_color": [
+255,
+255,
+255
+],
+"xy_color": [
+0.323,
+0.329
+]
+}
+],
+"light.night_light": [
+"on",
+{
+"supported_color_modes": [
+"rgbw"
+],
+"color_mode": "rgbw",
+"brightness": 26,
+"hs_color": [
+0.0,
+100.0
+],
+"rgb_color": [
+255,
+0,
+0
+],
+"xy_color": [
+0.701,
+0.299
+],
+"rgbw_color": [
+255,
+0,
+0,
+0
+]
+}
+],
+"media_player.speaker": [
+"playing",
+{
+"volume_level": 0.08,
+"is_volume_muted": false,
+"repeat": "one",
+"device_class": "speaker"
+}
+],
+"switch.loop_sound": [
+"on",
+{}
+],
+"switch.sd_card_cache": [
+"off",
+{}
+],
+"switch.show_clock": [
+"on",
+{}
+],
+"switch.clock_follows_light": [
+"on",
+{}
+],
+"switch.toddler_lock": [
+"off",
+{}
+],
+"switch.rainbow": [
+"off",
+{}
+],
+"binary_sensor.card_problem": [
+"off",
+{
+"device_class": "problem"
+}
+],
+"binary_sensor.sound_task_stuck": [
+"off",
+{
+"device_class": "problem"
+}
+],
+"binary_sensor.stream_reconnecting": [
+"off",
+{}
+],
+"binary_sensor.clock_held": [
+"off",
+{}
+],
+"binary_sensor.volume_up_button": [
+"off",
+{}
+],
+"binary_sensor.brightness_up_button": [
+"off",
+{}
+],
+"binary_sensor.night_light_button": [
+"off",
+{}
+],
+"binary_sensor.volume_down_button": [
+"off",
+{}
+],
+"binary_sensor.brightness_down_button": [
+"off",
+{}
+],
+"binary_sensor.touch": [
+"off",
+{}
+],
+"binary_sensor.bottom_button": [
+"off",
+{}
+],
+"binary_sensor.upright": [
+"on",
+{}
+],
+"binary_sensor.not_upright": [
+"off",
+{}
+],
+"binary_sensor.external_power_present": [
+"off",
+{
+"device_class": "power"
+}
+],
+"binary_sensor.wireless_voltage_present": [
+"on",
+{
+"device_class": "power"
+}
+],
+"binary_sensor.charge_enable_logic": [
+"on",
+{}
+],
+"binary_sensor.battery_report_accepted": [
+"on",
+{}
+],
+"binary_sensor.power_owner_fault": [
+"off",
+{
+"device_class": "problem"
+}
+],
+"binary_sensor.charge_held_back_by_temperature": [
+"off",
+{}
+],
+"binary_sensor.charger_reports_charging": [
+"on",
+{
+"device_class": "battery_charging"
+}
+],
+"binary_sensor.amplifier_problem": [
+"off",
+{
+"device_class": "problem"
+}
+],
+"binary_sensor.power_latch": [
+"on",
+{}
+],
+"update.firmware": [
+"off",
+{
+"auto_update": false,
+"display_precision": 0,
+"installed_version": "2026.12.68.3",
+"in_progress": false,
+"latest_version": "2026.12.63",
+"skipped_version": null,
+"update_percentage": null
+}
+],
+"sensor.night_light_button_light": [
+"0,0,0,255,55",
+{}
+],
+"switch.automatic_updates": [
+"on",
+{}
+],
+"sensor.firmware_trial": [
+"proven",
+{}
+],
+"switch.early_updates": [
+"on",
+{}
+],
+"text.update_address": [
+"unknown",
+{
+"mode": "text",
+"min": 0,
+"max": 200,
+"pattern": ""
+}
+],
+"select.light_effect": [
+"None",
+{
+"options": [
+"None",
+"Rainbow",
+"Candle",
+"Ocean",
+"Breathing",
+"With the sound",
+"Aurora",
+"Sunset",
+"Twinkle"
+]
+}
+],
+"sensor.routine_step": [
+"-1.0",
+{}
+],
+"sensor.alarm_snooze": [
+"0.0",
+{
+"unit_of_measurement": "min"
+}
+],
+"sensor.schedule_decision": [
+"323 0 2026-12-14 07:16 ended",
+{}
+],
+"switch.travel_mode": [
+"off",
+{}
+],
+"sensor.alarm_snoozed_for": [
+"0.0",
+{
+"unit_of_measurement": "min"
+}
+],
+"sensor.time_zone": [
+"Central (Chicago), chosen on the page",
+{}
+],
+"switch.24_hour_clock": [
+"off",
+{}
+],
+"button.start_next_schedule": [
+"unknown",
+{}
+],
+"button.skip_next_schedule": [
+"2026-12-11T19:29:28.721605+00:00",
+{}
+],
+"sensor.next_schedule": [
+"unknown",
+{
+"device_class": "timestamp"
+}
+],
+"sensor.next_schedule_name": [
+"",
+{}
+],
+"sensor.turns_off": [
+"unknown",
+{
+"device_class": "timestamp"
+}
+],
+"sensor.ip_address": [
+"192.0.2.10",
+{}
+],
+"switch.spoken_messages": [
+"on",
+{}
+],
+"select.stock_sound": [
+"Brahms Lullaby",
+{
+"options": [
+"None",
+"White Noise",
+"Ocean",
+"Rain",
+"Birds",
+"Wind",
+"Water",
+"Dryer",
+"Heartbeat",
+"Fan",
+"Thunderstorm",
+"Brahms Lullaby",
+"Twinkle",
+"Rockabye",
+"Crickets",
+"Ocean (older recording)",
+"Rain (older recording)",
+"Birds (older recording)"
+]
+}
+],
+"switch.keep_same_sound": [
+"off",
+{}
+],
+"binary_sensor.buttons_locked": [
+"off",
+{}
+]
+},
+"actions": [
+"apply_preset",
+"button_event",
+"clock_hold",
+"configure_local_controls",
+"favorite_capture",
+"favorite_clock",
+"favorite_configure",
+"favorite_erase",
+"favorite_name",
+"favorite_next",
+"favorite_play",
+"favorite_previous",
+"favorite_timer",
+"hatch_items",
+"hatch_request",
+"hatch_stock",
+"library_fetch",
+"library_fetch_cancel",
+"library_fetch_status",
+"library_page",
+"library_read",
+"media_seek",
+"more_time",
+"night_light_capture",
+"night_light_set",
+"night_light_toggle",
+"recording_begin",
+"recording_cancel",
+"recording_finish",
+"recording_piece",
+"ring_count_set",
+"routine_next_step",
+"routine_snooze",
+"schedule_alarm",
+"schedule_clear",
+"schedule_fade",
+"schedule_options",
+"schedule_pause",
+"schedule_set",
+"schedule_skip",
+"schedule_start_next",
+"schedule_sunrise",
+"send_text",
+"set_wake_alarms",
+"start_over",
+"store_preset",
+"web_password_forget",
+"web_show_address"
+]
+}

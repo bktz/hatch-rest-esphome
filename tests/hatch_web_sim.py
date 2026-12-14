@@ -97,6 +97,14 @@ def serve(port: int, host: str = "127.0.0.1"):
             if url.path == "/api/upload":
                 return self.upload(url)
             body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode("utf-8")
+            if url.path.startswith("/__ha/"):
+                # Home Assistant's two actions, answered as the Hatch answers them: /__ha/hatch_request (the body is
+                # the request) and /__ha/hatch_items?offset=N. For the Home Assistant card's side of tests/match.
+                with lock:
+                    sim.stdin.write(json.dumps({"action": url.path[6:], "body": body,
+                                                "offset": int(urllib.parse.parse_qs(url.query).get("offset", ["0"])[0])}) + "\n")
+                    sim.stdin.flush()
+                    return self.reply(200, "application/json", sim.stdout.readline().encode("utf-8"))
             if url.path == "/api/do":
                 time.sleep(test["slow"] / 1000)
                 if test["refuse"] and json.loads(body or "{}").get("op") == test["refuse"]:

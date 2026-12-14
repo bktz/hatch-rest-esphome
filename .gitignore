@@ -28,3 +28,4 @@ flasher/windows/release/
 # scripts/build_installer.py: its downloads and what it makes
 /.installer-build/
 /dist/
+tests/match/card.path

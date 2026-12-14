@@ -25,6 +25,15 @@ The card is tested where its source is kept: `node --test "test/*.test.mjs"` in 
 After changing a file in `esphome/components/hatch_web/page/`, run `python3 esphome/components/hatch_web/build_page.py`.
 `page/buttons.js` and `page/buttons.css` are also part of the Home Assistant card: keep them free of anything the
 page alone has.
+
+**The page and the card show the same**, but for what only one of them can do (`tests/match/exceptions.json`).
+`tests/match/match.mjs` puts both in front of the same pretend Hatch and compares every screen: its texts and
+controls in order, and where each one is. What still differs is listed in `tests/match/baseline.json`; the test
+(`tests/test_match.py`, and the card's own `test/match.test.mjs`) fails when a change adds a difference that is not
+there. It needs the card's source: `MATCH_CARD=<path to hatch-app.js>`, or that path as the first line of
+`tests/match/card.path`. After closing a difference, write the list afresh:
+`node tests/match/match.mjs sim <out folder> --write-baseline`.
+
 Anything kept on a Hatch (settings, files on its card) must still load after an update.
 
 **Release.** A build goes to the early channel first, runs a day on a Hatch with Early Updates on, and only then

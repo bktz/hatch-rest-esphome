@@ -1,0 +1,62 @@
+[
+ {
+  "screen": "^Settings / wifi$",
+  "side": "page",
+  "line": "^SCREEN",
+  "why": "Wi-Fi is set on the Hatch's own page"
+ },
+ {
+  "screen": "^Settings$",
+  "side": "page",
+  "line": "button \"Wi-Fi ",
+  "why": "Wi-Fi is set on the Hatch's own page"
+ },
+ {
+  "screen": "^Settings / copy$",
+  "side": "card",
+  "line": "^SCREEN",
+  "why": "Copy from another Hatch needs Home Assistant"
+ },
+ {
+  "screen": "^Settings$",
+  "side": "card",
+  "line": "button \"Copy from another Hatch\"",
+  "why": "Copy from another Hatch needs Home Assistant"
+ },
+ {
+  "screen": "",
+  "side": "card",
+  "line": "^top: button \"All Hatches\"$",
+  "why": "the card has several Hatches in front"
+ },
+ {
+  "screen": "^Settings / recent$",
+  "side": "",
+  "line": "^body: ",
+  "why": "Recent: the card shows Home Assistant's logbook, the page the Hatch's own list"
+ },
+ {
+  "screen": "^Settings / clock$",
+  "side": "page",
+  "line": "Timezone|select \"\" = .*\\(of 27\\)|Chosen here|Use this phone's|The Hatch's clock says",
+  "why": "the time zone is set on the Hatch's own page"
+ },
+ {
+  "screen": "editor",
+  "side": "card",
+  "line": "text \"Playlist\"",
+  "why": "Music Assistant playlists need Home Assistant"
+ },
+ {
+  "screen": "^Settings / about$",
+  "side": "card",
+  "line": "Reload from Home Assistant|Edit this dashboard",
+  "why": "Home Assistant's own"
+ },
+ {
+  "screen": "^Settings / about$",
+  "side": "page",
+  "line": "Update password|Shown in Home Assistant",
+  "why": "the update password is told to Home Assistant only"
+ }
+]
