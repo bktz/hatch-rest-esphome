@@ -54,6 +54,8 @@ const settle = async (most = 350, since = asked) => {
   await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => done()))).catch(() => {});
 };
 const tap = async (sel, opt) => { const since = asked; await p.locator(sel).first().click(opt); await settle(350, since); };
+// The touch ring: the third part of Play (as in the Home Assistant card).
+const ring = async () => { await tap('[data-a="tab"][data-v="play"]'); await tap('[data-a="lib"][data-v="ring"]'); };
 // The page looks at the Hatch every 2.5 s by itself (the wait at the start of this test sees that it does). Where a
 // step only needs the page to have looked once more, it is asked to look now and the answer is waited for.
 const look = async () => { await p.evaluate(() => poll()); await sleep(250); };
@@ -81,7 +83,10 @@ const section = async (name, run) => {
 
 await p.goto(base + '/', { waitUntil: 'networkidle' }); await sleep(600);
 await section('first look: an empty Hatch that does not know where it is', async () => {
-  ok(/^Off$/.test((await txt('.top .st')).trim()) && /Nothing on the touch ring yet/.test(await txt()), 'a new Hatch: off (the top row says so), an empty touch ring');
+  ok((await p.locator('.tabs button').allInnerTexts()).map((x) => x.trim()).join(' | ') === 'Play | Schedule | Settings' && await p.locator('.tabs button.on').getAttribute('data-v') === 'play', 'three tabs, Play first, and the page opens on it', (await p.locator('.tabs button').allInnerTexts()).join('|'));
+  ok((await p.locator('.seg [data-a="lib"]').allInnerTexts()).map((x) => x.trim()).join(' | ') === 'Sound | Light | Touch ring' && await p.locator('.seg button.on').getAttribute('data-v') === 'sound', 'Play has three parts: Sound, Light, Touch ring; with nothing on it shows the sounds');
+  await ring();
+  ok(/^Off$/.test((await txt('.top .st')).trim()) && /Nothing on the touch ring yet/.test(await txt()) && await p.locator('.seg button.on').getAttribute('aria-selected') === 'true', 'a new Hatch: off (the top row says so), an empty touch ring');
   await sleep(3000);
   ok(!/needs to know where it is/.test(await txt()) && (await state()).time.zone === 'Central (Chicago)', 'its timezone came from this browser by itself', JSON.stringify((await state()).time));
   ok(await p.title() === 'Hatch Test' && (await txt('.top h1')).trim() === 'Hatch Test', 'the page carries the Hatch\'s name');
@@ -137,7 +142,7 @@ await section('first look: an empty Hatch that does not know where it is', async
 
 });
 await section('a touch ring item', async () => {
-  await tap('[data-a="tab"][data-v="home"]'); await tap('[data-a="addring"]');
+  await ring(); await tap('[data-a="addring"]');
   ok((await txt('.top')).trim() === 'New touch ring item' && await p.locator('footer [data-a="e-save"]').count() === 1, 'the editor opens with Save and Cancel');
   await tap('[data-a="e-save"]'); ok(/Give it a name/.test(await txt('#over')), 'it will not save without a name');
   await type('input[data-k="e-name"]', 'Bedtime');
@@ -346,7 +351,7 @@ await section('schedules', async () => {
   await tap('.card [data-a="menu"]'); await tap('[data-a="schedon"]'); await settle(400);
   ok((await items()).scheds[0].enabled === false && /Turned off/.test(await txt()), 'it can be switched off without losing it');
   await tap('.card [data-a="menu"]'); await tap('[data-a="playsched"]'); s = await state(); ok(s.fav === 9 && s.light.rgbw[1] === 255, '"Play now" plays it');
-  await tap('[data-a="tab"][data-v="home"]'); await tap('[data-a="snooze"]'); await settle(400);
+  await ring(); await tap('[data-a="snooze"]'); await settle(400);
   ok((await state()).snoozed_minutes === 7 && /Snoozed · 7 min/.test(await txt()) && !(await p.locator('[data-a="snooze"]').count()), 'a snoozed alarm says how long is left');
   await tap('[data-a="endalarm"]'); await settle(400);
   ok((await state()).snoozed_minutes === 0 && !/Snoozed/.test(await txt()), 'and can be ended from the page');
@@ -358,7 +363,7 @@ await section('schedules', async () => {
 
 });
 await section('more ring items: reorder, schedule from one, remove', async () => {
-  await tap('[data-a="tab"][data-v="home"]'); await tap('[data-a="addring"]');
+  await ring(); await tap('[data-a="addring"]');
   await type('input[data-k="e-name"]', 'Night light'); await tap('[data-a="e-color"][title="White"]'); await tap('[data-a="e-save"]'); await settle(500);
   ok((await items()).ring.length === 2 && /Light 30% · No sound/.test(await txt()), 'a second item: a light with no sound');
   await tap('.card >> nth=1 >> [data-a="menu"]'); await tap('[data-a="move"]'); await settle(400);
@@ -429,7 +434,7 @@ await section('a Hatch that Home Assistant looks after', async () => {
     ok(s.time.zone === 'Central (Chicago)' && s.time.zone_from === 'page' && s.time.ha === '<-0330>3:30<-0230>2:30,M3.2.0,M11.1.0', 'and one can be chosen here with Home Assistant connected', JSON.stringify(s.time));
     ok(!/needs to know where it is/.test(await txt()) && !(await overflow()), 'nothing runs off the side'); }
   await simSet('ha?on=0');
-  await simSet('time?on=0'); await look(); await tap('[data-a="tab"][data-v="home"]');
+  await simSet('time?on=0'); await look(); await ring();
   ok(/doesn't know the time yet/.test(await txt()), 'a Hatch without the time says so');
   await tap('[data-a="tab"][data-v="more"]'); await tap('[data-a="set"][data-v="clock"]'); await tap('[data-a="timehere"]');
   ok((await state()).time.valid, 'the phone can supply the time without internet');
@@ -486,7 +491,16 @@ await section('the page is not loaded again by a browser that has it', async () 
   ok(first.status === 200 && /^"[0-9a-f]{16}"$/.test(first.headers.get('etag') || '') && again.status === 304, 'the page has a tag, and a browser that holds it loads nothing');
 });
 await section('read again and again: what did not change is not drawn again (a redraw made the page flash dark)', async () => {
-  await p.reload({ waitUntil: 'networkidle' }); await tap('[data-a="tab"][data-v="home"]'); await sleep(800);
+  await p.reload({ waitUntil: 'networkidle' }); await sleep(300);
+  { // Play opens on what is on: the sound when one plays, else the light when it is lit, else the sounds.
+    const st = await state(), want = st.sound.state !== 'idle' ? 'sound' : st.light.on ? 'light' : 'sound';
+    ok(await p.locator('.tabs button.on').getAttribute('data-v') === 'play' && await p.locator('.seg button.on').getAttribute('data-v') === want, `opened afresh, the page is on Play, ${want}: what is on`, `${st.sound.state} / light ${st.light.on}`);
+    const lit = st.light.on, snd = st.sound.state !== 'idle';
+    if (!snd) { await doOp(lit ? { op: 'light', on: false } : { op: 'light', on: true }); await p.reload({ waitUntil: 'networkidle' }); await sleep(300);
+      ok(await p.locator('.seg button.on').getAttribute('data-v') === (lit ? 'sound' : 'light'), `and with the light ${lit ? 'off' : 'on'} and no sound, on ${lit ? 'Sound' : 'Light'}`);
+      await doOp({ op: 'light', on: lit }); await p.reload({ waitUntil: 'networkidle' }); await sleep(300); }
+  }
+  await ring(); await sleep(800);
   await doOp({ op: 'stop' }); await doOp({ op: 'light', on: false }); await look();
   await p.evaluate(() => { window.__kids = [...document.querySelectorAll('.scroll > *, .scroll .card, .tabs button, .top h1')]; });
   await look(); await look(); await look();   // (three reads of the Hatch)
@@ -518,7 +532,7 @@ await section('Settings, Sound: spoken messages can be switched off and on; a Ha
   await p.route('**/api/state', async (r) => { const res = await r.fetch(); const j = await res.json(); delete j.spoken; await r.fulfill({ response: res, json: j }); });
   await look();
   ok(!(await p.locator('[data-a="spoken"]').count()) && /Wake-up alarms/.test(await txt()), 'a Hatch that has no spoken lines: no switch');
-  await p.unroute('**/api/state'); await look(); await tap('[data-a="tab"][data-v="home"]');
+  await p.unroute('**/api/state'); await look(); await ring();
 });
 await section('Settings, Buttons: locked by its rule and unlocked past it; Program buttons has two switches a button', async () => {
   await tap('[data-a="tab"][data-v="more"]'); await tap('[data-a="set"][data-v="lock"]');
@@ -554,7 +568,7 @@ await section('Settings, Buttons: locked by its rule and unlocked past it; Progr
   await p.route('**/api/state', async (r) => { const res = await r.fetch(); const j = await res.json(); delete j.buttons; await r.fulfill({ response: res, json: j }); });
   await look();
   ok(!(await p.locator('[data-a="set"][data-v="program"]').count()) && await p.locator('[data-a="set"][data-v="night"]').count() === 1 && /Night light button still works/.test(await txt()), 'a Hatch without the choice a button: no Program buttons row, the night light button\'s stays');
-  await p.unroute('**/api/state'); await look(); await tap('[data-a="tab"][data-v="home"]');
+  await p.unroute('**/api/state'); await look(); await ring();
 });
 await section('Settings, Buttons, Night light button: its color and brightness, changed on the screen and kept by Save, or taken from the light as it is', async () => {
   const s0 = await state(), night0 = s0.night, light0 = s0.light;
@@ -582,7 +596,7 @@ await section('Settings, Buttons, Night light button: its color and brightness, 
   await simSet('fail?on=0');
   await doOp({ op: 'night', rgbw: night0.rgbw, b: night0.b }); await doOp({ op: 'light', on: light0.on, rgbw: light0.rgbw, b: light0.b }); await look();
   ok(JSON.stringify((await state()).night) === JSON.stringify(night0), 'put back');
-  await tap('[data-a="tab"][data-v="home"]');
+  await ring();
 });
 await section('the battery in the top row: a bolt whenever the Hatch has power, full or not; none on battery', async () => {
   let power = { battery: 100, ext: false, wireless: true, charging: false };
@@ -609,14 +623,14 @@ await section('music from another app: the track it names, in the top row and in
   ok(!/Weightless|another app/.test(await txt('.now')) && !(await p.locator('.nowp.track').count()), 'nothing of it once the music stops');
 });
 await section('pictures and titles from the card\'s catalogue: none offline, shown when it is reached', async () => {
-  await tap('[data-a="tab"][data-v="play"]'); await sleep(1500);
+  await tap('[data-a="tab"][data-v="play"]'); await tap('[data-a="lib"][data-v="sound"]'); await sleep(1500);
   ok(cdnAsked.some((u) => u.endsWith('/catalog.json')) && !(await p.locator('img.pic').count()), 'without internet: the catalogue was asked for, the page works, and no picture is shown');
   const rowH = await p.locator('.stile').first().evaluate((e) => e.getBoundingClientRect().height);
   const D0 = await p.evaluate(() => D);
   const stub = { catalog: Object.assign({}, D0.catalog, { 'Sleep_Track_03_20200101.mp3': ['Third Sleep Track', 600, 1, ''] }), no_art: ['Sleep_Track_04_20200101.mp3'] };
   const jpg = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');   // (a picture of one dot)
   cdn = (r) => (r.request().url().endsWith('/catalog.json') ? r.fulfill({ json: stub, headers: { 'access-control-allow-origin': '*' } }) : r.fulfill({ body: jpg, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } }));
-  await p.reload({ waitUntil: 'networkidle' }); await tap('[data-a="tab"][data-v="play"]'); await sleep(1500);
+  await p.reload({ waitUntil: 'networkidle' }); await tap('[data-a="tab"][data-v="play"]'); await tap('[data-a="lib"][data-v="sound"]'); await sleep(1500);
   ok(await p.locator('.stile img.pic').count() >= 10 && Math.abs(await p.locator('.stile').first().evaluate((e) => e.getBoundingClientRect().height) - rowH) < 0.5,
     'with the catalogue reached: the tiles show their pictures, at the size they had', `${await p.locator('.stile img.pic').count()} pictures`);
   ok(cdnAsked.some((u) => /\/art\/003_pinknoise16\.wav\.jpg$/.test(u)), 'a picture is the file\'s own, under art/');

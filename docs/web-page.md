@@ -19,9 +19,8 @@ Hatch's IP address, its name, `<name>.local`, or a name a home router gives it (
 
 | Tab | Contents |
 |---|---|
-| **Home** | the touch ring: add, change, reorder and remove its items |
+| **Play** | three parts. **Sound**: any sound on the card (with search), My recordings, volume, pause, track position. **Light**: its color, brightness and effect, and the clock's brightness. **Touch ring**: add, change, reorder and remove its items. It opens on the part that is on |
 | **Schedule** | wake-ups and bedtimes: time, days, what plays, how long. Each can be switched off |
-| **Play** | any sound on the card (with search), My recordings, volume, pause, track position; the light's color, brightness and effect; the clock's brightness |
 | **Settings** | device name, timezone, 12- or 24-hour clock, clock visibility, Child Lock, what each button does, the night light button's light, travel mode, firmware, Wi-Fi and power |
 
 The top row of every screen says what is on now (tap it for the light and sound), with a timer (15 to 120 minutes)

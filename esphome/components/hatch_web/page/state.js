@@ -1,5 +1,5 @@
 /* ---------- state ---------- */
-const S = { s: null, items: null, tab: "home", set: "", lib: "sound", edit: null, pick: null, menu: null, day: new Date().getDay(), q: "", kind: 0, timer: false, toast: "", offline: false,
+const S = { s: null, items: null, tab: "play", set: "", lib: "", edit: null, pick: null, menu: null, day: new Date().getDay(), q: "", kind: 0, timer: false, toast: "", offline: false,
   files: null, stock: null, recs: null, up: null, rec: null, reading: false, hold: {}, at: 0, ask: null, controls: null, bw: {},
   passwordForm: false, passwordBusy: false, passwordSaved: false };
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ok */ } } };
@@ -76,6 +76,8 @@ async function poll() {
     polled = n;
     const rev = S.s ? S.s.rev : -1;
     S.real = s; S.s = lay(s); S.at = Date.now(); S.offline = false;
+    // Play opens on what is on: the sound when one plays, else the light when it is lit, else the sounds.
+    if (!S.lib) S.lib = s.sound.state !== "idle" ? "sound" : s.light.on ? "light" : "sound";
     // What is kept on the Hatch, and what stays as it is until its next start: read once, and again when "rev" changes.
     if (!s.first_login && !s.needs_button) {
       if (!S.items || s.rev !== S.items.rev || s.rev !== rev) S.items = await get("/api/items");

@@ -51,10 +51,10 @@ const notes = () => {
   else if (!s.ha && s.time.zone_from === "built" && S.tab !== "more") out.push(`<div class="warn"><span>The Hatch's clock needs to know where it is.</span><button class="primary" data-a="tab" data-v="more">Choose the timezone</button></div>`);
   return out.join("");
 };
-function home() {
+// The touch ring: the third part of Play.
+function ringList() {
   const it = S.items, s = S.s, active = s.light.on || s.sound.state !== "idle";
-  return `${nowBar()}
-    <div class="title"><h2>Touch ring</h2><button class="round" data-a="addring" aria-label="Add to the touch ring">${I.plus}</button></div>
+  return `<div class="title"><h2>Touch ring</h2><button class="round" data-a="addring" aria-label="Add to the touch ring">${I.plus}</button></div>
     ${it.ring.length ? it.ring.map((x, i) => (x.used ? `<div class="card ${active && s.fav === i ? "cur" : ""}"><span class="num">${i + 1}</span>
       <button class="main" data-a="play" data-i="${i}" aria-label="Play ${esc(x.name || `item ${i + 1}`)}">${art(x)}<span class="txt"><b>${esc(x.name || `Item ${i + 1}`)}</b><small>${stepText(x)}</small></span></button>
       <button class="iconbtn" data-a="menu" data-v="r${i}" aria-label="More for ${esc(x.name || `item ${i + 1}`)}" aria-expanded="${S.menu === `r${i}`}">${I.dots}</button>
