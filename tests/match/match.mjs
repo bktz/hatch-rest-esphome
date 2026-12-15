@@ -171,6 +171,8 @@ const sides = [page, card];
 const press = async (side, a, v) => {
   const l = side.p.locator(`${side.scope}[${side.attr}="${a}"]${v == null ? '' : `[data-v="${v}"]`}`).first();
   if (!(await l.count()) || !(await l.isVisible().catch(() => false))) return false;
+  // The floating tabs can cover the last row even though it is inside the viewport.
+  await l.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
   await l.click({ timeout: 4000 });
   return true;
 };
