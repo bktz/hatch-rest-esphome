@@ -144,8 +144,8 @@ void HatchWeb::loop() {
 #endif
   // One request a pass: two in one (a page load asks for its state and its items together) made this the longest
   // thing the main loop did, 100 ms. The second waits one pass, about 16 ms.
-  Job *job = nullptr;
-  if (xQueueReceive(this->queue_, &job, 0) == pdTRUE) {
+  Job *job = this->listing_;
+  if (job != nullptr || xQueueReceive(this->queue_, &job, 0) == pdTRUE) {
     if (job->request.setup) {
       // Over the Hatch's own network: whether the button's window is open, which a request keeps open (access.h).
       const uint32_t now = millis();
@@ -156,13 +156,21 @@ void HatchWeb::loop() {
       this->travel_.request(now);
 #endif
     }
-    job->reply = this->api_.handle(job->request);
-    uint8_t waiting = 0;
-    if (job->state.compare_exchange_strong(waiting, 1)) {
-      xSemaphoreGive(job->done);
-      this->page_answered_ = true;
+    if (this->listing_ == nullptr || job->state.load() == 0) job->reply = this->api_.handle(job->request);
+    if (job->reply.pending && job->state.load() == 0) {
+      this->listing_ = job;
     } else {
-      delete job;  // nobody is waiting for it any more
+      if (this->listing_ != nullptr || job->reply.pending) {
+        this->source_->cancel_library_listing();
+        this->listing_ = nullptr;
+      }
+      uint8_t waiting = 0;
+      if (job->state.compare_exchange_strong(waiting, 1)) {
+        xSemaphoreGive(job->done);
+        this->page_answered_ = true;
+      } else {
+        delete job;  // nobody is waiting for it any more
+      }
     }
   }
   if (this->source_->recording_active() && this->source_->recording_idle_ms() > UPLOAD_QUIET_MS) this->source_->recording_abort_page();

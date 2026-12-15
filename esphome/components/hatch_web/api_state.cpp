@@ -326,6 +326,7 @@ Reply Api::library_(const std::string &query) {
   if (block < 8192 || (free && free < 32768)) return busy();
   const int limit = block < 24576 || (free && free < 57344) || dev_.uptime_s() < 100 ? 12 : 48;
   const auto list = dev_.library(dir.empty() ? "/" : dir, offset, limit);
+  if (list.pending) return {200, {}, nullptr, true};
   auto doc = document_();
   if (!list.error.empty()) {
     doc["ok"] = false;

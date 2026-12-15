@@ -105,16 +105,53 @@ class DirIndex {
 
   void invalidate() { this->stale_.store(true); }
 
+  // A single listing may span loop passes. The reader must outlive its scan.
+  // Only complete folders enter the index. Destruction also cancels a partial read.
+  class Scan {
+   public:
+    explicit Scan(DirReader &reader) : reader_(reader) {}
+    Scan(const Scan &) = delete;
+    Scan &operator=(const Scan &) = delete;
+    ~Scan() { this->reset_(); }
+
+   private:
+    friend class DirIndex;
+    void reset_() {
+      if (scratch != nullptr) {
+        reader_.close();
+        release(scratch);
+        scratch = nullptr;
+      }
+      bytes = records = 0;
+    }
+    DirReader &reader_;
+    void (*release)(void *){nullptr};
+    uint8_t *scratch{nullptr};
+    size_t bytes{0};
+    uint32_t records{0};
+    std::string directory;
+  };
+
   // What library::page(base, directory, offset, limit) answers, from what is kept where that is possible.
   LibraryPage page(DirReader &reader, const std::string &base, const std::string &directory, int32_t offset,
-                   int32_t limit) {
-    if (this->stale_.exchange(false))
+                   int32_t limit, Scan *scan = nullptr) {
+    if (this->stale_.exchange(false)) {
       this->drop_all_();
+      if (scan != nullptr) scan->reset_();
+    }
+    if (scan != nullptr && scan->directory != directory) scan->reset_();
     // The card's top folder is a handful of records, and other parts of the firmware make folders in it: read
     // every time. A request that is refused is refused by the one place that words the refusal.
     if (directory == "/" || !allowed_directory(directory) || offset < 0 || offset > 8192 || limit < 1 || limit > 64)
       return library::page(base, directory, offset, limit);
-    const Folder *folder = this->folder_(reader, base, directory);
+    Scan immediate(reader);
+    Scan &work = scan == nullptr ? immediate : *scan;
+    const Folder *folder = this->folder_(work, base, directory, scan != nullptr);
+    if (work.scratch != nullptr) {
+      LibraryPage waiting;
+      waiting.pending = true;
+      return waiting;
+    }
     if (folder == nullptr)
       return library::page(base, directory, offset, limit);
     LibraryPage result;
@@ -175,51 +212,61 @@ class DirIndex {
     return at + 2 + at[1] + (at[0] == FILE_ ? sizeof(uint64_t) : 0);
   }
 
-  const Folder *folder_(DirReader &reader, const std::string &base, const std::string &directory) {
-    for (auto &folder : this->folders_) {
-      if (folder.records != nullptr && folder.directory == directory) {
-        folder.used = ++this->clock_;
-        return &folder;
+  const Folder *folder_(Scan &work, const std::string &base, const std::string &directory, bool sliced) {
+    DirReader &reader = work.reader_;
+    if (work.scratch == nullptr) {
+      for (auto &folder : this->folders_) {
+        if (folder.records != nullptr && folder.directory == directory) {
+          folder.used = ++this->clock_;
+          return &folder;
+        }
       }
-    }
-    // Read into a block of the most a folder may take, then keep a copy of the size it came to.
-    auto *scratch = static_cast<uint8_t *>(this->memory_.alloc(MAX_FOLDER_BYTES));
-    if (scratch == nullptr)
-      return nullptr;
-    size_t bytes = 0;
-    bool whole = reader.open(base, directory);
-    if (whole) {
+      work.scratch = static_cast<uint8_t *>(this->memory_.alloc(MAX_FOLDER_BYTES));
+      if (work.scratch == nullptr) return nullptr;
+      work.release = this->memory_.release;
+      if (sliced) work.directory = directory;
+      if (!reader.open(base, directory)) {
+        work.reset_();
+        return nullptr;
+      }
       this->builds_++;
-      uint32_t records = 0;
-      while (const char *name = reader.next()) {
-        uint8_t kind = SKIPPED;
-        uint64_t size = 0;
-        const size_t length = std::strlen(name);
-        const std::string path = directory + "/" + name;
-        bool is_directory = false, is_file = false;
-        if (length <= 255 && clean_path(path) && reader.stat(is_directory, is_file, size)) {
-          if (is_directory && allowed_directory(path))
-            kind = DIRECTORY;
-          else if (is_file && size > 44 && allowed_file(path))
-            kind = FILE_;
-        }
-        const size_t need = kind == SKIPPED ? 1 : 2 + length + (kind == FILE_ ? sizeof(uint64_t) : 0);
-        if (++records > MAX_RECORDS || bytes + need > MAX_FOLDER_BYTES) {
-          whole = false;
-          break;
-        }
-        scratch[bytes] = kind;
-        if (kind != SKIPPED) {
-          scratch[bytes + 1] = uint8_t(length);
-          std::memcpy(scratch + bytes + 2, name, length);
-          if (kind == FILE_)
-            std::memcpy(scratch + bytes + 2 + length, &size, sizeof(size));
-        }
-        bytes += need;
-      }
-      whole = whole && !reader.failed();
-      reader.close();
     }
+    uint8_t *scratch = work.scratch;
+    size_t &bytes = work.bytes;
+    uint32_t &records = work.records;
+    bool whole = true;
+    const uint32_t first = records;
+    while (true) {
+      // Bound card work per pass even when most file names are skipped.
+      if (sliced && records - first == 16) return nullptr;
+      const char *name = reader.next();
+      if (name == nullptr) break;
+      uint8_t kind = SKIPPED;
+      uint64_t size = 0;
+      const size_t length = std::strlen(name);
+      const std::string path = directory + "/" + name;
+      bool is_directory = false, is_file = false;
+      if (length <= 255 && clean_path(path) && reader.stat(is_directory, is_file, size)) {
+        if (is_directory && allowed_directory(path))
+          kind = DIRECTORY;
+        else if (is_file && size > 44 && allowed_file(path))
+          kind = FILE_;
+      }
+      const size_t need = kind == SKIPPED ? 1 : 2 + length + (kind == FILE_ ? sizeof(uint64_t) : 0);
+      if (++records > MAX_RECORDS || bytes + need > MAX_FOLDER_BYTES) {
+        whole = false;
+        break;
+      }
+      scratch[bytes] = kind;
+      if (kind != SKIPPED) {
+        scratch[bytes + 1] = uint8_t(length);
+        std::memcpy(scratch + bytes + 2, name, length);
+        if (kind == FILE_)
+          std::memcpy(scratch + bytes + 2 + length, &size, sizeof(size));
+      }
+      bytes += need;
+    }
+    whole = whole && !reader.failed();
     Folder *kept = whole ? this->room_(bytes) : nullptr;
     if (kept != nullptr) {
       // (A folder with nothing in it still gets a block, so that "kept" and "not kept" stay apart.)
@@ -233,7 +280,7 @@ class DirIndex {
         kept = nullptr;
       }
     }
-    this->memory_.release(scratch);
+    work.reset_();
     return kept;
   }
 

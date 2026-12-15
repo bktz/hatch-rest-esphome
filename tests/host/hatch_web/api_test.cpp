@@ -633,6 +633,31 @@ int main() {
     assert(r.refused(R"({"op":"zone","label":"x","std":0,"dst":-3600,"start":[3,2,0,7200]})", 400));
     assert(r.refused(R"({"op":"zone","label":"a label that is much too long for the place it is kept in","std":0})", 400));
   }
+  { // The HTTP job stays pending until the card finishes. The cursor and memory checks still apply on resume.
+    struct SlowCard : FakeDevice {
+      bool reading = true;
+      LibraryList library(const std::string &dir, int offset, int limit) override {
+        if (!reading) return FakeDevice::library(dir, offset, limit);
+        LibraryList partial;
+        partial.pending = true;
+        return partial;
+      }
+    } dev;
+    Api api(dev);
+    const Request request{false, "/api/library", "dir=/Sleep_Sounds&offset=48", ""};
+    dev.uptime = 500;
+    const auto partial = api.handle(request);
+    assert(partial.pending && partial.body.empty());
+    dev.block = 4096;
+    const auto busy = api.handle(request);
+    assert(!busy.pending && busy.status == 503);
+    dev.block = UINT32_MAX;
+    dev.reading = false;
+    const auto done = api.handle(request);
+    JsonDocument page;
+    assert(!done.pending && done.status == 200 && deserializeJson(page, done.body) == DeserializationError::Ok);
+    assert(page["next"] == 71 && page["entries"].size() == 23);
+  }
   { // The card's sounds, a page at a time.
     Rig r;
     auto &root = r.get("/api/library", "dir=%2F");

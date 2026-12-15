@@ -405,7 +405,8 @@ void HatchWeb::show_address() {
 std::string HatchWeb::stock_favorites(std::string &out) { return this->source_->stock_routines(out); }
 LibraryList HatchWeb::library(const std::string &directory, int offset, int limit) {
   LibraryList out;
-  const auto page = this->source_->library_page(directory, offset, limit);
+  const auto page = this->source_->library_page(directory, offset, limit, this->radio_taken_);
+  out.pending = page.pending;
   out.error = page.error;
   out.next = page.next_offset;
   out.more = page.has_more;

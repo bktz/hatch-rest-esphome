@@ -166,6 +166,7 @@ struct LibraryList {
   uint32_t next{0};
   bool more{false};
   std::string error;
+  bool pending{false};
 };
 
 class Device {
@@ -328,5 +329,6 @@ struct Reply {
   int status{200};
   std::string body;           // sent by its length: it may hold any bytes
   const char *type{nullptr};  // its kind where it is not JSON
+  bool pending{false};       // finish the same request on the next loop pass
 };
 }  // namespace esphome::hatch_web

@@ -364,6 +364,7 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   Saved saved_{};
   ESPPreferenceObject preference_;
   QueueHandle_t queue_{nullptr};
+  Job *listing_{nullptr};
   std::string body_;  // of the request being received (the web server takes them one at a time)
   bool body_too_long_{false};
   bool ha_seen_{false}, address_at_start_{true}, page_answered_{false};

@@ -24,6 +24,7 @@
 
 #include <atomic>
 #include <mutex>
+#include <memory>
 #include <string>
 
 namespace esphome::sd_cache {
@@ -41,11 +42,13 @@ class LibraryService {
   };
 
   explicit LibraryService(CardMount &card);
+  ~LibraryService();
+  void cancel_listing();
   void set_owner(Owner *owner) { this->owner_ = owner; }
   // This service's part of "who is using the card".
   void fill(CardUse &use) const;
 
-  LibraryPage page(const std::string &directory, int32_t offset, int32_t limit);
+  LibraryPage page(const std::string &directory, int32_t offset, int32_t limit, bool sliced = false);
   // The card was mounted or is being put away: what was read of its folders is no longer true. Any task.
   void forget_folders() { this->index_.invalidate(); }
   // One piece of a library file (read-only), to copy a sound off the card.
@@ -122,6 +125,8 @@ class LibraryService {
   uint32_t read_at_ms_{0};
   bool read_seen_{false};
   library::DirIndex index_;
+  struct Listing;
+  std::unique_ptr<Listing> listing_;
 };
 
 }  // namespace esphome::sd_cache

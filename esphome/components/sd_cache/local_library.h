@@ -24,6 +24,7 @@ struct LibraryPage {
   uint32_t next_offset{0};
   bool has_more{false};
   std::string error;
+  bool pending{false};
 };
 // One piece of a library file, for copying a sound off the card.
 struct LibraryChunk {

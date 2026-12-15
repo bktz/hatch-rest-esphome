@@ -75,9 +75,10 @@ class SdCacheMediaSource final : public Component,
   bool is_library_enabled() const { return this->library_enabled_; }
   // The library of sounds on the card (library_service.h). Main loop, except recording_write(): the web server's
   // task, between a begin and a finish it has itself waited for.
-  LibraryPage library_page(const std::string &directory = "/", int32_t offset = 0, int32_t limit = 32) {
-    return this->library_.page(directory, offset, limit);
+  LibraryPage library_page(const std::string &directory = "/", int32_t offset = 0, int32_t limit = 32, bool sliced = false) {
+    return this->library_.page(directory, offset, limit, sliced);
   }
+  void cancel_library_listing() { this->library_.cancel_listing(); }
   LibraryChunk library_read(const std::string &path, int32_t offset, int32_t length) {
     return this->library_.read(path, offset, length);
   }

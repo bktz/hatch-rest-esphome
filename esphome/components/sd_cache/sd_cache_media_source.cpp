@@ -68,6 +68,7 @@ void SdCacheMediaSource::card_ready() {
 // Nothing stays open on a card that is put away: a recording that is coming in is given up. What was read of its
 // folders is forgotten.
 void SdCacheMediaSource::card_before_unmount() {
+  this->library_.cancel_listing();
   this->library_.recording_abort();
   this->library_.forget_folders();
 }

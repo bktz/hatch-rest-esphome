@@ -73,6 +73,15 @@ void *index_alloc(size_t size) { return heap_caps_malloc(size, MALLOC_CAP_SPIRAM
 void index_free(void *block) { heap_caps_free(block); }
 }  // namespace
 
+struct LibraryService::Listing {
+  explicit Listing(const sdmmc_card_t *card) : reader(card), scan(reader) {}
+  FatDirReader reader;
+  library::DirIndex::Scan scan;
+};
+
+LibraryService::~LibraryService() = default;
+void LibraryService::cancel_listing() { this->listing_.reset(); }
+
 LibraryService::LibraryService(CardMount &card) : card_(card), index_(library::DirIndex::Memory{index_alloc, index_free}) {}
 
 void LibraryService::fill(CardUse &use) const {
@@ -81,11 +90,20 @@ void LibraryService::fill(CardUse &use) const {
   use.copying = this->read_seen_ && elapsed_ms(millis(), this->read_at_ms_) < COPY_QUIET_MS;
 }
 
-LibraryPage LibraryService::page(const std::string &directory, int32_t offset, int32_t limit) {
+LibraryPage LibraryService::page(const std::string &directory, int32_t offset, int32_t limit, bool sliced) {
   if (!this->owner_->card_use().present()) {
     LibraryPage result;
     result.error = "Card not mounted";
     return result;
+  }
+  if (sliced && directory != "/") {
+    if (!this->listing_) this->listing_.reset(new (std::nothrow) Listing(this->card_.card()));
+    if (this->listing_) {
+      auto &listing = *this->listing_;
+      auto result = this->index_.page(listing.reader, BASE_PATH, directory, offset, limit, &listing.scan);
+      if (!result.pending) this->cancel_listing();
+      return result;
+    }
   }
   FatDirReader reader(this->card_.card());
   return this->index_.page(reader, BASE_PATH, directory, offset, limit);

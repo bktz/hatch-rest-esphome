@@ -314,6 +314,7 @@ def test_a_recording_goes_to_the_card_piece_by_piece_and_only_from_someone_signe
     card = (sd_cache / "sd_cache_media_source.cpp").read_text()
     hook = card[card.index("void SdCacheMediaSource::card_before_unmount()"):]
     assert "this->library_.recording_abort();" in hook[:hook.index("\n}")]
+    assert "this->library_.cancel_listing();" in hook[:hook.index("\n}")]
 
 
 def test_the_page_turns_itself_off_after_starts_that_do_not_last(tmp_path):

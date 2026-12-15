@@ -111,6 +111,46 @@ int main(int argc, char **argv) {
   write(base + "/Restore_Sounds/sub/deeper/far.wav", 100);
   write(base + "/esphome_cache/0123456789abcdef.mp3", 100);
 
+  // The Bluetooth page yields between batches, including files we skip. Cancel,
+  // invalidate and then finish a cold read. No incomplete result can be reused.
+  {
+    CountingReader card;
+    library::DirIndex index({counted_alloc, counted_free});
+    const std::string dir = "/Sleep_Sounds";
+    {
+      library::DirIndex::Scan abandoned(card);
+      assert(index.page(card, base, dir, 0, 12, &abandoned).pending);
+      assert(card.records == 16 && index.folders() == 0 && allocations == 1);
+    }
+    assert(allocations == 0);
+    library::DirIndex::Scan scan(card);
+    assert(index.page(card, base, dir, 0, 12, &scan).pending);
+    index.invalidate();
+    LibraryPage result;
+    do {
+      const auto before = card.records;
+      result = index.page(card, base, dir, 0, 12, &scan);
+      assert(card.records - before <= 16);
+      if (result.pending) {
+        assert(card.records > before && result.entries.empty() && index.folders() == 0);
+      }
+    } while (result.pending);
+    assert(card.opens == 3 && index.folders() == 1);
+    assert(same(result, library::page(base, dir, 0, 12)));
+    for (int offset : {0, 12, 251, 405}) {
+      result = index.page(card, base, dir, offset, 12, &scan);
+      assert(!result.pending && same(result, library::page(base, dir, offset, 12)));
+    }
+    assert(card.opens == 3);
+    index.invalidate();
+    card.break_after_enabled = true;
+    card.break_after = 23;
+    assert(index.page(card, base, dir, 0, 12, &scan).pending);
+    result = index.page(card, base, dir, 0, 12, &scan);
+    assert(!result.pending && same(result, library::page(base, dir, 0, 12)));
+    assert(allocations == 0 && index.folders() == 0);
+  }
+
   CountingReader reader;
   {
     library::DirIndex index({counted_alloc, counted_free});
