@@ -4,6 +4,10 @@ name: Installer downloads
 on:
   workflow_dispatch:
     inputs:
+      apple_silicon:
+        description: 'Use Apple silicon for this run instead of Intel'
+        type: boolean
+        default: false
       tag:
         description: 'Attach the downloads to this release (empty: build and try them only)'
         required: false
@@ -11,6 +15,8 @@ on:
   release:
     types: [published]
   push:
+    # GitHub ignores path filters on tag pushes. Check source changes once.
+    branches: ['**']
     paths: ['flasher/**', 'flash-hatch.cmd', 'flash-hatch.sh', 'scripts/build_installer.py', '.github/workflows/installer.yml']
   pull_request:
     paths: ['flasher/**', 'flash-hatch.cmd', 'flash-hatch.sh', 'scripts/build_installer.py', '.github/workflows/installer.yml']
@@ -75,7 +81,7 @@ jobs:
           findstr /c:"self-check ok" out.txt || exit /b 1
   mac:
     needs: build
-    runs-on: macos-15
+    runs-on: ${{ inputs.apple_silicon && 'macos-15' || 'macos-15-intel' }}
     steps:
       - uses: actions/download-artifact@v4
         with:

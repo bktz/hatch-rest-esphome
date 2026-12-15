@@ -1,7 +1,14 @@
 name: Flasher tests
 on:
   workflow_dispatch:
+    inputs:
+      apple_silicon:
+        description: 'Use Apple silicon for this run instead of Intel'
+        type: boolean
+        default: false
   push:
+    # GitHub ignores path filters on tag pushes. Check source changes once.
+    branches: ['**']
     paths: ['flasher/**', 'flash-hatch.cmd', 'flash-hatch.sh', 'scripts/build_installer.py', '.github/workflows/flasher.yml']
   pull_request:
     paths: ['flasher/**', 'flash-hatch.cmd', 'flash-hatch.sh', 'scripts/build_installer.py', '.github/workflows/flasher.yml']
@@ -14,7 +21,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022, macos-15]
+        os:
+          - ubuntu-24.04
+          - windows-2022
+          - ${{ inputs.apple_silicon && 'macos-15' || 'macos-15-intel' }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
