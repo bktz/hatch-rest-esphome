@@ -1,9 +1,9 @@
 // A pretend Home Assistant for the Home Assistant card, fed by the pretend Hatch (tests/hatch_web_sim.py): it runs
 // in the browser page the card is loaded into. Its entities are a Hatch's as Home Assistant shows them
 // (entities.json), with everything that follows the Hatch's state taken from /api/state every second; the card's
-// two requests to the Hatch (hatch_request, hatch_items) go to the pretend Hatch's own code for them. Every other
-// call the card makes is listed in window.H.calls and changes nothing: the comparison only looks.
-window.matchHost = async function (FIX, STOCK) {
+// two requests to the Hatch (hatch_request, hatch_items) go to the pretend Hatch's own code for them. Only the
+// optional action test forwards lock and button changes to its isolated simulator. The normal walk only reads.
+window.matchHost = async function (FIX, STOCK, actions = false) {
   const P = 'hatch_a1b2c3', DEV = 'dev_' + P, H = (window.H = { states: {}, entities: {}, devices: {}, calls: [] });
   const get = (path) => fetch(path, { cache: 'no-store' }).then((r) => r.json());
   const post = (path, body) => fetch(path, { method: 'POST', body }).then((r) => r.json());
@@ -77,7 +77,7 @@ window.matchHost = async function (FIX, STOCK) {
       if (/_hatch_items$/.test(m.service)) return { response: await post(`/__ha/hatch_items?offset=${d.offset || 0}`, '') };
       if (/_hatch_request$/.test(m.service)) {
         let op = ''; try { op = JSON.parse(d.body).op; } catch (e) { /* not JSON */ }
-        if (op !== 'controls' && op !== 'about' && op !== 'recent') { H.calls.push(`hatch_request ${String(d.body).slice(0, 80)}`); return { response: { status: 200, body: '{"ok":true}' } }; }
+        if (op !== 'controls' && op !== 'about' && op !== 'recent' && !(actions && ['lock', 'button'].includes(op))) { H.calls.push(`hatch_request ${String(d.body).slice(0, 80)}`); return { response: { status: 200, body: '{"ok":true}' } }; }
         return { response: await post('/__ha/hatch_request', d.body) };
       }
       H.calls.push(`esphome.${m.service}`); return { response: {} };

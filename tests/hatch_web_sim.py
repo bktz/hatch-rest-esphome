@@ -8,6 +8,7 @@ import http.server
 import json
 import pathlib
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -32,8 +33,8 @@ def build_sim(out_dir: pathlib.Path) -> pathlib.Path:
     return exe
 
 
-def serve(port: int, host: str = "127.0.0.1"):
-    exe = build_sim(pathlib.Path(tempfile.mkdtemp(prefix="hatch-web-sim-")))
+def serve(port: int, host: str = "127.0.0.1", exe=None):
+    exe = exe or build_sim(pathlib.Path(tempfile.mkdtemp(prefix="hatch-web-sim-")))
     sim = subprocess.Popen([str(exe)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
     lock = threading.Lock()
     html = build_page.page()
@@ -143,5 +144,14 @@ def serve(port: int, host: str = "127.0.0.1"):
 
 
 if __name__ == "__main__":
+    if sys.argv[2:] == ["--pair"]:
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # let the temporary directory clean up
+        # Two loopback-only devices with independent state, compiled only once.
+        with tempfile.TemporaryDirectory(prefix="hatch-match-") as folder:
+            binary = build_sim(pathlib.Path(folder))
+            port = int(sys.argv[1])
+            threading.Thread(target=serve, args=(port + 1,), kwargs={"exe": binary}, daemon=True).start()
+            serve(port, exe=binary)
+        sys.exit(0)
     # A second argument is the address to listen on (0.0.0.0 to try the page from a phone on the same network).
     serve(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1")
