@@ -168,7 +168,7 @@ def test_the_buttons_screens_are_one_file_that_uses_nothing_of_the_page():
         if name == "buttons.js":
             continue
         other = (build_page.PAGE / name).read_text(encoding="utf-8")
-        for words in ("Buttons are", "Program buttons", "Lock automatically", "Use the light as it is now", "Control<br>Hatch"):
+        for words in ("Buttons are", "Program buttons", "Lock automatically", "Use the light as it is now", "Hatch<br>action"):
             assert words in part and words not in other, (name, words)
 
 

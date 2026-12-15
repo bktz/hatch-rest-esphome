@@ -40,7 +40,7 @@ assert.deepEqual(Object.values(BUTTONS.TITLES).map((t) => t[1]), ['clock', '', '
 {
   const m = hatch(), w = {}, x = place();
   let t = text(BUTTONS.draw('lock', m, w, x));
-  assert.match(t, /Child Lock Buttons are Unlocked Locked Lock automatically Never Change While locked, presses are ignored\. Night light button still works\. Program buttons What each button controls and sends Night light button 55%/);
+  assert.match(t, /Child Lock Buttons are Unlocked Locked Lock automatically Never Change While locked, presses are ignored\. Night light button still works\. Program buttons Hatch actions and Home Assistant events Night light button 55%/);
   assert.equal(BUTTONS.summary(m), 'Unlocked');
   // Locked by hand: asked of the Hatch, shown at once, seen when the Hatch says so.
   let r = BUTTONS.press('b-lock', '1', '', m, w, x);
@@ -70,7 +70,7 @@ assert.deepEqual(Object.values(BUTTONS.TITLES).map((t) => t[1]), ['clock', '', '
   let html = BUTTONS.draw('program', m, w, x);
   assert.equal((html.match(/role="switch"/g) || []).length, 8);
   assert.equal((html.match(/aria-checked="true"/g) || []).length, 8);
-  assert.match(text(html), /Control Hatch Sent to Home Assistant Top ring Next favorite · hold: all off Volume Up · down Brightness Up · down Night light Light on · off/);
+  assert.match(text(html), /Hatch action Send to Home Assistant Touch ring Tap for next favorite · Hold to turn off Volume Up · down Brightness Up · down Night light Light on · off/);
   let r = BUTTONS.press('b-btn', 'volume', 'tell', m, w, x);
   assert.deepEqual(r.ask, { op: 'button', name: 'volume', tell: false });
   r.guess(m); assert.equal(r.seen(m), true);
@@ -78,6 +78,10 @@ assert.deepEqual(Object.values(BUTTONS.TITLES).map((t) => t[1]), ['clock', '', '
   assert.deepEqual(BUTTONS.press('b-btn', 'volume', 'tell', m, w, x).ask, { op: 'button', name: 'volume', tell: true });
   assert.deepEqual(BUTTONS.press('b-btn', 'touch', 'act', m, w, x).ask, { op: 'button', name: 'touch', act: false });
   assert.deepEqual(BUTTONS.press('b-btn', 'nothing', 'act', m, w, x), {});
+  BUTTONS.press('b-btn', 'touch', 'act', m, w, x).guess(m);
+  assert.match(text(BUTTONS.draw('program', m, w, x)), /Touch ring Home Assistant only/);
+  BUTTONS.press('b-btn', 'touch', 'tell', m, w, x).guess(m);
+  assert.match(text(BUTTONS.draw('program', m, w, x)), /Touch ring No action/);
   m.lock = true; html = BUTTONS.draw('program', m, w, x);
   assert.equal((text(html).match(/Child Lock on/g) || []).length, 3);
   assert.match(text(html), /Night light Light on · off/);

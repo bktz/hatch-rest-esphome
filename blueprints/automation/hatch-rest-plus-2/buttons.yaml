@@ -10,7 +10,7 @@ blueprint:
     Empty actions do nothing. By default the top ring, night light, volume and
     brightness buttons send a separate tap for each short press. To use double
     and triple taps on the top ring, go to Settings, Buttons, Program buttons.
-    For Top ring, turn Control Hatch off and leave Sent to Home Assistant on.
+    For Touch ring, turn Hatch action off and leave Send to Home Assistant on.
     This also disables the ring's built-in hold action.
     The optional lock gates only Home Assistant actions and cannot undo native
     firmware actions.

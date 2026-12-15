@@ -585,11 +585,11 @@ await section('Settings, Buttons: locked by its rule and unlocked past it; Progr
   await doOp({ op: 'local_controls', clock_24h: c.clock_24h, clock: c.clock, child_lock: c.child_lock }); await look();
   await tap('[data-a="set"][data-v="program"]');
   const rows = p.locator('[data-a="b-btn"]');
-  ok(await rows.count() === 8 && /Control\s*Hatch\s*Sent to Home\s*Assistant\s*Top ring\s*Next favorite/.test(await txt()) && /Volume\s*Up · down\s*Brightness\s*Up · down\s*Night light/.test(await txt()), 'four rows, two switches each, under their headings');
+  ok(await rows.count() === 8 && /Hatch\s*action\s*Send to Home\s*Assistant\s*Touch ring\s*Tap for next favorite/.test(await txt()) && /Volume\s*Up · down\s*Brightness\s*Up · down\s*Night light/.test(await txt()), 'four rows, two switches each, under their headings');
   ok(await p.locator('[data-a="b-btn"].on').count() === 8 && Object.values((await state()).buttons).every((x) => x.act && x.tell), 'all on to begin with');
   await tap('[data-a="b-btn"][data-v="touch"][data-f="act"]');
   let b = (await state()).buttons;
-  ok(b.touch.act === false && b.touch.tell === true && b.volume_up.act === true && await p.locator('[data-a="b-btn"].on').count() === 7, 'Control Hatch off for the top ring: that switch alone, on the Hatch and on the page');
+  ok(b.touch.act === false && b.touch.tell === true && b.volume_up.act === true && await p.locator('[data-a="b-btn"].on').count() === 7, 'Hatch action off for the top ring: that switch alone, on the Hatch and on the page');
   await tap('[data-a="b-btn"][data-v="volume"][data-f="tell"]');
   b = (await state()).buttons;
   ok(b.volume_up.tell === false && b.volume_down.tell === false && b.volume_up.act === true && b.brightness_up.tell === true, 'Volume is both of its buttons');

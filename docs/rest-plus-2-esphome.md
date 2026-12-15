@@ -22,10 +22,10 @@ Each of the seven buttons emits `esphome.hatch_button` with `device`, `button` a
 `double`, `triple`). `device` is the Hatch's own name: with the release image `hatch-1a2b3c` (before 2026.12.68 every
 Hatch on the release image sent `hatch`). Native actions are on by default.
 
-**Top ring:** with **Control Hatch** on, each short release advances to the next favorite immediately.
+**Touch ring:** with **Hatch action** on, each short release advances to the next favorite immediately.
 Two quick taps send two `tap` events. The night light button also acts immediately. For a ring that
-only sends gestures, open **Settings → Buttons → Program buttons**. In the **Top ring** row,
-turn **Control Hatch** off and leave **Sent to Home Assistant** on. This applies to taps and holds
+only sends gestures, open **Settings → Buttons → Program buttons**. In the **Touch ring** row,
+turn **Hatch action** off and leave **Send to Home Assistant** on. This applies to taps and holds
 together. The ring now distinguishes `tap`, `double`, `triple` and `hold` without stepping through
 favorites or turning the Hatch off. The blueprint below uses these events in the automation editor.
 

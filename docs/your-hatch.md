@@ -65,13 +65,14 @@ allowed now", for 5 minutes. Updates, starting over, the page password and recor
   locked, presses are ignored; the night light button still works. "Lock automatically" locks at set times (from, to
   and the days) or while light or sound is on. Tapping Unlocked while it is locked automatically unlocks it until
   the next time it would lock.
-- **Program buttons:** Settings, Buttons, Program buttons. Each button (top ring, volume, brightness, night light)
-  has two switches. **Control Hatch** off: that button no longer changes the Hatch. **Sent to Home Assistant** on:
-  its tap, double tap, triple tap and hold go to Home Assistant for your own automations (the
-  [buttons blueprint](rest-plus-2-esphome.md#buttons-and-blueprint); its "Event device name" is the Hatch's own
-  name, like `hatch-1a2b3c`, the one in its page's address). With both off the button does nothing. Off means off,
-  with or without Home Assistant. Child Lock still covers every button but the night light. The two-arrows button
-  has no switches.
+- **Program buttons** is under Settings → Buttons. The touch ring, volume, brightness and night light
+  each have two independent switches. **Hatch action** runs the built-in action. **Send to Home Assistant**
+  reports presses to your automations. Both can be on together. Turn both off to disable a button.
+  For **Home Assistant only**, turn off **Hatch action** and leave the other switch on. You can then map
+  tap, double tap, triple tap and hold with the [buttons blueprint](rest-plus-2-esphome.md#buttons-and-blueprint).
+  Its “Event device name” is the name in the Hatch's address, like `hatch-1a2b3c`. Local actions stay
+  off even if Home Assistant disconnects. Child Lock covers every button but the night light.
+  The two-arrows button has no switches.
 - **Night light button:** Settings, Buttons, Night light button. Choose the color and the brightness the button
   turns on and tap Save; the Hatch does not light up for it. "Use the light as it is now" takes the light the
   Hatch shows at that moment.

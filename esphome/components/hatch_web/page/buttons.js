@@ -26,7 +26,7 @@ const BUTTONS = (() => {
   const CLOCK = ["Always", "In a time window", "While light or sound is on", "While light and sound are off"];
   const TITLES = { clockrule: ["When it shows", "clock"], lock: ["Buttons", ""], program: ["Program buttons", "lock"], lockrule: ["Lock automatically", "lock"], night: ["Night light button", "lock"] };
   // The rows of Program buttons: what the Hatch calls the button (or the pair, without _up and _down), its name, its job.
-  const ROWS = [["touch", "Top ring", "Next favorite · hold: all off"], ["volume", "Volume", "Up · down"], ["brightness", "Brightness", "Up · down"], ["night_light", "Night light", "Light on · off"]];
+  const ROWS = [["touch", "Touch ring", "Tap for next favorite · Hold to turn off"], ["volume", "Volume", "Up · down"], ["brightness", "Brightness", "Up · down"], ["night_light", "Night light", "Light on · off"]];
   const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], LETTER = ["S", "M", "T", "W", "T", "F", "S"];
   const pic = (d) => `<svg class="bp" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const LOCK = pic("M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"), GO = pic("M9 5l7 7-7 7");
@@ -64,7 +64,7 @@ const BUTTONS = (() => {
     const nav = (to, title, small) => `<button class="navrow plain" ${a("set", to)}><span class="two">${title}<small>${small}</small></span>${GO}</button>`;
     if (which === "lock") {
       const t = words(m), on = !!m.lock, n = m.night;
-      const rows = (m.buttons ? nav("program", TITLES.program[0], "What each button controls and sends") : "")
+      const rows = (m.buttons ? nav("program", TITLES.program[0], "Hatch actions and Home Assistant events") : "")
         + (hasNight(m) ? nav("night", TITLES.night[0], `<i class="nd" style="--c:${x.css(n.rgbw)}"></i>${n.b}%`) : "");
       return `<h3 class="sec">Child Lock</h3><section><div class="line bl wrap"><span>Buttons are</span><div class="seg mini st" role="group" aria-label="Child Lock">${[[0, "Unlocked"], [1, "Locked"]].map(([v, l]) => `<button class="${on === !!v ? "on" : ""}" ${a("b-lock", v)} aria-pressed="${on === !!v}">${l}</button>`).join("")}</div>${t.why ? `<small class="why${on ? " on" : ""}">${on ? LOCK : ""}${t.why}</small>` : ""}</div>
       <div class="line bl"><span class="two">${TITLES.lockrule[0]}<small>${t.rule}</small></span><button class="small" ${a("set", "lockrule")}>Change</button></div>
@@ -77,10 +77,12 @@ const BUTTONS = (() => {
         const b = of(m, k), held = m.lock && k !== "night_light";
         if (!b.length) return "";
         const sw = (f, l) => { const on = b.every((one) => one[f]); return `<span class="c"><button class="sw-t ${on ? "on" : ""}" role="switch" aria-checked="${on}" aria-label="${name} ${l}" ${a("b-btn", k)} data-f="${f}"><i></i></button></span>`; };
-        return `<span class="n">${name}<small class="${held ? "on" : ""}">${held ? `${LOCK}Child Lock on` : job}</small></span>${sw("act", "controls the Hatch")}${sw("tell", "is sent to Home Assistant")}`;
+        const local = b.some((one) => one.act), report = b.some((one) => one.tell);
+        const state = local ? job : (report ? "Home Assistant only" : "No action");
+        return `<span class="n">${name}<small class="${held ? "on" : ""}">${held ? `${LOCK}Child Lock on` : state}</small></span>${sw("act", "controls the Hatch")}${sw("tell", "is sent to Home Assistant")}`;
       };
-      return `<section><div class="bt"><span></span><span class="h">Control<br>Hatch</span><span class="h">Sent to Home<br>Assistant</span>${ROWS.map(row).join("")}</div>
-      <p class="inl">Home Assistant can use a single, double or triple tap, or a hold.<br>With Control Hatch off, that button doesn't change the Hatch.</p></section>`;
+      return `<section><div class="bt"><span></span><span class="h">Hatch<br>action</span><span class="h">Send to Home<br>Assistant</span>${ROWS.map(row).join("")}</div>
+      <p class="inl">Home Assistant gestures<br>Tap · Double tap · Triple tap · Hold</p></section>`;
     }
     if (which === "lockrule" || which === "clockrule") {
       w.clock = which === "clockrule";
