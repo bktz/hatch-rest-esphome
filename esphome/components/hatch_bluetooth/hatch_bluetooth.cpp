@@ -1,4 +1,5 @@
 #include "hatch_bluetooth.h"
+#include "pcm.h"
 #include "esphome/core/application.h"
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
@@ -34,7 +35,8 @@ static void on_audio(const uint8_t *data, uint32_t length) {
   HatchBluetooth *bt = instance;
   if (bt == nullptr || bt->audio_ == nullptr || length == 0) return;
   // Never wait here: a full buffer means the player is not taking the sound, and the newest is dropped.
-  const size_t sent = xStreamBufferSend(bt->audio_, data, length, 0);
+  const size_t whole = pcm_bytes(length);
+  const size_t sent = whole ? xStreamBufferSend(bt->audio_, data, whole, 0) : 0;
   if (sent < length) bt->dropped_.fetch_add(length - sent);
 }
 static void on_a2dp(esp_a2d_cb_event_t event, esp_a2d_cb_param_t *param) {
@@ -140,9 +142,9 @@ void HatchBluetooth::setup() {
 }
 bool HatchBluetooth::start_bluetooth_() {
   // The sound waits here between the Bluetooth task and the player. In the big external memory when there is some.
-  auto *storage = static_cast<uint8_t *>(heap_caps_malloc_prefer(this->buffer_bytes_ + 1, 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT));
+  auto *storage = static_cast<uint8_t *>(heap_caps_malloc_prefer(pcm_storage_bytes(this->buffer_bytes_), 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT));
   if (storage == nullptr) return false;
-  this->audio_ = xStreamBufferCreateStatic(this->buffer_bytes_, 1, storage, &audio_control);
+  this->audio_ = xStreamBufferCreateStatic(pcm_storage_bytes(this->buffer_bytes_), 1, storage, &audio_control);
   if (this->audio_ == nullptr) return false;
 
   esp_bt_controller_mem_release(ESP_BT_MODE_BLE);
@@ -321,7 +323,7 @@ void HatchBluetoothSource::writer_task(void *arg) {
       continue;
     }
     held += self->parent_->read_audio(chunk + held, sizeof(chunk) - held, 20);
-    const size_t whole = held & ~static_cast<size_t>(3);
+    const size_t whole = pcm_bytes(held);
     if (whole == 0) continue;
     const audio::AudioStreamInfo format(16, 2, self->parent_->sample_rate());
     size_t done = 0;

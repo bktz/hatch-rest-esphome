@@ -1,12 +1,32 @@
 // Which mode the Hatch starts in (components/hatch_bluetooth/mode.h): Bluetooth only when it was asked for just
 // before a restart, and only for that one start.
 #include "mode.h"
+#include "pcm.h"
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <initializer_list>
 #include <string>
 using namespace esphome::hatch_bluetooth;
 int main() {
+  {  // FreeRTOS keeps one byte free. A full queue must still end on a stereo frame.
+    static_assert(pcm_storage_bytes(65536) == 65537);
+    static_assert(pcm_storage_bytes(65535) == 65533);
+    static_assert(pcm_bytes(3) == 0 && pcm_bytes(7) == 4);
+    for (size_t requested : {8192u, 8193u, 65535u, 65536u, 131072u, 1048576u}) {
+      const size_t capacity = pcm_storage_bytes(requested) - 1;
+      assert(capacity <= requested && requested - capacity < 4);
+      // Fill to the limit, repeatedly read chunks and discard the excess on overrun.
+      size_t queued = capacity - 4;
+      for (size_t input : {512u, 4096u, 1024u, 2048u, 4096u}) {
+        const size_t accepted = std::min(pcm_bytes(input), capacity - queued);
+        assert(accepted % 4 == 0);
+        queued += accepted;
+        assert(queued % 4 == 0);
+        queued -= std::min(queued, size_t{2048});
+      }
+    }
+  }
   {  // Nothing asked: normal, after a restart and after a power-on.
     ModeNote n{0, 0};
     assert(take(n, false) == Mode::NORMAL && take(n, true) == Mode::NORMAL);
