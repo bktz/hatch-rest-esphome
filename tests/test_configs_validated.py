@@ -268,6 +268,29 @@ def test_the_page_is_told_the_track_of_music_from_another_app(which, request):
     assert all(e["internal"] is True for e in kinds.values())
 
 
+@pytest.mark.parametrize("which", ["example", "release", "bluetooth", "gift"])
+def test_sendspin_startup_profile(which, request):
+    """The early player configuration supplies startup lead and preserves the source formats."""
+    config = request.getfixturevalue(which)
+    source = entity(config, "media_source", id="sendspin_source")
+    assert source["buffer_size"] == 180000
+    # The advertised two thirds must hold the 500 ms live target at the highest wire rate.
+    stereo_bytes_per_second = source["sample_rate"] * 2 * 2
+    assert source["buffer_size"] * 2 // 3 >= stereo_bytes_per_second // 2
+    assert source["codecs"] == ["flac", "opus", "pcm"]
+    assert source["sample_rate"] == 48000
+    assert source["fixed_delay"] == "0us" and source["initial_static_delay"] == "0ms"
+    assert not source.get("task_stack_in_psram") and "decode_memory" not in source
+    (boot,) = [b for b in config["esphome"]["on_boot"] if "set_player_config(" in lambdas(b)]
+    assert boot["priority"] > 200  # before the hub starts after Wi-Fi
+    setup = lambdas(boot)
+    assert "Codec::FLAC, Codec::OPUS, Codec::PCM" in setup
+    assert "channels : {2, 1}" in setup and "channels, 48000, 16" in setup
+    assert f"audio_buffer_capacity = {source['buffer_size']};" in setup
+    assert "required_lead_time_ms = 900;" in setup
+    assert "id(sendspin_hub).set_player_config(player);" in setup
+
+
 def test_the_player_reports_where_it_is_and_can_be_moved(example):
     seek = action(example, "media_seek")
     assert "id(sd_cache_source).seek(" in lambdas(seek)

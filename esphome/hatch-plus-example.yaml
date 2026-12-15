@@ -4,6 +4,7 @@
 substitutions:
   name: hatch-plus-example
   friendly_name: Hatch Plus Example
+  hatch_sendspin_buffer_bytes: "180000"
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
@@ -29,6 +30,26 @@ esphome:
     - lambda: id(brightness_scale).publish_state("stock");
     - lambda: id(hatch_controller).set_volume_limit(id(player).volume_limit());
     - lambda: id(accelerometer).set_shake_enabled(id(shake_action).current_option().str() != "Off");
+  # Sendspin discards late frames to stay in sync. Ask the server to schedule
+  # the first sample of buffered tracks far enough ahead for the speaker to start.
+  # Live sources keep the usual 500 ms buffer. Local sounds bypass Sendspin.
+  #
+  # ESPHome exposes the buffer size but not required_lead_time_ms. Set the
+  # player profile before the hub's setup. This replaces the entire profile.
+  # Keep the codecs, rate, delays and memory options in sync with the source below.
+  - priority: 600
+    then:
+    - lambda: |-
+        sendspin::PlayerRoleConfig player;
+        using Codec = sendspin::SendspinCodecFormat;
+        for (auto codec : {Codec::FLAC, Codec::OPUS, Codec::PCM}) {
+          for (uint8_t channels : {2, 1}) {
+            player.audio_formats.push_back({codec, channels, 48000, 16});
+          }
+        }
+        player.audio_buffer_capacity = ${hatch_sendspin_buffer_bytes};
+        player.required_lead_time_ms = 900;
+        id(sendspin_hub).set_player_config(player);
 esp32:
   board: esp32dev
   flash_size: 16MB
@@ -695,6 +716,9 @@ media_source:
   id: http_source
 - platform: sendspin
   id: sendspin_source
+  # Limit the initial burst that competes with speaker startup and web requests.
+  # The library advertises 120 kB for audio, enough for 500 ms of stereo 48 kHz PCM.
+  buffer_size: ${hatch_sendspin_buffer_bytes}
 media_player:
 - platform: speaker_source
   id: player
