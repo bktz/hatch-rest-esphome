@@ -23,8 +23,12 @@ together. For the slider in the Spotify app to be that same volume, set "Spotify
 Spotify app volume" in the settings of Music Assistant's Spotify Connect.
 
 **Why does Spotify sound choppy after a wake-up sound or lullaby?**
-When Spotify takes over from a local sound, the Hatch can lose sync and skip parts of the song. In Music
-Assistant, open the Hatch's [Sendspin settings](your-hatch.md#music-assistant). If **Preferred audio format**
+When Spotify takes over from a local sound, the Hatch can lose sync and skip parts of the song.
+For a quick workaround, stop the local sound completely before starting Spotify. Pausing it can still
+leave the Hatch skipping during the switch.
+
+For a lasting workaround, open the Hatch's [Sendspin settings](your-hatch.md#music-assistant)
+in Music Assistant. If **Preferred audio format**
 is set to Opus, try **FLAC 48kHz/16bit mono**. Save, then stop and restart playback in Spotify.
 
 Mono FLAC uses more Wi-Fi bandwidth than mono Opus. You can leave Spotify's **Streaming quality** unchanged.
