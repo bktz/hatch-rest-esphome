@@ -246,6 +246,10 @@ void HatchBluetooth::loop() {
       esp_a2d_sink_connect(this->last_phone_);
     }
     const bool sending = this->sending_.load();
+#ifdef USE_WIFI_RUNTIME_ROAMING_SUPPRESSION
+    if (auto *station = wifi::global_wifi_component)
+      this->roaming_.update(*station, sending, now);
+#endif
     if (sending && !this->was_sending_) this->ask_title();
     this->was_sending_ = sending;
     this->quiet_since_ms_ = quiet_since(now, sending, this->quiet_since_ms_);

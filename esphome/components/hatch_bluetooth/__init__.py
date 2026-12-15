@@ -1,6 +1,6 @@
 """Bluetooth-speaker mode for the Hatch Rest+ (ESP32 only). See mode.h for how the mode is chosen and why."""
 import esphome.codegen as cg
-from esphome.components import esp32
+from esphome.components import esp32, wifi
 import esphome.config_validation as cv
 from esphome.const import CONF_ID, CONF_NAME
 
@@ -35,6 +35,7 @@ CONFIG_SCHEMA = cv.Schema({
 
 
 async def to_code(config):
+    wifi.enable_runtime_roaming_suppression()
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
     cg.add(var.set_name(config[CONF_NAME]))

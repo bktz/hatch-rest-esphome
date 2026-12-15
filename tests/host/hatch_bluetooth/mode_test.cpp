@@ -2,6 +2,7 @@
 // before a restart, and only for that one start.
 #include "mode.h"
 #include "pcm.h"
+#include "roaming.h"
 #include <algorithm>
 #include <cassert>
 #include <cstring>
@@ -9,6 +10,45 @@
 #include <string>
 using namespace esphome::hatch_bluetooth;
 int main() {
+  {  // Postpone only optional roaming checks. Leave an in-progress scan and other holders alone.
+    struct Station {
+      bool connected{false};
+      int holds{1};  // a different component already holds its own request
+      bool scanning{true};
+      bool is_connected() const { return connected; }
+      void request_roaming_suppression() { ++holds; }
+      void release_roaming_suppression() { --holds; }
+    } station;
+    PlaybackRoamingGuard guard;
+    guard.update(station, true, 0);
+    assert(!guard.held() && station.holds == 1);
+    station.connected = true;
+    guard.update(station, false, 1);
+    assert(station.holds == 1);
+    guard.update(station, true, 2);
+    assert(station.scanning && guard.held() && station.holds == 2);
+    station.scanning = false;
+    for (uint32_t t = 3; t <= 400000; ++t) guard.update(station, true, t);
+    assert(station.holds == 2);
+    guard.update(station, false, 401999);
+    assert(guard.held());
+    guard.update(station, true, 402000);
+    guard.update(station, false, 403000);
+    assert(station.holds == 2);
+    guard.update(station, false, 404000);
+    assert(!guard.held() && station.holds == 1);
+    guard.update(station, true, 405000);
+    station.connected = false;
+    guard.update(station, true, 405001);
+    guard.update(station, true, 405002);
+    assert(!guard.held() && station.holds == 1);
+    station.connected = true;
+    guard.update(station, true, 0xfffffff0u);
+    guard.update(station, false, 1983);
+    assert(guard.held() && station.holds == 2);
+    guard.update(station, false, 1984);
+    assert(!guard.held() && station.holds == 1);
+  }
   {  // FreeRTOS keeps one byte free. A full queue must still end on a stereo frame.
     static_assert(pcm_storage_bytes(65536) == 65537);
     static_assert(pcm_storage_bytes(65535) == 65533);

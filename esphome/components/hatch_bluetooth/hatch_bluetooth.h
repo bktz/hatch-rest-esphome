@@ -1,4 +1,5 @@
 #pragma once
+#include "roaming.h"
 #include "esphome/core/component.h"
 #include "esphome/core/preferences.h"
 #include "esphome/components/media_source/media_source.h"
@@ -72,6 +73,9 @@ class HatchBluetooth : public Component {
   bool show_titles_{false};
   bool was_connected_{false};
   bool was_sending_{false};
+#ifdef USE_WIFI_RUNTIME_ROAMING_SUPPRESSION
+  PlaybackRoamingGuard roaming_;
+#endif
   uint8_t reconnect_tries_{0};
   uint8_t last_phone_[6]{};
   ESPPreferenceObject last_phone_pref_;
