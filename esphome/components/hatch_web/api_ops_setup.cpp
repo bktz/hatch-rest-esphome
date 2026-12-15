@@ -227,6 +227,8 @@ Reply Api::op_update_install_(const Ask &ask) {
   // a page signed in with a page password (access.h: may_install_older).
   const bool older = doc["older"] | false;
   if (older && !access::may_install_older(ask.where)) return fail("Set a page password to install an older version", 403);
+  if (older && doc["version"].is<const char *>() && (!up.older || up.latest != doc["version"].as<const char *>()))
+    return fail("The offered version changed", 409);
   if (up.older && !older) return fail("That version is older than the one running", 409);
   return dev_.update_install(older && up.older) ? ok() : fail("There is no newer firmware to install", 409);
 }

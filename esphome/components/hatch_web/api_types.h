@@ -119,6 +119,7 @@ struct UpdateNow {
   bool trial{false};    // the firmware running now has not proven itself yet: nothing is installed over it
   bool unchecked{false};    // this build installs updates without checking who signed them
   bool older{false};        // what is offered is older than the firmware running: a way back, not an update
+  std::string trial_text;
   std::string refused;      // why the last install did not happen ("" when none was refused)
 };
 // Travel mode (travel.h), where the build and the board have it.

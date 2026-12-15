@@ -3,6 +3,7 @@
 //   svg(d, filled)   d: paths, with "|" between them; a part that starts with "c" is a circle ("ccx=12 cy=5 r=1.6").
 const svg = (d, f) => `<svg viewBox="0 0 24 24" aria-hidden="true"${f ? ' class="f"' : ""}>${d.split("|").map((p) => (p[0] === "c" ? `<circle ${p.slice(1).replace(/(\w+)=([\d.]+)/g, '$1="$2"')}/>` : `<path d="${p}"/>`)).join("")}</svg>`;
 const I = {
+  copy: svg("M8 8h12v13H8z|M4 16V3h11"),
   mic: svg("M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z|M5 11a7 7 0 0 0 14 0|M12 18v3"),
   back: svg("M15 5l-7 7 7 7"), plus: svg("M12 5v14M5 12h14"), dots: svg("ccx=12 cy=5 r=1.6|ccx=12 cy=12 r=1.6|ccx=12 cy=19 r=1.6", 1),
   play: svg("M8 5v14l11-7z", 1), pause: svg("M6 5h4v14H6zm8 0h4v14h-4z", 1), note: svg("M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z", 1),

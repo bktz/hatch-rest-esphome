@@ -37,6 +37,17 @@ int main() {
       const std::string what = path.substr(7), query = in["query"] | "";
       const bool on = internal::query_value(query, "on") != "0";
       if (what == "ha") dev.ha = on;
+      else if (what == "match") {
+        dev.trip.supported = true;
+        dev.card["/Recordings"].push_back({"Hello.wav", "hatch-library:///Recordings/Hello.wav", false, 1024});
+        dev.up.supported = dev.up.has_address = dev.up.older = dev.up.trial = true;
+        dev.up.current = "2026.12.2";
+        dev.up.latest = "2026.12.1";
+        dev.up.state = 2;
+        dev.up.automatic = 1;
+        dev.up.early = 0;
+        dev.up.trial_text = "on trial (start 1 of 5)";
+      }
       else if (what == "time") dev.time_valid = on;
       // Home Assistant reports its timezone: /__sim/hazone?zone=berlin (sydney, newfoundland, kathmandu, central).
       else if (what == "hazone") dev.report(FakeDevice::named_zone(internal::query_value(query, "zone")));

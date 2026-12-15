@@ -85,6 +85,7 @@ if (mode === 'sim') {
   sim = spawn('python3', [ROOT + '/tests/hatch_web_sim.py', String(port)], { stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise((res, rej) => { sim.stdout.on('data', (d) => { if (String(d).includes('http://')) res(); }); sim.on('exit', () => rej(new Error('the simulator did not start'))); setTimeout(() => rej(new Error('the simulator did not start in time')), 240000); });
   base = `http://127.0.0.1:${port}`; WAIT = 450;
+  await fetch(base + '/__sim/match');
   const doOp = (body) => fetch(base + '/api/do', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
   // A Hatch in use: where it is, two things on its ring, a schedule, the light on and a sound playing.
   const timing = { end: 0, seconds: 0, tap: 0, fade_seconds: 1 };
@@ -104,15 +105,23 @@ if (mode === 'sim') {
   const ctx = await b.newContext(VIEW);
   await ctx.route('**/*', (r) => {
     const u = new URL(r.request().url());
+    if (process.env.MATCH_ART && u.pathname.includes('/art/')) {
+      const file = path.basename(decodeURIComponent(u.pathname));
+      const image = path.join(process.env.MATCH_ART, file);
+      if (file.endsWith('.jpg') && fs.existsSync(image)) return r.fulfill({ contentType: 'image/jpeg', path: image });
+    }
+    if (u.pathname.endsWith('/catalog.json') && fs.existsSync(CAT)) return r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: fs.readFileSync(CAT, 'utf8') });
     if (u.origin !== base) return r.abort();   // nothing outside this machine (the page's catalogue and pictures too)
     if (u.pathname === '/__card/') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;background:#000"></body>' });
     if (u.pathname === '/local/hatch/hatch-app.js') return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(CARD, 'utf8') });
     if (u.pathname === '/local/apps/app-kit.js') return fs.existsSync(KIT) ? r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(KIT, 'utf8') }) : r.fulfill({ status: 404, body: '' });
-    if (u.pathname === '/local/hatch/catalog.json') return fs.existsSync(CAT) ? r.fulfill({ contentType: 'application/json', body: fs.readFileSync(CAT, 'utf8') }) : r.fulfill({ status: 404, body: '' });
+
     if (u.pathname.startsWith('/local/')) return r.fulfill({ status: 404, body: '' });
     return r.continue();
   });
   pp = await ctx.newPage(); cp = await ctx.newPage();
+  // Both browser clocks follow the Friday evening on FakeDevice.
+  for (const browser of [pp, cp]) await browser.clock.setFixedTime(new Date('2026-12-11T19:05:00-06:00'));
   await pp.goto(base + '/', { waitUntil: 'networkidle' }); await sleep(1500);
   await cp.goto(base + '/__card/');
   await cp.addScriptTag({ url: '/local/hatch/hatch-app.js', type: 'module' });
@@ -162,7 +171,8 @@ const sides = [page, card];
 const press = async (side, a, v) => {
   const l = side.p.locator(`${side.scope}[${side.attr}="${a}"]${v == null ? '' : `[data-v="${v}"]`}`).first();
   if (!(await l.count()) || !(await l.isVisible().catch(() => false))) return false;
-  await l.click({ timeout: 4000 }).catch(() => {}); return true;
+  await l.click({ timeout: 4000 });
+  return true;
 };
 const both = async (a, v) => { const r = await Promise.all(sides.map((s) => press(s, a, v))); await sleep(WAIT); return r; };
 const values = (side, a) => side.p.locator(`${side.scope}${side.sel.body} [${side.attr}="${a}"]`).evaluateAll((els) => els.map((e) => e.getAttribute('data-v')).filter(Boolean));
@@ -183,6 +193,7 @@ const results = [];
 async function screen(name, reached = [true, true]) {
   if (only.length && !only.includes(name)) return;
   const file = name.replace(/[^a-z0-9]+/gi, '-'), r = { name, reached, content: [], layout: [], excused: [] };
+  if (!reached.some(Boolean)) r.content.push({ side: 'both', line: 'SCREEN: neither side reached this screen' });
   if (reached[0] !== reached[1]) r.content.push({ side: reached[0] ? 'page' : 'card', line: `SCREEN: only the ${reached[0] ? 'page' : 'card'} has this screen` });
   const snaps = [null, null];
   for (const [k, s] of sides.entries()) if (reached[k]) { snaps[k] = await s.snap().catch((e) => ({ error: String(e).slice(0, 200) })); await s.p.screenshot({ path: `${OUT}/${file}-${s.name}.png` }); }
@@ -202,18 +213,48 @@ async function screen(name, reached = [true, true]) {
 /* ---------- the walk ---------- */
 try {
   await both('tab', 'play');
-  for (const [v, n] of [['sound', 'Sound'], ['light', 'Light'], ['ring', 'Touch ring']]) { const r = await both('lib', v); await screen(`Play / ${n}`, r); }
-  { const r = await both('addring'); await screen('Touch ring / Add (editor)', r); await both('e-cancel'); await sleep(WAIT); }
+  for (const [v, n] of [['sound', 'Sound'], ['light', 'Light'], ['ring', 'Touch ring']]) {
+    const r = await both('lib', v);
+    await screen(`Play / ${n}`, r);
+    if (mode === 'sim' && v === 'sound') {
+      for (const [kind, name] of [['1', 'Sleep'], ['3', 'Music'], ['5', 'Wake-ups']]) {
+        await screen(`Play / Sound / ${name}`, await both('kind', kind));
+      }
+      await screen('Play / Sound / My recordings', await both('kind', '6'));
+      await screen('Play / Sound / Recording menu', await both('menu'));
+      await both('kind', '0');
+    }
+  }
+  if (mode === 'sim') {
+    await screen('Touch ring / Menu', await both('menu'));
+    await both('menu');
+  }
+  await screen('Touch ring / Add (editor)', await both('addring'));
+  if (mode === 'sim') {
+    await screen('Touch ring / Choose a sound', await both('e-pick'));
+    await both('pickback');
+  }
+  await both('e-cancel'); await sleep(WAIT);
   { const r = await both('timerui'); await screen('Timer (top row)', r); await both('timerui'); }
   { const r = await both('tab', 'sched'); await screen('Schedule', r); }
+  if (mode === 'sim') {
+    await screen('Schedule / Menu', await both('menu'));
+    await screen('Schedule / Duplicate (editor)', await both('dupsched'));
+    await both('e-cancel');
+  }
   { const r = await both('addsched'); await screen('Schedule / Add (editor)', r); await both('e-cancel'); await sleep(WAIT); }
   { const r = await both('tab', 'more'); await screen('Settings', r); }
   const groups = [[], []]; for (const [k, s] of sides.entries()) groups[k] = await values(s, 'set');
   for (const g of [...new Set([...groups[0], ...groups[1]])]) {
     await both('tab', 'more'); const r = await both('set', g); await screen(`Settings / ${g}`, r);
+    if (g === 'sound' && mode === 'sim') {
+      const opened = await both('archui');
+      if (opened.some(Boolean)) await screen('Settings / sound / archive', opened);
+    }
     const subs = [[], []]; for (const [k, s] of sides.entries()) if (r[k]) subs[k] = (await values(s, 'set')).filter((x) => x !== g && !groups[k].includes(x));
     for (const sub of [...new Set([...subs[0], ...subs[1]])]) {
       await both('tab', 'more'); const r1 = await both('set', g), r2 = await both('set', sub); await screen(`Settings / ${g} / ${sub}`, [r1[0] && r2[0], r1[1] && r2[1]]);
+      if (mode === 'sim' && sub === 'clockrule') await screen('Settings / clock / window', await both('b-mode', '1'));
     }
   }
   await both('tab', 'play'); await both('lib', 'sound');

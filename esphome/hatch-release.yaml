@@ -295,6 +295,7 @@ interval:
       if (id(hatch_web_page).page_answered()) id(firmware_fallback).note_page_answered();
       // Nothing is installed from the page over a firmware that has not proven itself yet.
       id(hatch_web_page).set_update_on_trial(!id(firmware_fallback).proven());
+      id(hatch_web_page).set_trial_text(id(firmware_fallback).text());
       // Whether updates are signature-checked, and why the last one was refused: for the page and "Recent".
       id(hatch_web_page).set_update_check(id(firmware_update).checked(), id(firmware_update).refused());
       // What is offered is older than what runs: the page offers it as a way back, under a button of its own.

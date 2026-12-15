@@ -150,6 +150,7 @@ UpdateNow HatchWeb::update_now() {
   if (this->update_address_ != nullptr) { now.has_address = true; now.address = this->update_address_->state; }
 #endif
   now.trial = this->update_on_trial_;
+  now.trial_text = this->update_trial_text_;
   now.unchecked = this->update_unchecked_;
   now.older = this->update_older_ && now.state == 2;
   now.refused = this->update_refused_;

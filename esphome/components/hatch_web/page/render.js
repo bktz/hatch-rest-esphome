@@ -64,16 +64,16 @@ function render() {
     return;
   }
   if (!S.s || !S.items) { put(".scroll", `<div class="empty">${S.offline ? "Can't reach the Hatch." : "Loading…"}</div>`); return; }
-  const s = S.s, e = S.edit, c = S.controls, set = !S.edit && !S.pick && !S.controls && S.tab === "more" && (SETS[S.set] || SUBS[S.set]) && (S.set !== "updates" || s.update) ? S.set : "", title = c ? "Clock" : set ? SETS[set] || SUBS[set][0] : S.pick ? "Choose a sound" : e ? (e.kind === "ring" ? (e.i == null ? "New touch ring item" : "Edit touch ring item") : e.i == null ? "New schedule" : "Edit schedule") : s.label || s.name;
-  const sub = e || S.pick || c, lit = s.light.on, active = lit || s.sound.state !== "idle", w = S.offline ? null : powerOf(s);
-  put(".top", sub ? `<button class="nav" data-a="${c ? "controls-cancel" : S.pick ? "pickback" : "e-cancel"}" aria-label="Back">${I.back}</button><h1>${esc(title)}</h1>`
+  const s = S.s, e = S.edit, set = !S.edit && !S.pick && S.tab === "more" && (SETS[S.set] || SUBS[S.set]) && (S.set !== "updates" || s.update) ? S.set : "", title = set ? SETS[set] || SUBS[set][0] : S.pick ? "Choose a sound" : e ? (e.kind === "ring" ? (e.i == null ? "New touch ring item" : "Edit touch ring item") : e.i == null ? "New schedule" : "Edit schedule") : s.label || s.name;
+  const sub = e || S.pick, lit = s.light.on, active = lit || s.sound.state !== "idle", w = S.offline ? null : powerOf(s);
+  put(".top", sub ? `<button class="nav" data-a="${S.pick ? "pickback" : "e-cancel"}" aria-label="Back">${I.back}</button><h1>${esc(title)}</h1>`
     : `${set ? `<button class="nav" data-a="set" data-v="${SUBS[set] ? SUBS[set][1] : ""}" aria-label="Back">${I.back}</button>` : `<button class="lampb" data-a="nowgo" aria-label="Light and sound">${lit ? `<span class="lamp lit" style="${lampCss(s.light)}"></span>` : `<span class="mark">${I.moon}</span>`}</button>`}
       <button class="tt now" data-a="nowgo"><h1>${esc(title)}</h1><small class="st">${esc(nowText())}</small></button>
       ${w ? `<span class="pwr${w.low ? " low" : ""}${w.chg ? " chg" : ""}" title="${w.text}" role="img" aria-label="${w.text}">${w.icon}</span>` : ""}${S.offline ? '<span class="dot bad" title="Not reachable"></span>' : ""}
       ${active && !S.offline ? `<button class="iconbtn ${S.timer || s.off_in ? "on" : ""}" data-a="timerui" aria-label="Turn off after a while" aria-expanded="${S.timer}">${I.timer}</button><button class="iconbtn pow" data-a="off" aria-label="Turn off" title="Turn off">${I.power}</button>` : ""}`);
-  const view = c ? "controls" : S.pick ? "pick" : e ? "edit" : S.tab + (set ? "-" + set : "");
-  put(".scroll", (e || S.pick || c ? "" : notes() + (S.tab === "play" && playSide() === "sound" ? "" : volRow())) + (c ? controlsEditor() : S.pick ? picker() : e ? editor() : ({ sched, more }[S.tab] || play)()), view);
-  put("#foot", c ? `<footer><button class="ghost" data-a="controls-cancel">Cancel</button><button class="primary" data-a="controls-save">Save</button></footer>` : S.pick ? `<footer><button class="ghost" data-a="pickback">${I.back}Back</button></footer>` : e ? `<footer><button class="ghost" data-a="e-cancel">Cancel</button><button class="primary" data-a="e-save">Save</button></footer>`
+  const view = S.pick ? "pick" : e ? "edit" : S.tab + (set ? "-" + set : "");
+  put(".scroll", (e || S.pick ? "" : notes() + (S.tab === "play" && playSide() === "sound" ? "" : volRow())) + (S.pick ? picker() : e ? editor() : ({ sched, more }[S.tab] || play)()), view);
+  put("#foot", S.pick ? `<footer><button class="ghost" data-a="pickback">${I.back}Back</button></footer>` : e ? `<footer><button class="ghost" data-a="e-cancel">Cancel</button><button class="primary" data-a="e-save">Save</button></footer>`
     : `<div class="tabs">${[["play", "Play", I.music], ["sched", "Schedule", I.cal], ["more", "Settings", I.cog]].map(([v, l, i]) => `<button class="${S.tab === v ? "on" : ""}" data-a="tab" data-v="${v}" aria-pressed="${S.tab === v}">${i}${l}</button>`).join("")}</div>`);
   put("#over", (S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : "") + (S.ask ? `<div class="sheet"><div><h2>${esc(S.ask.title)}</h2>${S.ask.text ? `<p>${esc(S.ask.text)}</p>` : ""}${S.ask.input == null ? "" : `<input class="search" type="text" data-k="ask" maxlength="48" value="${esc(S.ask.input)}" aria-label="${esc(S.ask.title)}">`}
     <button class="primary ${S.ask.danger ? "danger" : ""}" data-a="ask-yes">${esc(S.ask.ok)}</button><button class="ghost" data-a="ask-no">Cancel</button></div></div>` : ""));

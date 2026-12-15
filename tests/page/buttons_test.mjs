@@ -21,8 +21,8 @@ const hatch = () => ({ time: { valid: true, h: 12, m: 0, dow: 2 }, lock: false, 
 const text = (html) => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 // ---- the four screens and where "back" goes ----
-assert.deepEqual(Object.keys(BUTTONS.TITLES), ['lock', 'program', 'lockrule', 'night']);
-assert.deepEqual(Object.values(BUTTONS.TITLES).map((t) => t[1]), ['', 'lock', 'lock', 'lock']);
+assert.deepEqual(Object.keys(BUTTONS.TITLES), ['clockrule', 'lock', 'program', 'lockrule', 'night']);
+assert.deepEqual(Object.values(BUTTONS.TITLES).map((t) => t[1]), ['clock', '', 'lock', 'lock', 'lock']);
 {
   const m = hatch(), w = {}, x = place();
   for (const which of Object.keys(BUTTONS.TITLES)) {

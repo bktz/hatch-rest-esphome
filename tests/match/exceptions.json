@@ -74,18 +74,6 @@
   {
     "screen": "^Settings$",
     "side": "page",
-    "line": "button \"Clock ",
-    "why": "The page's Clock line ends with the timezone, which only the Hatch's page sets."
-  },
-  {
-    "screen": "^Settings$",
-    "side": "card",
-    "line": "button \"Clock ",
-    "why": "See above."
-  },
-  {
-    "screen": "^Settings$",
-    "side": "page",
     "line": "text \"Start over\"|text \"Forget everything and set up again\"|button \"Start over\"",
     "why": "Starting over needs the Hatch's own page."
   },

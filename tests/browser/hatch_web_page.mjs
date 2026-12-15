@@ -120,11 +120,11 @@ await section('first look: an empty Hatch that does not know where it is', async
   await tap('.top [data-a="set"]'); await tap('[data-a="set"][data-v="clock"]');
   await tap('[data-a="clock24"]');
   ok((await state()).local_controls.clock_24h === true && await p.locator('[data-a="clock24"]').getAttribute('aria-checked') === 'true', '24-hour time is a switch in Settings');
-  await tap('[data-a="controls"][data-v="clock"]');
-  ok((await txt('.top h1')).trim() === 'Clock' && await p.locator('select[data-k="clock-mode"]').count() === 1 && await p.locator('select[data-k="child_lock-mode"]').count() === 0, 'the clock\'s rule opens by itself');
-  await p.locator('select[data-k="clock-mode"]').selectOption('3'); await tap('[data-a="controls-save"]');
+  await tap('[data-a="set"][data-v="clockrule"]');
+  ok((await txt('.top h1')).trim() === 'When it shows' && await p.locator('[data-a="b-mode"]').count() === 4 && await p.locator('select[data-k="child_lock-mode"]').count() === 0, 'the clock\'s rule opens by itself');
+  await tap('[data-a="b-mode"][data-v="3"]'); await tap('[data-a="b-rule-save"]');
   s = await state(); ok(s.local_controls.clock.mode === 3 && s.local_controls.clock_24h === true && s.local_controls.child_lock.mode === 0 && /While light and sound are off/.test(await txt('section')) && (await txt('.top h1')).trim() === 'Clock', 'and saving it keeps the other settings', JSON.stringify(s.local_controls));
-  await tap('[data-a="controls"][data-v="clock"]'); await p.locator('select[data-k="clock-mode"]').selectOption('0'); await tap('[data-a="controls-save"]');
+  await tap('[data-a="set"][data-v="clockrule"]'); await tap('[data-a="b-mode"][data-v="0"]'); await tap('[data-a="b-rule-save"]');
   await tap('.top [data-a="set"]'); await tap('[data-a="set"][data-v="lock"]');
   await tap('[data-a="set"][data-v="lockrule"]');
   ok((await txt('.top h1')).trim() === 'Lock automatically' && await p.locator('[data-a="b-mode"]').count() === 3 && await p.locator('select[data-k="clock-mode"]').count() === 0 && await p.locator('[data-a="b-mode"][data-v="0"].on').count() === 1, 'and Child Lock\'s rule on a screen of its own: Never, At set times, While light or sound is on');

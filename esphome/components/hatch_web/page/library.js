@@ -1,4 +1,12 @@
 /* ---------- the card's sound list ---------- */
+const starsKey = () => `hatch-stars:${S.s.name}`;
+function soundStars() {
+  if (!S.stars) {
+    const stored = store.get(starsKey());
+    S.stars = new Set(Array.isArray(stored) ? stored : []);
+  }
+  return S.stars;
+}
 const filesKey = () => `hatch-files:${S.s ? S.s.name : ""}`;
 async function readFiles(force) {
   if (S.reading) return;
@@ -10,7 +18,7 @@ async function readFiles(force) {
       for (let offset = 0, guard = 0; guard < 60; guard++) {
         const p = await get(`/api/library?dir=${encodeURIComponent(dir)}&offset=${offset}`).catch(() => null);
         if (!p) break;
-        for (const e of p.entries) if (!e.d && !SKIP.test(e.n)) files.push([e.u, kind]);
+        for (const e of p.entries) if (!e.d && e.s !== 0 && !LIB_SKIP.test(e.n)) files.push([e.u, kind]);
         if (!p.more || p.next <= offset) break;
         offset = p.next;
       }
@@ -25,7 +33,7 @@ async function readRecs() {
   for (let offset = 0, guard = 0; guard < 20; guard++) {
     const p = await get(`/api/library?dir=${encodeURIComponent(REC_DIR)}&offset=${offset}`).catch(() => null);
     if (!p) return;
-    for (const e of p.entries) if (!e.d) recs.push(e.u);
+    for (const e of p.entries) if (!e.d && e.s !== 0 && !LIB_SKIP.test(e.n)) recs.push(e.u);
     if (!p.more || p.next <= offset) break;
     offset = p.next;
   }
@@ -145,15 +153,22 @@ async function upload(file, name = file.name, convert = false) {
   x.onerror = x.onabort = x.ontimeout = () => done("Can't reach the Hatch");
   x.send(body);
 }
+let archived = [];
 let entriesFor = null, recsFor = null, entriesCache = [];
 function entries() {
   if (entriesFor === S.files && recsFor === S.recs && entriesCache.length) return entriesCache;
   const basics = D.basics.map(([, p]) => entryOf(LIB + p)), seen = new Set(basics.map((b) => b.uri));
   const rest = D.classics.map(([, p]) => entryOf(LIB + p));
-  for (const [uri, kind] of S.files || []) if (!seen.has(uri) && !CLASSIC.has(uri) && !HIDE.has(uri)) { seen.add(uri); rest.push(entryOf(uri, kind)); }
+  for (const [uri, kind] of S.files || []) if (!seen.has(uri) && !CLASSIC.has(uri)) { seen.add(uri); rest.push(entryOf(uri, kind)); }
   for (const uri of S.recs || []) if (!seen.has(uri)) { seen.add(uri); rest.push(entryOf(uri)); }
+  for (const [file] of CAT ? CAT.streams : []) rest.push(entryOf(STREAM_BASE + file));
   rest.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-  entriesFor = S.files; recsFor = S.recs; entriesCache = basics.concat(rest);
+  entriesFor = S.files; recsFor = S.recs; const all = basics.concat(rest);
+  const stock = { Ocean: D.classics[0][1], Rain: D.classics[1][1], Birds: D.classics[2][1], "Pink Noise": D.basics[0][1] };
+  const keyOf = (id) => id.startsWith("stock:") ? LIB + stock[id.slice(6)] : id.startsWith("/") ? LIB + id : STREAM_BASE + id;
+  const { gone, rows } = soundArchive(new Map(all.map((x) => [x.uri, x])), keyOf);
+  archived = rows;
+  entriesCache = all.filter((x) => !gone.has(x.uri));
   return entriesCache;
 }
 /* ---------- the favorites the Hatch app left on the card, offered for the touch ring ---------- */

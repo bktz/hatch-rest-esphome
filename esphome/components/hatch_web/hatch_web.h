@@ -165,6 +165,7 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
 #endif
   // The running firmware has not proven itself yet (told by the config, from hatch_fallback): nothing is installed
   // over it from the page.
+  void set_trial_text(const std::string &text) { update_trial_text_ = text; }
   void set_update_on_trial(bool v) { update_on_trial_ = v; }
   // Whether updates are checked against the publisher's signature, and why the last one was not installed ("" if it
   // was, or none was asked for): told by the config from the update entity.
@@ -380,6 +381,7 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   bool update_on_trial_{false};
   bool update_unchecked_{false};
   bool update_older_{false};
+  std::string update_trial_text_;
   std::string update_refused_;
   // The bottom button's window for requests over the Hatch's own network (main loop only).
   access::Window window_;

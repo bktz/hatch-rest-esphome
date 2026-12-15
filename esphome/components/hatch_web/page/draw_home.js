@@ -87,7 +87,7 @@ function sched() {
       <button class="main" data-a="editsched" data-i="${x.i}" data-v="s${x.i}">${art(x)}<span class="txt"><b>${esc(x.name || "Schedule")}</b><small>${x.enabled ? (x.minutes ? fmtMin(x.minutes) : "Stays on") + (x.once ? " · only once" : "") + (x.skip ? " · skips the next" + (x.skip > 1 ? ` ${x.skip}` : "") : "") : "Turned off"}</small></span></button>
       <button class="iconbtn" data-a="menu" data-v="s${x.i}" aria-label="More for ${esc(x.name || "schedule")}" aria-expanded="${S.menu === `s${x.i}`}">${I.dots}</button>
       ${S.menu === `s${x.i}` ? `<div class="menu"><button data-a="playsched" data-i="${x.i}">${I.play}Play now</button>
-        <button data-a="editsched" data-i="${x.i}">${I.pencil}Edit</button>${x.enabled && !x.once ? `<button data-a="schedskip" data-i="${x.i}" data-v="${x.skip ? 0 : 1}">${I.cal}${x.skip ? "Don't skip" : "Skip next time"}</button>` : ""}<button data-a="schedon" data-i="${x.i}" data-v="${x.enabled ? 0 : 1}">${I.power}${x.enabled ? "Turn off" : "Turn on"}</button>
+        <button data-a="editsched" data-i="${x.i}">${I.pencil}Edit</button><button data-a="dupsched" data-i="${x.i}">${I.copy}Duplicate</button>${x.enabled && !x.once ? `<button data-a="schedskip" data-i="${x.i}" data-v="${x.skip ? 0 : 1}">${I.cal}${x.skip ? "Don't skip" : "Skip next time"}</button>` : ""}<button data-a="schedon" data-i="${x.i}" data-v="${x.enabled ? 0 : 1}">${I.power}${x.enabled ? "Turn off" : "Turn on"}</button>
         <button class="danger" data-a="delsched" data-i="${x.i}">${I.trash}Delete</button></div>` : ""}</div>`).join("")
       : `<div class="empty">${I.cal}<p>Nothing scheduled for ${DAY_NAMES[S.day]}.</p></div>`}
     `;

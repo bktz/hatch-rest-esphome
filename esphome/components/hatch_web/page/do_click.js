@@ -31,7 +31,12 @@ async function click(ev) {
   else if (a === "lib") S.lib = v;
   else if (a === "day") S.day = Number(v);
   else if (a === "menu") S.menu = S.menu === v ? null : v;
-  else if (a === "kind") { S.kind = Number(v); S.q = ""; }
+  else if (a === "kind") { S.kind = v === "star" ? v : Number(v); S.q = ""; }
+  else if (a === "star") {
+    const stars = soundStars();
+    if (!stars.delete(v)) stars.add(v);
+    store.set(starsKey(), [...stars]);
+  }
   else if (a === "timerui") S.timer = !S.timer;
   else if (a === "timer") { S.timer = false; if (await act("timer", { minutes: Number(v) })) say(Number(v) ? `Turning off in ${Number(v)} min` : "Timer cancelled"); }
   else if (a === "off") act("off", {}, false, both(lightGuess({ on: false }), soundGuess(""), pathGuess("step", -1)));
@@ -77,10 +82,6 @@ async function click(ev) {
   else if (a === "clockauto") { const follow = v == null ? !S.s.clock.follow : v === "1"; if (follow !== !!S.s.clock.follow) act("clock", follow ? { follow: true } : { b: S.s.clock.b }, false, pathGuess("clock.follow", follow)); }
   else if (a === "alarms") act("alarms", { on: !S.s.local_controls.alarms_enabled }, false, pathGuess("local_controls.alarms_enabled", !S.s.local_controls.alarms_enabled));
   else if (a === "spoken") act("spoken", { on: !S.s.spoken }, false, pathGuess("spoken", !S.s.spoken));
-  else if (a === "controls") {
-    const { clock_24h, clock, child_lock } = S.s.local_controls;
-    S.controls = { clock_24h, clock: { ...clock }, child_lock: { ...child_lock } };
-  }
   else if (a === "clock24") {
     const { clock_24h, clock, child_lock } = S.s.local_controls;
     act("local_controls", { clock_24h: !clock_24h, clock, child_lock }, false, pathGuess("local_controls.clock_24h", !clock_24h));
@@ -91,11 +92,6 @@ async function click(ev) {
   else if (a === "stock-go") { S.tab = "more"; S.set = "sound"; stockLoad(); return; }
   else if (/^b-/.test(a)) { const r = BUTTONS.press(a, v, el.dataset.f, S.s, S.bw, buttonsPlace()); if (r) await buttonsDo(r); }
   else if (a === "set") { S.set = v; BUTTONS.fresh(S.bw); if (v === "recent" && !S.recent) loadRecent(); }
-  else if (a === "controls-cancel") S.controls = null;
-  else if (a === "controls-save") {
-    if (await act("local_controls", S.controls)) { S.controls = null; say("Saved"); }
-  }
-  else if (a === "rule-day") S.controls[el.dataset.rule].days ^= 1 << Number(v);
   else if (a === "address") { if (await act("address", {})) say("Look at the Hatch's clock"); }
   else if (a === "zonehere") { const z = browserZone(); if (z && await act("zone", zoneBody(z))) say("Timezone set"); }
   else if (a === "timehere") {
@@ -106,7 +102,13 @@ async function click(ev) {
   else if (a === "fw-early") act("update_early", { on: !S.s.update.early }, false, pathGuess("update.early", !S.s.update.early));
   else if (a === "fw-check") { if (await act("update_check", {}, true)) { say("Checking…"); setTimeout(poll, 4000); setTimeout(poll, 9000); } }
   else if (a === "fw-install") { if (await ask({ title: `Update to ${S.s.update.latest}?`, text: "The Hatch restarts when it is done.", ok: "Update" })) { if (await act("update_install", {})) say("Updating"); } }
-  else if (a === "fw-older") { if (await ask({ title: "Install this older version?", text: S.s.update.latest, ok: "Install" })) { if (await act("update_install", { older: true })) say("Installing"); } }
+  else if (a === "archui") S.showArch = !S.showArch;
+  else if (a === "fw-older") {
+    const version = S.s.update.latest;
+    if (await ask({ title: "Install this older version?", text: version, ok: "Install" })) {
+      if (await act("update_install", { older: true, version })) say("Installing");
+    }
+  }
   else if (a === "travel" && !S.s.travel.on) { if (await ask({ title: "Turn on travel mode?", text: "The Hatch leaves the Wi-Fi. Hold its bottom button for 3 seconds to bring it back.", ok: "Turn on" })) { if (await act("travel", { on: true })) say("Travel mode on"); } }
   else if (a === "travel" || a === "travel-off") { if (await act("travel", { on: false })) say("Travel mode off"); }
   else if (a === "startover") { if (await ask({ title: "Start over?", text: "The Hatch forgets its Wi-Fi, name, touch ring and schedules.", ok: "Start over", danger: true })) { if (await act("start_over", {})) say("Starting over"); } }
@@ -133,6 +135,11 @@ async function click(ev) {
   else if (a === "ringtosched") { if (!it.sched_room) say("There is no room for another schedule"); else { openEdit("sched", null, { ...it.ring[i], h: 19, m: 0, days: 127 }); S.tab = "sched"; } }
   else if (a === "addsched") { if (!it.sched_room) say("There is no room for another schedule"); else openEdit("sched", null); }
   else if (a === "editsched") openEdit("sched", i, it.scheds.find((x) => x.i === i));
+  else if (a === "dupsched") {
+    const source = it.scheds.find((x) => x.i === i);
+    if (!it.sched_room) say("No room for another one");
+    else if (source) openEdit("sched", null, { ...source, name: `${source.name} copy`, enabled: true });
+  }
   else if (a === "schedon") act("sched_on", { i, on: v === "1", rev }, false, listGuess((l) => { l.scheds.find((x) => x.i === i).enabled = v === "1"; }));
   else if (a === "schedskip") act("sched_skip", { i, times: Number(v), rev }, false, listGuess((l) => { l.scheds.find((x) => x.i === i).skip = Number(v); })).then((ok) => ok && say(v === "1" ? "It will skip its next run" : "It runs as usual"));
   else if (a === "recent") loadRecent();

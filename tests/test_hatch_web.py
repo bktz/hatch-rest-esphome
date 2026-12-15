@@ -74,6 +74,7 @@ def test_the_page_is_one_file_that_asks_nothing_of_the_internet():
     assert set(re.findall(r"""(?:fetch|get)\(\s*[`"'](/[a-z_/]*)""", html)) <= {"/api/do", "/api/state", "/api/about", "/api/items", "/api/library", "/api/recent", "/api/stock"}
     # (An SVG's namespace, http://www.w3.org/2000/svg, is a name, not an address: nothing is fetched from it.)
     assert {u for u in re.findall(r"https?://[^\s\"'`)<>]*", html) if not u.startswith("http://www.w3.org/2000/svg")} <= {
+        "https://images.hatchbaby.com/content/windDowns/",  # URI sent to the player for a streamed sound
         "https://cdn.jsdelivr.net/gh/redi2001/hatch-rest-card@main/", "http://${esc(S.setupName", "http://${s.wifi.ip}/",
         "http://${S.setupName}.local/"}   # (the same address of the Hatch itself, as text for the clipboard)
     assert html.count('const CDN = "https://cdn.jsdelivr.net/gh/redi2001/hatch-rest-card@main/"') == 1
@@ -243,10 +244,9 @@ def test_the_firmware_upload_address_stays_shut():
     Wi-Fi: it stays reachable only while the Wi-Fi set-up page is up, as it was before this component."""
     init = (ROOT / "esphome/components/hatch_web/__init__.py").read_text()
     assert 'cg.add_define("USE_WEBSERVER_OTA_DISABLED")' in init
-    handler = sorted((ROOT / ".venv-esphome").glob("lib/python*/site-packages/esphome/components/web_server/ota/ota_web_server.cpp"))
-    if not handler:
-        pytest.skip("ESPHome is not installed here")
-    src = handler[0].read_text()
+    esphome = pytest.importorskip("esphome")
+    handler = Path(esphome.__file__).parent / "components/web_server/ota/ota_web_server.cpp"
+    src = handler.read_text()
     # The meaning this relies on, in the ESPHome version the firmware is built with.
     gate = src[src.index("#if defined(USE_WEBSERVER_OTA_DISABLED) && defined(USE_CAPTIVE_PORTAL)"):src.index("#elif defined(USE_WEBSERVER_OTA_DISABLED)")]
     assert "global_captive_portal->is_active()" in gate and "is_ota_request &&" in gate

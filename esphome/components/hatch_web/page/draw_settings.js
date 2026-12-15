@@ -35,26 +35,27 @@ async function buttonsDo(r) {
 function more() {
   const s = S.s, t = s.time, z = zoneName(t), mine = browserZone(), c = s.local_controls, u = s.update;
   const pw = powerOf(s), power = pw ? pw.text : "Plugged in";
-  const RULE = { clock: ["Always", "In a time window", "While light or sound is on", "While light and sound are off"] };
   if (S.set === "clock") return `<section><div class="line"><span class="two">Show the time</span>${toggle("showclock", s.clock.show, "Show the clock")}</div>
       ${s.clock.show || s.clock.text === undefined ? "" : `<label class="field">Text instead of the time<input type="text" maxlength="128" data-k="clocktext" value="${esc(s.clock.text)}" placeholder="e.g. SLEEP"></label>`}
       <div class="line"><span class="two">24-hour</span>${toggle("clock24", c.clock_24h, "24-hour time")}</div>
       ${s.clock.on === undefined ? "" : `<div class="line"><span class="two">Display on</span>${toggle("clockon", s.clock.on, "Display on")}</div>`}
       <div class="line"><input id="msg" type="text" maxlength="64" data-k="msg" value="${esc(S.msg || "")}" placeholder="Scroll a message once" aria-label="Message to scroll once"><button class="small" data-a="sendtext">Send</button></div>
-      <div class="line"><span class="two">When it shows<small>${RULE.clock[c.clock.mode] || ""}</small></span><button class="small" data-a="controls" data-v="clock">Change</button></div>
+      <div class="line"><span class="two">When it shows<small>${BUTTONS.CLOCK[c.clock.mode] || ""}</small></span><button class="small" data-a="set" data-v="clockrule">Change</button></div>
       <label class="field">Timezone<select data-k="zone"><option value="">${esc(z)}</option>${t.zone_from === "page" ? `<option value="@auto">Automatic${t.ha ? ` (Home Assistant: ${esc(zoneNamed(t.ha))})` : s.ha ? " (Home Assistant)" : ""}</option>` : ""}${ZONES.filter((x) => x[0] !== z).map((x, i) => `<option value="${esc(x[0])}">${esc(x[0])}</option>`).join("")}</select></label>
       <p class="hint flat" id="zone-from">${ZONE_FROM[t.zone_from] || ""}${t.zone_from === "page" && t.ha ? ` · Home Assistant: ${esc(zoneNamed(t.ha))}` : ""}</p>
       ${mine && mine[0] !== z ? `<button class="ghost wide" data-a="zonehere">Use this phone's: ${esc(mine[0])}</button>` : ""}
       <p class="hint flat">${s.time.valid ? `The Hatch's clock says ${c.clock_24h ? minuteText(s.time.h * 60 + s.time.m) : fmtTime(s.time.h, s.time.m)}, ${DAY_NAMES[(s.time.dow + 6) % 7]}.` : "The Hatch doesn't know the time yet."}</p>
       ${s.time.valid ? "" : '<button class="ghost wide" data-a="timehere">Set time from this phone</button>'}</section>`;
   if (BUTTONS.TITLES[S.set]) return BUTTONS.draw(S.set, s, S.bw, buttonsPlace());
+  if (S.set === "sound") entries();
   if (S.set === "sound") return `<section><div class="lbl">Loudest volume</div><div class="row">${I.vol}<input type="range" min="10" max="100" step="5" value="${held("loudest", s.loudest)}" style="--p:${held("loudest", s.loudest)}%" data-k="loudest" aria-label="Loudest volume"><span class="val">${held("loudest", s.loudest)}%</span></div>
       <div class="line"><span class="two">Wake-up alarms<small>${c.alarms_enabled ? "On" : "Paused"}</small></span>${toggle("alarms", c.alarms_enabled, "Wake-up alarms")}</div>
       ${s.spoken !== undefined ? `<div class="line"><span class="two">Spoken messages<small>${s.spoken ? "On" : "Off"}</small></span>${toggle("spoken", s.spoken, "Spoken messages")}</div>` : ""}
-      <div class="line"><span class="two">Sounds on the card<small>${S.files ? `${S.files.length} read` : "Not read yet"}</small></span><button class="small" data-a="readfiles" data-v="1">${S.reading ? "Reading…" : "Refresh"}</button></div>
+      <div class="line"><span class="two">Sounds on the card<small>${S.files ? `${S.files.length + (S.recs || []).length} read` : "Not read yet"}</small></span><button class="small" data-a="readfiles" data-v="1">${S.reading ? "Reading…" : "Refresh"}</button></div>
       ${stockLines()}
-      <div class="line"><span class="two">Loop sounds</span>${toggle("loopsounds", s.sound.loop, "Loop sounds")}</div></section>`;
-  if (S.set === "updates" && u) return `<section><div class="line"><span class="two">Firmware<small>${esc(s.update.current)}${s.update.state === 2 ? ` · ${esc(s.update.latest)} is ${s.update.older ? "older" : "ready"}` : s.update.state === 1 ? " · up to date" : s.update.state === 3 ? " · installing" : s.update.state === 4 ? " · couldn't check" : ""}${s.update.refused ? `<br>${esc(s.update.refused)}` : ""}${s.update.unchecked ? "<br>Updates are not signature-checked" : ""}</small></span>${s.update.state === 3 ? `<span class="val">${s.update.progress != null ? s.update.progress + "%" : "…"}</span>` : s.update.state === 2 ? (s.update.older ? '<button class="small" data-a="fw-older">Install this older version</button>' : '<button class="small on" data-a="fw-install">Update</button>') : '<button class="small" data-a="fw-check">Check</button>'}</div>${s.update.auto != null ? `<div class="line"><span class="two">Update automatically<small>2 AM</small></span>${toggle("fw-auto", s.update.auto, "Update automatically")}</div>` : ""}${s.update.early != null ? `<div class="line"><span class="two">New versions early</span>${toggle("fw-early", s.update.early, "New versions early")}</div>` : ""}${s.update.address != null ? `<label class="field">Update address<input type="url" maxlength="200" data-k="fw-address" value="${esc(s.update.address)}" placeholder="Built in" autocomplete="off" autocapitalize="off" spellcheck="false"></label>` : ""}</section>`;
+      <div class="line"><span class="two">Loop sounds</span>${toggle("loopsounds", s.sound.loop, "Loop sounds")}</div>
+      ${archiveLine(archived, S.showArch, "data-a", esc)}</section>`;
+  if (S.set === "updates" && u) return `<section><div class="line"><span class="two">Firmware<small>${esc(s.update.current)}${s.update.state === 2 ? ` · ${esc(s.update.latest)} is ${s.update.older ? "older" : "ready"}` : s.update.state === 1 ? " · up to date" : s.update.state === 3 ? " · installing" : s.update.state === 4 ? " · couldn't check" : ""}${u.trial_text ? `<br>${esc(u.trial_text)}` : u.trial ? "<br>on trial" : ""}${s.update.refused ? `<br>${esc(s.update.refused)}` : ""}${s.update.unchecked ? "<br>Updates are not signature-checked" : ""}</small></span>${s.update.state === 3 ? `<span class="val">${s.update.progress != null ? s.update.progress + "%" : "…"}</span>` : s.update.state === 2 ? (s.update.older ? '<button class="small" data-a="fw-older">Install this older version</button>' : '<button class="small on" data-a="fw-install">Update</button>') : '<button class="small" data-a="fw-check">Check</button>'}</div>${s.update.auto != null ? `<div class="line"><span class="two">Update automatically<small>2 AM</small></span>${toggle("fw-auto", s.update.auto, "Update automatically")}</div>` : ""}${s.update.early != null ? `<div class="line"><span class="two">New versions early</span>${toggle("fw-early", s.update.early, "New versions early")}</div>` : ""}${s.update.address != null ? `<label class="field">Update address<input type="url" maxlength="200" data-k="fw-address" value="${esc(s.update.address)}" placeholder="Built in" autocomplete="off" autocapitalize="off" spellcheck="false"></label>` : ""}</section>`;
   if (S.set === "wifi") return `<section><dl class="kv"><dt>Network</dt><dd>${esc(s.wifi.ssid)} (${s.wifi.rssi} dBm)</dd><dt>Address</dt><dd>${esc(s.wifi.ip)}</dd><dt>Home Assistant</dt><dd>${s.ha ? "Connected" : "Not connected"}</dd></dl>
       ${s.travel ? `<div class="line"><span class="two">Travel mode<small>Wi-Fi off</small></span>${toggle("travel", s.travel.on, "Travel mode")}</div>` : ""}
       <div class="line"><span class="two">Address on the Hatch's clock</span><button class="small" data-a="address">Show</button></div>
@@ -67,29 +68,19 @@ function more() {
       ${s.travel ? `<div class="line"><span class="two">Travel mode</span>${toggle("travel", s.travel.on, "Travel mode")}</div>` : ""}</section>`;
   if (S.set === "recent") return `<section>${recentList()}<button class="ghost wide" data-a="recent">${S.recent ? "Refresh" : "Show what happened lately"}</button></section>`;
   const h = s.health || {}, bad = ["card", "amp", "stuck", "reconnecting"].filter((k) => h[k]).length;
-  const now = { clock: [s.clock.show ? (c.clock_24h ? "24-hour" : "12-hour") : "Off", z].join(" · "), lock: BUTTONS.summary(s),
+  const now = { clock: [c.clock_24h ? "24-hour" : "12-hour", (s.clock.on ?? s.clock.show) ? "On" : "Off"].join(" · "), lock: BUTTONS.summary(s),
     sound: `Loudest ${s.loudest}%${c.alarms_enabled ? "" : " · alarms paused"}`,
     updates: u ? `${u.current}${u.state === 2 ? ` · ${u.latest} is ${u.older ? "older" : "ready"}` : u.state === 1 ? " · up to date" : u.state === 3 ? " · installing" : u.state === 4 ? " · couldn't check" : ""}` : "",
-    wifi: s.travel && s.travel.on ? "Travel mode" : s.wifi.ssid, about: bad ? `${bad} ${bad === 1 ? "problem" : "problems"}` : power, recent: "" };
-  const ICON = { clock: I.clock, lock: I.lock, sound: I.vol, updates: I.get, wifi: I.wifi, about: I.info, recent: I.list };
+    about: bad ? `${bad} ${bad === 1 ? "problem" : "problems"}` : power, recent: "" };
+  const ICON = { clock: I.clock, lock: I.lock, sound: I.vol, updates: I.get, about: I.info, recent: I.list };
   return `<div class="title"><h2>Settings</h2></div>
     ${s.setup ? `<section><label class="field">Home Wi-Fi name<input type="text" id="setup-ssid" maxlength="32" autocomplete="off"></label>
       <label class="field">Home Wi-Fi password<input type="password" id="setup-password" maxlength="63" autocomplete="new-password"></label>
       <button class="primary" data-a="wifi-setup">Join home Wi-Fi</button></section>` : ""}
     <section class="navs"><label class="navrow name"><span class="ni">${I.pencil}</span><span>Name</span><input class="bare" type="text" ${labelMax()} data-k="label" value="${esc(s.label)}" placeholder="${esc(s.name)}" aria-label="This Hatch's name"></label>
-      ${Object.keys(SETS).filter((k) => k !== "updates" || u).map((k) => `<button class="navrow${k === "about" && bad ? " bad" : ""}" data-a="set" data-v="${k}"><span class="ni">${ICON[k]}</span><span class="two">${SETS[k]}${now[k] ? `<small>${esc(now[k])}</small>` : ""}</span>${I.go}</button>`).join("")}</section>
+      ${Object.keys(SETS).filter((k) => k !== "wifi" && (k !== "updates" || u)).map((k) => `<button class="navrow${k === "about" && bad ? " bad" : ""}" data-a="set" data-v="${k}"><span class="ni">${ICON[k]}</span><span class="two">${SETS[k]}${now[k] ? `<small>${esc(now[k])}</small>` : ""}</span>${I.go}</button>`).join("")}</section>
     <section><div class="line"><span class="two">Restart the Hatch</span><button class="small" data-a="restart">Restart</button></div>
-      ${s.browser_password && !s.first_login && !s.ha ? '<div class="line"><span class="two">Start over<small>Forget everything and set up again</small></span><button class="small" data-a="startover">Start over</button></div>' : ""}</section>`;
+      ${s.browser_password && !s.first_login && !s.ha ? '<div class="line"><span class="two">Start over<small>Forget everything and set up again</small></span><button class="small" data-a="startover">Start over</button></div>' : ""}</section>
+    <section class="navs"><button class="navrow" data-a="set" data-v="wifi"><span class="ni">${I.wifi}</span><span class="two">Wi-Fi<small>${esc(s.travel && s.travel.on ? "Travel mode" : s.wifi.ssid)}</small></span>${I.go}</button></section>`;
 }
 const minuteText = (minute) => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
-function controlsEditor() {
-  const c = S.controls;
-  const rule = (key, title, modes) => {
-    const r = c[key];
-    return `<section><label class="field">${title}<select data-k="${key}-mode">${modes.map((label, i) => `<option value="${i}" ${i === r.mode ? "selected" : ""}>${label}</option>`).join("")}</select></label>
-      ${r.mode === 1 ? `<div class="field">Days the window starts<div class="days">${DAYS.map((label, d) => `<button class="day ${r.days & (1 << d) ? "sel" : ""}" data-a="rule-day" data-rule="${key}" data-v="${d}" aria-label="${DAY_NAMES[d]}" aria-pressed="${!!(r.days & (1 << d))}">${label}</button>`).join("")}</div></div>
-      <label class="field">From<input type="time" data-k="${key}-start" value="${minuteText(r.start)}"></label>
-      <label class="field">Until<input type="time" data-k="${key}-end" value="${minuteText(r.end)}"></label>` : ""}</section>`;
-  };
-  return rule("clock", "When the clock shows", ["Always show when enabled", "During a scheduled window", "While light or sound is active", "While light and sound are off"]);
-}

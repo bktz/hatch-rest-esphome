@@ -1,15 +1,27 @@
 {
  "Play / Sound": {
-  "content": [
-   "card body: button \"Meditation\"",
-   "card body: button \"Read the sound list\"",
-   "card body: button \"Stories\"",
-   "card body: text \"This Hatch has hundreds more sounds on its card. Reading the list takes a few seconds and only needs doing once.\"",
-   "page body: button \"My recordings\"",
-   "page body: button \"Sleep\"",
-   "page body: button \"Wake-ups\""
-  ],
-  "layout": 15
+  "content": [],
+  "layout": 0
+ },
+ "Play / Sound / Sleep": {
+  "content": [],
+  "layout": 0
+ },
+ "Play / Sound / Music": {
+  "content": [],
+  "layout": 0
+ },
+ "Play / Sound / Wake-ups": {
+  "content": [],
+  "layout": 0
+ },
+ "Play / Sound / My recordings": {
+  "content": [],
+  "layout": 0
+ },
+ "Play / Sound / Recording menu": {
+  "content": [],
+  "layout": 0
  },
  "Play / Light": {
   "content": [],
@@ -19,7 +31,15 @@
   "content": [],
   "layout": 0
  },
+ "Touch ring / Menu": {
+  "content": [],
+  "layout": 0
+ },
  "Touch ring / Add (editor)": {
+  "content": [],
+  "layout": 0
+ },
+ "Touch ring / Choose a sound": {
   "content": [],
   "layout": 0
  },
@@ -28,27 +48,35 @@
   "layout": 0
  },
  "Schedule": {
-  "content": [
-   "card body: button \"Start “Bedtime” (#:#) now\""
-  ],
-  "layout": 11
+  "content": [],
+  "layout": 0
+ },
+ "Schedule / Menu": {
+  "content": [],
+  "layout": 0
+ },
+ "Schedule / Duplicate (editor)": {
+  "content": [],
+  "layout": 0
  },
  "Schedule / Add (editor)": {
   "content": [],
   "layout": 0
  },
  "Settings": {
-  "content": [
-   "card body: button \"Updates · up to date\""
-  ],
+  "content": [],
   "layout": 0
  },
  "Settings / clock": {
-  "content": [
-   "page body: button \"Change\"",
-   "page body: text \"Always\"",
-   "page body: text \"When it shows\""
-  ],
+  "content": [],
+  "layout": 0
+ },
+ "Settings / clock / clockrule": {
+  "content": [],
+  "layout": 0
+ },
+ "Settings / clock / window": {
+  "content": [],
   "layout": 0
  },
  "Settings / lock": {
@@ -65,37 +93,30 @@
  },
  "Settings / lock / night": {
   "content": [],
-  "layout": 3
+  "layout": 0
  },
  "Settings / sound": {
-  "content": [
-   "card body: button \"Show\"",
-   "card body: text \"# near-duplicates kept out of the lists\"",
-   "card body: text \"Archive\"",
-   "card body: text \"Not read yet\"",
-   "page body: text \"# read\""
-  ],
-  "layout": 1
+  "content": [],
+  "layout": 0
  },
- "Settings / wifi": {
+ "Settings / sound / archive": {
+  "content": [],
+  "layout": 0
+ },
+ "Settings / updates": {
   "content": [],
   "layout": 0
  },
  "Settings / about": {
-  "content": [
-   "card body: switch \"Travel mode\"",
-   "card body: text \"Travel mode\""
-  ],
+  "content": [],
   "layout": 0
  },
  "Settings / recent": {
   "content": [],
   "layout": 0
  },
- "Settings / updates": {
-  "content": [
-   "card SCREEN: only the card has this screen"
-  ],
+ "Settings / wifi": {
+  "content": [],
   "layout": 0
  }
 }

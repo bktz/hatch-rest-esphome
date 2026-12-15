@@ -1020,6 +1020,8 @@ int main() {
   {  // Nothing is installed over a firmware that is still on trial.
     Rig r;
     r.dev.up.supported = true; r.dev.up.state = 2; r.dev.up.trial = true;
+    r.dev.up.trial_text = "on trial (start 2 of 5)";
+    assert(r.get("/api/state")["update"]["trial_text"] == "on trial (start 2 of 5)");
     assert(r.get("/api/state")["update"]["trial"] == true);
     assert(r.refused(R"({"op":"update_install"})", 409) && std::string(r.doc["error"] | "") == "This version is still being checked" && r.dev.up.state == 2);
     r.dev.up.trial = false;
@@ -1044,6 +1046,8 @@ int main() {
     assert(r.refused(R"({"op":"update_install","older":true})", 403) && r.dev.up.state == 2);
     const auto signed_in = [&](const char *body) { return r.api.handle(Request{true, "/api/do", "", body, false, UploadStep::NONE, 0, false, false, true}); };
     assert(signed_in(R"({"op":"update_install"})").status == 409 && r.dev.up.state == 2);
+    r.dev.up.latest = "1.2.3";
+    assert(signed_in(R"({"op":"update_install","older":true,"version":"1.2.2"})").status == 409);
     assert(signed_in(R"({"op":"update_install","older":"yes"})").status == 409 && r.dev.up.state == 2);
     assert(signed_in(R"({"op":"update_install","older":true})").status == 200 && r.dev.up.state == 3 && r.dev.installed_older);
     // Home Assistant's own connection.

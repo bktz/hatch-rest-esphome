@@ -28,6 +28,7 @@ STYLE = ["page.css", "buttons.css"]   # both shared with the Home Assistant card
 SCRIPT = [
     "helpers.js",        # the catalogue's data, colours, how times and lengths are written
     "icons.js",          # the pictures: SHARED word for word with the Home Assistant card (nothing of the page in it)
+    "archive.js",        # shared archive rules and disclosure
     "sounds.js",         # names for what is on the card
     "state.js",          # what the page knows, and its requests to the Hatch (get, act, poll)
     "wav.js",            # a WAV file from decoded sound: names, sizes, mixing, the bytes (nothing of the page in it)

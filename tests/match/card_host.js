@@ -21,7 +21,7 @@ window.matchHost = async function (FIX, STOCK) {
       'sensor.media_position': [playing && sn.pos != null ? String(sn.pos) : 'unknown'], 'sensor.media_duration': [String(playing ? sn.dur || 0 : 0)],
       'select.stock_sound': [playing && STOCK[sn.uri] ? STOCK[sn.uri] : 'None'],
       'sensor.current_favorite': [String(s.fav)], 'sensor.routine_step': [String(s.step)], 'sensor.alarm_snooze': [String(s.snooze_minutes || 0)], 'sensor.alarm_snoozed_for': [String(s.snoozed_minutes || 0)],
-      'light.clock_display': [on(k.show), { brightness: Math.round(k.b * 2.55) }], 'switch.show_clock': [on(k.show)], 'switch.clock_follows_light': [on(k.follow)],
+      'light.clock_display': [on(k.on ?? k.show), { brightness: Math.round(k.b * 2.55) }], 'switch.show_clock': [on(k.show)], 'switch.clock_follows_light': [on(k.follow)],
       'binary_sensor.clock_held': [on(k.held)], 'text.display_text': [k.text || 'unknown'], 'switch.24_hour_clock': [on(c.clock_24h)],
       'switch.toddler_lock': [on(c.manual_lock)], 'binary_sensor.buttons_locked': [on(s.lock)], 'switch.spoken_messages': [on(s.spoken)],
       'number.loudest_volume': [String(s.loudest)], 'sensor.night_light_button_light': [s.night ? `${s.night.rgbw.join(',')},${s.night.b}` : 'unknown'],
@@ -30,7 +30,8 @@ window.matchHost = async function (FIX, STOCK) {
       'sensor.restart_reason': [(s.health || {}).restart || ''], 'sensor.start_count': [String((s.health || {}).starts || 0)],
       'binary_sensor.card_problem': [on((s.health || {}).card)], 'binary_sensor.amplifier_problem': [on((s.health || {}).amp)], 'binary_sensor.sound_task_stuck': [on((s.health || {}).stuck)],
       'switch.automatic_updates': [on(u.auto)], 'switch.early_updates': [on(u.early)], 'text.update_address': [u.address || 'unknown'], 'switch.travel_mode': [on((s.travel || {}).on)],
-      'update.firmware': ['off', { installed_version: u.current, latest_version: u.latest, in_progress: false }],
+      'sensor.firmware_trial': [u.trial_text || 'proven'],
+      'update.firmware': [u.state === 2 && !u.older ? 'on' : 'off', { installed_version: u.current, latest_version: u.latest, in_progress: false }],
     };
   };
   const put = (s) => {
@@ -42,17 +43,37 @@ window.matchHost = async function (FIX, STOCK) {
       states[id] = was && was.state === next.state && JSON.stringify(was.attributes) === JSON.stringify(next.attributes) ? was : { ...next, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() };
       H.entities[id] = { entity_id: id, device_id: DEV };
     }
+    const libraryId = `script.${P}_library`;
+    states[libraryId] = H.states[libraryId] || { entity_id: libraryId, state: 'off', attributes: {} };
     const changed = Object.keys(states).some((id) => states[id] !== H.states[id]);
     H.states = states; H.devices = { [DEV]: { id: DEV, name: s.label || s.name, sw_version: s.fw } };
     return changed;
   };
-  const esphome = {}; for (const a of FIX.actions) if (a !== 'library_page' && a !== 'library_read') esphome[`${P}_${a}`] = {};
+  const libraryPage = async (directory, offset) => {
+    const page = await get('/api/library?dir=' + encodeURIComponent(directory) + '&offset=' + offset);
+    return { entries: (page.entries || []).map(e => ({ name: e.n, size_bytes: e.s, is_directory: !!e.d })),
+      has_more: page.more, next_offset: page.next, error: page.error };
+  };
+  const files = [];
+  for (const [index, dir] of ['/Sleep_Sounds', '/RestMini_Sounds', '/Restore_Sounds', '/Downloaded', '/Recordings'].entries()) {
+    let offset = 0;
+    for (;;) {
+      const page = await libraryPage(dir, offset);
+      for (const e of page.entries) if (!e.is_directory && e.size_bytes) files.push([index, e.name]);
+      if (!page.has_more || !(page.next_offset > offset)) break;
+      offset = page.next_offset;
+    }
+  }
+  const esphome = {}; for (const a of FIX.actions) esphome[`${P}_${a}`] = {};
   H.hass = () => ({ states: H.states, entities: H.entities, devices: H.devices, services: { esphome, script: {}, light: {}, automation: {} }, user: { is_admin: true }, config: { time_zone: 'America/Chicago' }, language: 'en', locale: {},
     callService: async (d, s, data) => { H.calls.push(`${d}.${s} ${JSON.stringify(data || {}).slice(0, 80)}`); return {}; },
-    callApi: async (m, path) => { if (String(m).toUpperCase() === 'GET') throw { status_code: 404 }; H.calls.push(`${m} ${path}`); return {}; },
+    callApi: async (m, path) => {
+      if (m === 'GET' && path === `config/script/config/${P}_library`) return { variables: { hatch_library: { scanned: new Date().toISOString(), files } } };
+      if (String(m).toUpperCase() === 'GET') throw { status_code: 404 }; H.calls.push(`${m} ${path}`); return {}; },
     callWS: async (m) => {
       if (!m || m.type !== 'call_service' || m.domain !== 'esphome') return [];
       const d = m.service_data || {};
+      if (/_library_page$/.test(m.service)) return { response: await libraryPage(d.directory, d.offset || 0) };
       if (/_hatch_items$/.test(m.service)) return { response: await post(`/__ha/hatch_items?offset=${d.offset || 0}`, '') };
       if (/_hatch_request$/.test(m.service)) {
         let op = ''; try { op = JSON.parse(d.body).op; } catch (e) { /* not JSON */ }

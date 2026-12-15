@@ -202,6 +202,7 @@ Reply Api::state_(const access::Where &where) {
     if (up.early >= 0) u["early"] = up.early == 1;
     if (up.has_address) u["address"] = up.address;
     if (up.trial) u["trial"] = true;
+    if (!up.trial_text.empty() && up.trial_text != "proven") u["trial_text"] = up.trial_text;
     if (up.unchecked) u["unchecked"] = true;
     if (up.older) u["older"] = true;
     if (!up.refused.empty()) u["refused"] = up.refused;

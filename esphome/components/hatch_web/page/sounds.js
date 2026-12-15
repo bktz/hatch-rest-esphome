@@ -7,16 +7,18 @@ const prettyName = (file) => {
   return rise ? `${s} (time to rise)` : s;
 };
 const guessKind = (file) => (/TTR|Morning|Wake|Rise|Alarm/i.test(file) ? 5 : /Noise|Rain|Creek|Ocean|Wind|Water|Fan|Storm|Stream|Wave/i.test(file) ? 1 : /Stor(y|ies)|Tale/i.test(file) ? 2 : /Meditat|Breath|Calm|Relax/i.test(file) ? 4 : 3);
-const SKIP = /^(noSound\.wav|153_testcomplete16\.wav|Yin_for_Quiet_Mind_20200303\.mp3)$/i;
 const BASIC = new Map(D.basics.map(([n, p]) => [LIB + p, n])), CLASSIC = new Map(D.classics.map(([n, p]) => [LIB + p, n]));
-const HIDE = new Set(D.hide.map((p) => LIB + p));
 // What people put on the card themselves: its own group, after the catalogue's. A recording's title is its file name.
 const REC = D.kinds.length, KINDS = D.kinds.concat("My recordings"), REC_DIR = "/Recordings";
 const isRec = (uri) => uri.startsWith(LIB + REC_DIR + "/");
 // One entry of the sound lists, from a file's address.
 const entryOf = (uri, dirKind) => {
   if (isRec(uri)) return { uri, name: uri.split("/").pop().replace(/\.[a-z0-9]+$/i, ""), kind: REC, sec: 0, who: "", rec: true };
-  const file = decodeURIComponent(uri.split("/").pop() || ""), c = D.catalog[file] || (CAT && CAT.catalog[file]);
+  const file = decodeURIComponent(uri.split("/").pop() || ""), c = (CAT && CAT.catalog[file]) || D.catalog[file];
+  if (CAT && uri.startsWith(STREAM_BASE)) {
+    const track = CAT.streams.find(([name]) => name === file);
+    if (track) return { uri, stream: true, name: track[1], sec: track[2], kind: track[3], who: track[4] || "" };
+  }
   if (BASIC.has(uri)) return { uri, name: BASIC.get(uri), kind: 0, sec: 0, who: "" };
   if (CLASSIC.has(uri)) return { uri, name: CLASSIC.get(uri), kind: 1, sec: 0, who: "" };
   if (c) return { uri, name: c[0], sec: c[1], kind: c[2], who: c[3] || "" };
@@ -32,7 +34,7 @@ let CAT = null, artOk = false;
 const STOCK_FILES = new Set(D.basics.concat(D.classics).map(([, p]) => p.split("/").pop()));
 const takeCat = (j) => {
   if (!j || !j.catalog || typeof j.catalog !== "object") return false;
-  CAT = { catalog: j.catalog, noArt: new Set(Array.isArray(j.no_art) ? j.no_art : []) }; entriesCache = []; stems = null;
+  CAT = soundCatalog(j); entriesCache = []; stems = null;
   return true;
 };
 function loadCat() {
@@ -40,14 +42,14 @@ function loadCat() {
   if (kept && kept.v === 1) takeCat(kept);
   fetch(CDN + "catalog.json", { credentials: "omit" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
     if (!takeCat(j)) return;
-    artOk = true; store.set(CAT_KEY, { v: 1, at: Date.now(), catalog: j.catalog, no_art: j.no_art || [] }); render();
+    artOk = true; store.set(CAT_KEY, { v: 1, at: Date.now(), catalog: j.catalog, streams: CAT.streams, no_art: j.no_art || [] }); render();
   }).catch(() => {});
 }
 // The picture for a sound on the card, or "" (no catalogue reached, a recording, a file without one).
 const picOf = (uri) => {
   if (!artOk || !uri || isRec(uri)) return "";
   const file = decodeURIComponent(uri.split("/").pop() || "");
-  return (CAT.catalog[file] || STOCK_FILES.has(file)) && !CAT.noArt.has(file) ? `${CDN}art/${encodeURIComponent(file)}.jpg` : "";
+  return (CAT.catalog[file] || STOCK_FILES.has(file) || uri.startsWith(STREAM_BASE)) && !CAT.noArt.has(file) ? `${CDN}art/${encodeURIComponent(file)}.jpg` : "";
 };
 const picImg = (uri) => { const u = picOf(uri); return u ? `<img class="pic" src="${esc(u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('in')" onerror="this.hidden=true">` : ""; };
 // A file's title from its name without the ending, as the Hatch's Recent names what it played.

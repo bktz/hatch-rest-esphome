@@ -23,7 +23,8 @@
 //          when nothing is asked)
 const BUTTONS = (() => {
   // The screens: title, and the screen "back" goes to ("": the Settings list).
-  const TITLES = { lock: ["Buttons", ""], program: ["Program buttons", "lock"], lockrule: ["Lock automatically", "lock"], night: ["Night light button", "lock"] };
+  const CLOCK = ["Always", "In a time window", "While light or sound is on", "While light and sound are off"];
+  const TITLES = { clockrule: ["When it shows", "clock"], lock: ["Buttons", ""], program: ["Program buttons", "lock"], lockrule: ["Lock automatically", "lock"], night: ["Night light button", "lock"] };
   // The rows of Program buttons: what the Hatch calls the button (or the pair, without _up and _down), its name, its job.
   const ROWS = [["touch", "Top ring", "Next favorite · hold: all off"], ["volume", "Volume", "Up · down"], ["brightness", "Brightness", "Up · down"], ["night_light", "Night light", "Light on · off"]];
   const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], LETTER = ["S", "M", "T", "W", "T", "F", "S"];
@@ -34,7 +35,7 @@ const BUTTONS = (() => {
   const clock = (minute, h24) => (h24 ? hhmm(minute) : `${((Math.floor(minute / 60) + 11) % 12) + 1}:${String(minute % 60).padStart(2, "0")} ${minute < 720 ? "AM" : "PM"}`);
   // One row's buttons as the Hatch tells them (a pair has two).
   const of = (m, k) => [k, k + "_up", k + "_down"].map((n) => (m.buttons || {})[n]).filter(Boolean);
-  const ruleOf = (m, w) => w.rule || (w.rule = { ...m.local_controls.child_lock });
+  const ruleOf = (m, w) => w.rule || (w.rule = { ...m.local_controls[w.clock ? "clock" : "child_lock"] });
   const nightOf = (m, w) => w.night || m.night || { rgbw: [0, 0, 0, 255], b: 50 };
   const hasNight = (m) => !!m.night && (!m.buttons || !!m.buttons.night_light);
   const colorOf = (v) => String(v).replace(/[^\d,]/g, "").split(",").map(Number);
@@ -81,14 +82,14 @@ const BUTTONS = (() => {
       return `<section><div class="bt"><span></span><span class="h">Control<br>Hatch</span><span class="h">Sent to Home<br>Assistant</span>${ROWS.map(row).join("")}</div>
       <p class="inl">Home Assistant can use a single, double or triple tap, or a hold.<br>With Control Hatch off, that button doesn't change the Hatch.</p></section>`;
     }
-    if (which === "lockrule") {
-      // Three choices, the times and days under the one they belong to.
+    if (which === "lockrule" || which === "clockrule") {
+      w.clock = which === "clockrule";
       const r = ruleOf(m, w), opt = (mode, l) => `<button class="opt ${r.mode === mode ? "on" : ""}" ${a("b-mode", mode)} role="radio" aria-checked="${r.mode === mode}"><i class="rd"></i>${l}</button>`;
-      return `<section role="radiogroup" aria-label="${TITLES.lockrule[0]}">${opt(0, "Never")}${opt(1, "At set times")}
+      return `<section role="radiogroup" aria-label="${TITLES[which][0]}">${opt(0, w.clock ? CLOCK[0] : "Never")}${opt(1, w.clock ? CLOCK[1] : "At set times")}
       ${r.mode === 1 ? `<div class="times"><input type="time" data-k="b-start" value="${hhmm(r.start)}" aria-label="From"><span>to</span><input type="time" data-k="b-end" value="${hhmm(r.end)}" aria-label="Until"></div>
       <div class="days in">${LETTER.map((l, d) => `<button class="day ${r.days & (1 << d) ? "sel" : ""}" ${a("b-day", d)} aria-label="${DAY[d]}" aria-pressed="${!!(r.days & (1 << d))}">${l}</button>`).join("")}</div>` : ""}
-      ${opt(2, "While light or sound is on")}</section>
-      ${r.mode ? `<p class="hint">${r.mode === 1 ? "Unlocks by itself when the time is over." : "Unlocks by itself when light and sound are off."}</p>` : ""}
+      ${opt(2, CLOCK[2])}${w.clock ? opt(3, CLOCK[3]) : ""}</section>
+      ${!w.clock && r.mode ? `<p class="hint">${r.mode === 1 ? "Unlocks by itself when the time is over." : "Unlocks by itself when light and sound are off."}</p>` : ""}
       <button class="primary bgo" ${a("b-rule-save")}>Save</button>`;
     }
     if (which === "night") {
@@ -122,8 +123,10 @@ const BUTTONS = (() => {
     if (a === "b-rule-save") {
       const r = ruleOf(m, w), c = m.local_controls;
       if (r.mode === 1 && (!r.days || r.start === r.end)) return { say: !r.days ? "Choose at least one day" : "Choose two different times" };
-      return { ask: { op: "local_controls", clock_24h: c.clock_24h, clock: c.clock, child_lock: { ...r } }, guess: (s) => { s.local_controls.child_lock = { ...r }; }, seen: (s) => same(s.local_controls.child_lock, r),
-        done: () => { delete w.rule; }, go: "lock", say: "Saved" };
+      const key = w.clock ? "clock" : "child_lock", saved = { ...r };
+      return { ask: { op: "local_controls", clock_24h: c.clock_24h, clock: c.clock, child_lock: c.child_lock, [key]: saved },
+        guess: (s) => { s.local_controls[key] = saved; }, seen: (s) => same(s.local_controls[key], saved),
+        done: () => fresh(w), go: w.clock ? "clock" : "lock", say: "Saved" };
     }
     if (a === "b-night-color") { const c = colorOf(v); if (c.length === 4 && c.every(Number.isFinite)) w.night = { rgbw: c, b: nightOf(m, w).b }; return {}; }
     if (a === "b-night-save") {
@@ -147,6 +150,6 @@ const BUTTONS = (() => {
     else if (k === "b-level") w.night = { rgbw: nightOf(m, w).rgbw.slice(), b: Math.max(1, Math.min(100, Math.round(Number(value)) || 1)) };
     return true;
   }
-  const fresh = (w) => { delete w.rule; delete w.night; };
-  return { TITLES, ROWS, words, summary, draw, press, change, fresh };
+  const fresh = (w) => { delete w.rule; delete w.clock; delete w.night; };
+  return { CLOCK, TITLES, ROWS, words, summary, draw, press, change, fresh };
 })();

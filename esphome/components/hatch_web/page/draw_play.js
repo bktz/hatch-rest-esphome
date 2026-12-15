@@ -17,18 +17,18 @@ const clockLevel = (pre, own, level, note) => `<div class="lbl sub">Brightness${
 function soundList(mode, chosen) {
   const all = entries(), q = S.q.trim().toLowerCase(), playing = S.s.sound.state !== "idle" ? S.s.sound.uri : "";
   const kinds = KINDS.map((k, i) => [i, k]).filter(([i]) => i === REC || all.some((x) => x.kind === i)), mine = !q && S.kind === REC;
-  const list = q ? all.filter((x) => x.name.toLowerCase().includes(q) || x.who.toLowerCase().includes(q)) : all.filter((x) => x.kind === S.kind);
+  const stars = soundStars();
+  if (stars.size) kinds.unshift(["star", `${I_STAR}Starred`]);
+  else if (S.kind === "star") S.kind = 0;
+  const list = filterSounds(all, S.kind, q, stars);
   const mark = mode === "pick" ? chosen : playing;
   const add = !mine ? "" : S.up ? `<div class="uprow"><span>${esc(S.up.name)}</span>${S.up.converting ? `<span>Converting…</span>` : `<progress max="100" value="${S.up.pct}"></progress><span class="val">${S.up.pct}%</span>`}</div>`
     : S.rec ? `<div class="uprow"><span>Recording</span><span class="val">${recClock(S.rec.sec)}</span><button class="small on" data-a="recstop">Stop</button></div>`
     : `<button class="primary addrec" data-a="addrec">${I.plus}Add a recording</button>${canRecord() ? `<button class="ghost addrec" data-a="rec">${I.mic}Record</button>` : ""}`;
-  const recMenu = (x) => (mode === "play" && x.rec ? `<button class="iconbtn" data-a="menu" data-v="c${esc(x.uri)}" aria-label="More for ${esc(x.name)}" aria-expanded="${S.menu === `c${x.uri}`}">${I.dots}</button>
-      ${S.menu === `c${x.uri}` ? `<div class="menu"><button data-a="recname" data-v="${esc(x.uri)}">${I.pencil}Rename</button><button class="danger" data-a="recdel" data-v="${esc(x.uri)}">${I.trash}Delete</button></div>` : ""}` : "");
   const rows = !list.length ? (mine && (S.up || S.rec) ? "" : `<p class="hint">${q ? "Nothing matches that search." : "Nothing here yet."}</p>`)
     : mode === "play" && !q && S.kind === 0 ? `<div class="tiles">${list.map((x) => `<button class="stile ${mark === x.uri ? "sel" : ""}" data-a="sound" data-v="${esc(x.uri)}"><span class="sic">${I.music}${picImg(x.uri)}</span><span>${esc(x.name)}</span></button>`).join("")}</div>`
-    : `<p class="count">${list.length} ${list.length === 1 ? "sound" : "sounds"}</p>` + list.map((x) => `<div class="prow ${x.rec ? "rec" : ""} ${mark === x.uri ? "sel" : ""}"><button class="pmain" data-a="sound" data-v="${esc(x.uri)}"><span class="pth">${mode === "pick" ? I.note : I.play}${picImg(x.uri)}</span>
-      <span class="ptxt"><span class="pt">${esc(x.name)}</span>${[fmtLen(x.sec), x.who, q ? KINDS[x.kind] : ""].filter(Boolean).length ? `<span class="ps">${esc([fmtLen(x.sec), x.who, q ? KINDS[x.kind] : ""].filter(Boolean).join(" · "))}</span>` : ""}</span></button>
-      ${mode === "pick" ? `<button class="iconbtn" data-a="preview" data-v="${esc(x.uri)}" aria-label="Play ${esc(x.name)} on the Hatch">${I.play}</button>` : ""}${recMenu(x)}</div>`).join("");
+    : soundRows(list, { action: "data-a", choose: mode === "pick", query: q, kind: S.kind,
+      stars, mark, picture: (x) => picImg(x.uri), recordingMenu: mode === "play", menu: S.menu });
   return `<input class="search" type="text" data-k="q" value="${esc(S.q)}" placeholder="Search ${all.length} sounds" aria-label="Search sounds">
     <div class="kinds fit" style="--kf:${S.kf || 13.5}px">${kinds.map(([i, k]) => `<button class="chip ${!q && S.kind === i ? "sel" : ""}" data-a="kind" data-v="${i}" aria-pressed="${!q && S.kind === i}"${i === REC ? ` aria-label="${k}" title="${k}">${I.mic}` : `>${k}`}</button>`).join("")}</div>
     ${S.files ? "" : `<div class="warn"><span>${S.reading ? "Reading the sounds on the card…" : "This Hatch has hundreds more sounds on its card."}</span>${S.reading ? "" : `<button class="primary" data-a="readfiles">Read the sound list</button>`}</div>`}

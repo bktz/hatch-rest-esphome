@@ -38,20 +38,6 @@ function change(ev, moving) {
   else if (k === "l-depth") { hold("depth", n); act("light_depth", { v: n }); }
   else if (k === "loudest") { hold("loudest", n); act("loudest", { v: n }).then((ok) => ok && say("Saved")); }
   else if (/^b-/.test(k || "")) BUTTONS.change(k, el.value, S.s, S.bw, buttonsPlace());
-  else if (S.controls && k) {
-    const [key, field] = k.split("-");
-    if (k === "clock-format") S.controls.clock_24h = n === 1;
-    else if (S.controls[key] && field === "mode") {
-      const r = S.controls[key];
-      r.mode = n;
-      if (n === 1 && r.start === r.end) { r.start = 19 * 60; r.end = 7 * 60; }
-      el.blur();
-      render();
-    } else if (S.controls[key] && (field === "start" || field === "end") && el.value) {
-      const [h, m] = el.value.split(":").map(Number);
-      S.controls[key][field] = h * 60 + m;
-    }
-  }
   // Only a slider changes what is drawn around it. A text box, a time or a list shows its own new value, and drawing
   // here would take the page from under a tap that is just landing (leaving a text box fires this).
   if (!moving && el.type === "range") render();
