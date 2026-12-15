@@ -8,13 +8,7 @@ function health(s) {
     <dl class="kv">${h.restart ? `<dt>Last start</dt><dd>${esc(h.restart)}</dd>` : ""}${h.starts != null ? `<dt>Times started</dt><dd>${h.starts}</dd>` : ""}</dl>`;
 }
 async function loadRecent() { try { S.recent = await get("/api/recent"); } catch (e) { say("Can't reach the Hatch"); } render(); }
-function recentList() {
-  const r = S.recent; if (!r) return "";
-  if (!r.recent.length) return '<p class="hint flat">Nothing yet since the Hatch started.</p>';
-  const when = (x) => x.at ? new Date(x.at * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })
-    : `${Math.max(0, Math.round((r.up - x.up) / 60))} min ago`;
-  return `<ul class="recent">${r.recent.map((x) => `<li><b>${esc(x.what.replace(/^Played (.+)$/, (m, f) => `Played ${stemTitle(f)}`))}</b><small>${esc(x.who)} · ${esc(when(x))}</small></li>`).join("")}</ul>`;
-}
+
 // Settings: a short list, each line with what it is set to now; a tap opens that group on a screen of its own.
 const SETS = { clock: "Clock", lock: BUTTONS.TITLES.lock[0], sound: "Sound", updates: "Updates", wifi: "Wi-Fi", about: "About", recent: "Recent" };
 // A screen under one of the groups: its title and the group it goes back to. (All of them are the Buttons screens',
@@ -33,7 +27,7 @@ async function buttonsDo(r) {
   if (r.say) say(r.say);
 }
 function more() {
-  const s = S.s, t = s.time, z = zoneName(t), mine = browserZone(), c = s.local_controls, u = s.update;
+  const s = S.s, t = s.time, c = s.local_controls, u = s.update;
   const pw = powerOf(s), power = pw ? pw.text : "Plugged in";
   if (S.set === "clock") return `<section><div class="line"><span class="two">Show the time</span>${toggle("showclock", s.clock.show, "Show the clock")}</div>
       ${s.clock.show || s.clock.text === undefined ? "" : `<label class="field">Text instead of the time<input type="text" maxlength="128" data-k="clocktext" value="${esc(s.clock.text)}" placeholder="e.g. SLEEP"></label>`}
@@ -41,11 +35,7 @@ function more() {
       ${s.clock.on === undefined ? "" : `<div class="line"><span class="two">Display on</span>${toggle("clockon", s.clock.on, "Display on")}</div>`}
       <div class="line"><input id="msg" type="text" maxlength="64" data-k="msg" value="${esc(S.msg || "")}" placeholder="Scroll a message once" aria-label="Message to scroll once"><button class="small" data-a="sendtext">Send</button></div>
       <div class="line"><span class="two">When it shows<small>${BUTTONS.CLOCK[c.clock.mode] || ""}</small></span><button class="small" data-a="set" data-v="clockrule">Change</button></div>
-      <label class="field">Timezone<select data-k="zone"><option value="">${esc(z)}</option>${t.zone_from === "page" ? `<option value="@auto">Automatic${t.ha ? ` (Home Assistant: ${esc(zoneNamed(t.ha))})` : s.ha ? " (Home Assistant)" : ""}</option>` : ""}${ZONES.filter((x) => x[0] !== z).map((x, i) => `<option value="${esc(x[0])}">${esc(x[0])}</option>`).join("")}</select></label>
-      <p class="hint flat" id="zone-from">${ZONE_FROM[t.zone_from] || ""}${t.zone_from === "page" && t.ha ? ` · Home Assistant: ${esc(zoneNamed(t.ha))}` : ""}</p>
-      ${mine && mine[0] !== z ? `<button class="ghost wide" data-a="zonehere">Use this phone's: ${esc(mine[0])}</button>` : ""}
-      <p class="hint flat">${s.time.valid ? `The Hatch's clock says ${c.clock_24h ? minuteText(s.time.h * 60 + s.time.m) : fmtTime(s.time.h, s.time.m)}, ${DAY_NAMES[(s.time.dow + 6) % 7]}.` : "The Hatch doesn't know the time yet."}</p>
-      ${s.time.valid ? "" : '<button class="ghost wide" data-a="timehere">Set time from this phone</button>'}</section>`;
+      ${zoneFields(t, c.clock_24h, s.ha, "data-a")}</section>`;
   if (BUTTONS.TITLES[S.set]) return BUTTONS.draw(S.set, s, S.bw, buttonsPlace());
   if (S.set === "sound") entries();
   if (S.set === "sound") return `<section><div class="lbl">Loudest volume</div><div class="row">${I.vol}<input type="range" min="10" max="100" step="5" value="${held("loudest", s.loudest)}" style="--p:${held("loudest", s.loudest)}%" data-k="loudest" aria-label="Loudest volume"><span class="val">${held("loudest", s.loudest)}%</span></div>
@@ -63,10 +53,10 @@ function more() {
   if (S.set === "about") return `<section>${health(s)}<dl class="kv"><dt>Power</dt><dd>${power}</dd>${pw && pw.more ? `<dt>Charging</dt><dd>${pw.more}</dd>` : ""}
       <dt>Running for</dt><dd>${s.up >= 86400 ? `${Math.floor(s.up / 86400)} d ` : ""}${Math.floor((s.up % 86400) / 3600)} h ${Math.floor((s.up % 3600) / 60)} min</dd><dt>Firmware</dt><dd>${esc(s.fw)}</dd>
       ${s.power.fault === undefined ? "" : `<dt>Power fault</dt><dd>${s.power.fault ? "FAULT" : "None"}</dd>`}<dt>Wi-Fi signal</dt><dd>${Math.round(s.wifi.rssi) || "n/a"} dBm</dd>
-      ${/^\d+\.\d+\.\d+\.\d+$/.test(s.wifi.ip) ? `<dt>Address</dt><dd><a href="http://${s.wifi.ip}/" target="_blank" rel="noopener">${s.wifi.ip}</a></dd>` : ""}${s.free > 0 ? `<dt>Memory free</dt><dd>${Math.round(s.free / 1024)} kB</dd>` : ""}
-      ${S.about?.update_password_in_ha ? "<dt>Update password</dt><dd>Shown in Home Assistant</dd>" : ""}</dl>
-      ${s.travel ? `<div class="line"><span class="two">Travel mode</span>${toggle("travel", s.travel.on, "Travel mode")}</div>` : ""}</section>`;
-  if (S.set === "recent") return `<section>${recentList()}<button class="ghost wide" data-a="recent">${S.recent ? "Refresh" : "Show what happened lately"}</button></section>`;
+      ${/^\d+\.\d+\.\d+\.\d+$/.test(s.wifi.ip) ? `<dt>Address</dt><dd><a href="http://${s.wifi.ip}/" target="_blank" rel="noopener">${s.wifi.ip}</a></dd>` : ""}${s.free > 0 ? `<dt>Memory free</dt><dd>${Math.round(s.free / 1024)} kB</dd>` : ""}</dl>
+      ${s.travel ? `<div class="line"><span class="two">Travel mode</span>${toggle("travel", s.travel.on, "Travel mode")}</div>` : ""}
+      ${S.about?.update_password_in_ha ? '<dl class="kv"><dt>Update password</dt><dd>Shown in Home Assistant</dd></dl>' : ""}</section>`;
+  if (S.set === "recent") return recentSection(S.recent, stemTitle, "data-a");
   const h = s.health || {}, bad = ["card", "amp", "stuck", "reconnecting"].filter((k) => h[k]).length;
   const now = { clock: [c.clock_24h ? "24-hour" : "12-hour", (s.clock.on ?? s.clock.show) ? "On" : "Off"].join(" · "), lock: BUTTONS.summary(s),
     sound: `Loudest ${s.loudest}%${c.alarms_enabled ? "" : " · alarms paused"}`,

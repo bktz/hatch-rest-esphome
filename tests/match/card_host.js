@@ -77,7 +77,7 @@ window.matchHost = async function (FIX, STOCK) {
       if (/_hatch_items$/.test(m.service)) return { response: await post(`/__ha/hatch_items?offset=${d.offset || 0}`, '') };
       if (/_hatch_request$/.test(m.service)) {
         let op = ''; try { op = JSON.parse(d.body).op; } catch (e) { /* not JSON */ }
-        if (op !== 'controls' && op !== 'about') { H.calls.push(`hatch_request ${String(d.body).slice(0, 80)}`); return { response: { status: 200, body: '{"ok":true}' } }; }
+        if (op !== 'controls' && op !== 'about' && op !== 'recent') { H.calls.push(`hatch_request ${String(d.body).slice(0, 80)}`); return { response: { status: 200, body: '{"ok":true}' } }; }
         return { response: await post('/__ha/hatch_request', d.body) };
       }
       H.calls.push(`esphome.${m.service}`); return { response: {} };

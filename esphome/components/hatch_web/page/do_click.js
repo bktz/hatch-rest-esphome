@@ -91,7 +91,7 @@ async function click(ev) {
   else if (a === "stock-sched") { await stockAddSched(Number(v)); return; }
   else if (a === "stock-go") { S.tab = "more"; S.set = "sound"; stockLoad(); return; }
   else if (/^b-/.test(a)) { const r = BUTTONS.press(a, v, el.dataset.f, S.s, S.bw, buttonsPlace()); if (r) await buttonsDo(r); }
-  else if (a === "set") { S.set = v; BUTTONS.fresh(S.bw); if (v === "recent" && !S.recent) loadRecent(); }
+  else if (a === "set") { S.set = v; BUTTONS.fresh(S.bw); if (v === "recent") loadRecent(); }
   else if (a === "address") { if (await act("address", {})) say("Look at the Hatch's clock"); }
   else if (a === "zonehere") { const z = browserZone(); if (z && await act("zone", zoneBody(z))) say("Timezone set"); }
   else if (a === "timehere") {

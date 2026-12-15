@@ -10,27 +10,31 @@ function soundStars() {
 const filesKey = () => `hatch-files:${S.s ? S.s.name : ""}`;
 async function readFiles(force) {
   if (S.reading) return;
-  if (!force) { const c = store.get(filesKey()); if (c && c.v === 1) { S.files = c.files; render(); return; } }
+  if (!force) { const c = store.get(filesKey()); if (c && c.v === 2) { S.files = c.files; render(); return; } }
   S.reading = true; render();
   try {
     const files = [];
     for (const [dir, kind] of D.dirs) {
-      for (let offset = 0, guard = 0; guard < 60; guard++) {
-        const p = await get(`/api/library?dir=${encodeURIComponent(dir)}&offset=${offset}`).catch(() => null);
+      for (let offset = 0, guard = 0; guard < 240; guard++) {
+        const p = await get(`/api/library?dir=${encodeURIComponent(dir)}&offset=${offset}`).catch((e) => {
+          if (!offset && e.status === 404) return null; // optional folder
+          throw e;
+        });
         if (!p) break;
         for (const e of p.entries) if (!e.d && e.s !== 0 && !LIB_SKIP.test(e.n)) files.push([e.u, kind]);
-        if (!p.more || p.next <= offset) break;
+        if (!p.more) break;
+        if (!(p.next > offset) || guard === 239) throw new Error("Incomplete sound list");
         offset = p.next;
       }
     }
-    S.files = files; store.set(filesKey(), { v: 1, files });
-  } catch (e) { say("Couldn't read the sound list"); }
+    S.files = files; store.set(filesKey(), { v: 2, files });
+  } catch (e) { say(e.status === 503 ? "The Hatch is busy. Refresh sounds in a moment." : "Couldn't read the sound list"); }
   S.reading = false; render();
 }
 // The recordings are read each time the sounds are opened (one short list, and it changes here).
 async function readRecs() {
   const recs = [];
-  for (let offset = 0, guard = 0; guard < 20; guard++) {
+  for (let offset = 0, guard = 0; guard < 80; guard++) {
     const p = await get(`/api/library?dir=${encodeURIComponent(REC_DIR)}&offset=${offset}`).catch(() => null);
     if (!p) return;
     for (const e of p.entries) if (!e.d && e.s !== 0 && !LIB_SKIP.test(e.n)) recs.push(e.u);

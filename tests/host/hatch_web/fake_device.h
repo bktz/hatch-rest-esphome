@@ -267,7 +267,8 @@ class FakeDevice : public Device {
   bool start_next_schedule() override { log.push_back("start_next"); return next_due; }
   std::string scrolled;
   void scroll_once(const std::string &text) override { scrolled = text; log.push_back("scroll"); }
-  uint32_t free_bytes{0};
+  uint32_t free_bytes{0}, block{UINT32_MAX};
+  uint32_t largest_block() override { return block; }
   uint32_t memory_free() override { return free_bytes; }
   void set_locked(bool l) override {
     const bool on = locked();

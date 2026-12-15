@@ -239,6 +239,8 @@ class Device {
   virtual void show_address() = 0;
   // A text across the clock, once.
   virtual void scroll_once(const std::string &text) { (void) text; }
+  // Largest contiguous allocation, when available.
+  virtual uint32_t largest_block() { return UINT32_MAX; }
   // Memory free now, in bytes (0: not told).
   virtual uint32_t memory_free() { return 0; }
   virtual void restart() = 0;

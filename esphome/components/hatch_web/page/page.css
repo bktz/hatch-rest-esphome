@@ -150,6 +150,9 @@ input[type=text].bare{flex:1;min-width:0;width:auto;height:40px;border-radius:12
 .line{padding:6px 0}.line+.field,.row+.line{border-top:1px solid #1d3157}.line+.field{display:block;padding-top:12px;margin-top:0}
 /* ---- 2026-12-10 (second pass): what is on now in the top row of every screen; Light in three cards ---- */
 .top{gap:8px;min-height:58px;padding-right:10px}.top .lampb{width:44px;height:44px;display:grid;place-items:center;flex:none;border-radius:50%}.top .lamp{width:30px;height:30px}
+/* The card can use the leading gutter to go back without narrowing the title. */
+.top .lampb:first-child{margin-left:24px}
+.top .nav:has(+.lampb){width:30px;margin-left:-6px;margin-right:-8px}
 .top .tt{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:1px;border-radius:10px}.top .tt h1{flex:none;max-width:100%;font-size:18px;line-height:1.2}
 .top .st{max-width:100%;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top .pwr{margin:0 4px 0 2px}.top .dot{margin:0 4px}.top .iconbtn{width:40px;height:40px}

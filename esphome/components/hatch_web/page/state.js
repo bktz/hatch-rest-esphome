@@ -11,7 +11,7 @@ const say = (msg) => { S.toast = msg; clearTimeout(toastT); toastT = setTimeout(
 async function get(path) {
   const r = await fetch(path, { cache: "no-store" });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.error || "The Hatch said no");
+  if (!r.ok) throw Object.assign(new Error(j.error || "The Hatch said no"), { status: r.status });
   return j;
 }
 // The requests that change the touch ring or a schedule name a place in the lists as this page read them. Each says

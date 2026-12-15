@@ -574,6 +574,15 @@ int main() {
     assert(std::string(first["entries"][0]["u"] | "").rfind("hatch-library:///Sleep_Sounds/", 0) == 0);
     auto &second = r.get("/api/library", "offset=48&dir=/Sleep_Sounds");
     assert(second["entries"].size() == 23 && second["more"] == false && second["next"] == 71);
+    r.dev.uptime = 40;
+    assert(r.get("/api/library", "dir=/Sleep_Sounds")["next"] == 12);
+    r.dev.uptime = 500;
+    r.dev.block = 16000;
+    assert(r.get("/api/library", "dir=/Sleep_Sounds&offset=12")["next"] == 24);
+    r.dev.block = 6000;
+    r.get("/api/library", "dir=/Sleep_Sounds");
+    assert(r.status == 503 && r.doc["ok"] == false);
+    r.dev.block = UINT32_MAX;
     r.get("/api/library", "dir=/esphome_cache"); assert(r.status == 404 && r.doc["ok"] == false);
     r.get("/api/library", "dir=/Sleep_Sounds&offset=-5"); assert(r.status == 404);
     assert(r.get("/api/library")["entries"].size() == 4);   // no folder named: the top
@@ -779,8 +788,20 @@ int main() {
     r.dev.stock_text.clear();
     { JsonDocument none; r.api.ha_stock(0, none.to<JsonObject>());
       assert(none["status"] == 404 && std::string(none["body"] | "").find("no favourites") != std::string::npos); }
+    JsonDocument answer, data;
+    auto request = [&](const std::string &ask) {
+      r.api.ha_request(ask, answer.to<JsonObject>());
+      assert(deserializeJson(data, answer["body"].as<std::string>()) == DeserializationError::Ok);
+      return answer["status"].as<int>();
+    };
+    assert(request(R"({"op":"controls"})") == 200 && data["recent"] == true && data["time"]["zone_from"].is<const char *>());
     auto &rec = r.get("/api/recent");
     assert(rec["recent"][0]["what"] == std::string("Turned off") && rec["recent"][0]["who"] == std::string("a button") && rec["recent"][0]["at"] == 1795000000);
+    r.dev.events.resize(9, r.dev.events.front());
+    assert(request(R"({"op":"recent"})") == 200 && data["recent"].size() == 8 && data["next"] == 8);
+    assert(data["recent"][0]["what"] == rec["recent"][0]["what"]);
+    assert(request(R"({"op":"recent","offset":8})") == 200 && data["recent"].size() == 1 && data["next"] == -1);
+    assert(request(R"({"op":"recent","offset":-1})") == 400);
     r.dev.sources.clear();
     assert(r.ok(R"({"op":"loudest","v":50})"));
     assert(r.dev.sources.size() == 2 && r.dev.sources[0] == "the page" && r.dev.sources[1] == "-");   // set for the request, cleared after

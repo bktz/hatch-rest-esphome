@@ -140,13 +140,13 @@ const EDITOR = (() => {
       ${s.clock ? slide(I.clock, "e-clock", "Clock brightness", s.clock) : ""}` : ""}
       <div class="lbl">Sound</div><div class="pickline"><span class="cur">${hasSound ? I.note : I.mute}${hasSound ? esc(x.sound(s)) : "No sound"}</span><button class="small" ${a("e-pick")}>Change</button></div>
       ${hasSound || plays(s, x) ? `<div class="row">${I.vol}<input type="range" min="1" max="100" value="${s.vol}" style="--p:${((s.vol - 1) / 99) * 100}%" data-k="e-vol" aria-label="Volume"><span class="val">${s.vol}%</span></div>` : ""}
-      ${x.more ? x.more(s) : ""}
       <label class="field">End this step${pick("e-end", ends, end)}</label>
       ${s.other ? `<label class="field">Duration in seconds<input type="number" min="1" max="86400" step="1" data-k="e-seconds" value="${t.seconds || ""}"></label>` : ""}
       <label class="field">Light fade in seconds<input type="number" min="0" max="600" step="1" data-k="e-fade" value="${t.fade_seconds}"></label>
       <label class="field">When the top is tapped${pick("e-top", taps, tapOf(s, m))}</label>
       <button class="ghost" ${a("e-try")}>${I.play}Try this step on the Hatch</button>
-      ${m.steps.length < STEPS ? `<button class="ghost" ${a("e-add-step")}>Add a step</button>` : ""}</section>`;
+      ${m.steps.length < STEPS ? `<button class="ghost" ${a("e-add-step")}>Add a step</button>` : ""}
+      ${x.more ? x.more(s) : ""}</section>`;
   }
 
   function press(a, v, m, x) {

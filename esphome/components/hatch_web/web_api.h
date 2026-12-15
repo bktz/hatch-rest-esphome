@@ -96,7 +96,8 @@ class Api {
   Reply state_(const access::Where &where);
   void controls_(JsonDocument &doc);
   Reply items_();
-  Reply recent_();
+  void time_(JsonDocument &doc);
+  Reply recent_(size_t offset = 0, size_t count = hatch_plus::RECENT_COUNT);
   Reply stock_();
   void item_json_(JsonObject o, const Favorite &favorite);
   Reply library_(const std::string &query);
@@ -177,6 +178,7 @@ class Api {
   Reply op_address_(const Ask &ask);
   Reply op_restart_(const Ask &ask);
   Reply op_about_(const Ask &ask);
+  Reply op_recent_(const Ask &ask);
   Reply op_controls_(const Ask &ask);
   Reply op_update_check_(const Ask &ask);
   Reply op_update_address_(const Ask &ask);

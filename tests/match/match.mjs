@@ -146,7 +146,7 @@ if (mode === 'sim') {
     localStorage.setItem('hassTokens', JSON.stringify({ access_token: t, token_type: 'Bearer', expires_in: 86400, hassUrl: u, clientId: u + '/', expires: Date.now() + 864e5, refresh_token: '' }));
     window.__caught = [];
     const op = (m) => { try { return JSON.parse((m.service_data || {}).body || '{}').op; } catch (e) { return ''; } };
-    const reads = (m) => /_(hatch_items|hatch_stock|library_page)$/.test(m.service || '') || (/_hatch_request$/.test(m.service || '') && ['controls', 'about'].includes(op(m)));
+    const reads = (m) => /_(hatch_items|hatch_stock|library_page)$/.test(m.service || '') || (/_hatch_request$/.test(m.service || '') && ['controls', 'about', 'recent'].includes(op(m)));
     const wsRead = (m) => m && (m.type === 'call_service' ? reads(m) : !/update|delete|remove|create|save|set/.test(m.type || ''));
     const relayRead = (p, body) => p === 'hatch_relay/call' && body && ((body.rest && String(body.rest.method).toUpperCase() === 'GET') || (body.ws && wsRead(body.ws)));
     setInterval(() => { const ha = document.querySelector('home-assistant'); if (!ha || !ha.hass || ha.hass.__fenced) return; const h = ha.hass, ca = h.callApi, cw = h.callWS;

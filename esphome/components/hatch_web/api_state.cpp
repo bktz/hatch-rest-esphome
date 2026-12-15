@@ -73,14 +73,23 @@ void Api::controls_(JsonDocument &doc) {
   for (int i = 0; i < 4; i++) c.add(rgbw[i]);
   night["b"] = percent;
 }
-Reply Api::op_controls_(const Ask &) {
-  JsonDocument doc;
+void Api::time_(JsonDocument &doc) {
   const auto t = dev_.time();
   auto time = doc["time"].to<JsonObject>();
   time["valid"] = t.valid;
   time["h"] = t.hour;
   time["m"] = t.minute;
   time["dow"] = t.day_of_week;
+  const auto z = dev_.zone_now();
+  time["zone"] = z.name;
+  time["zone_from"] = z.from;
+  time["rule"] = z.rule;
+  time["ha"] = z.ha;
+}
+Reply Api::op_controls_(const Ask &) {
+  JsonDocument doc;
+  time_(doc);
+  doc["recent"] = true;
   controls_(doc);
   return internal::json(doc);
 }
@@ -115,17 +124,7 @@ Reply Api::state_(const access::Where &where) {
   if (doc["first_login"].as<bool>()) return internal::json(doc);
   doc["up"] = dev_.uptime_s();
   doc["rev"] = revision();
-  const auto t = dev_.time();
-  auto time = doc["time"].to<JsonObject>();
-  time["valid"] = t.valid;
-  time["h"] = t.hour;
-  time["m"] = t.minute;
-  time["dow"] = t.day_of_week;
-  const auto z = dev_.zone_now();
-  time["zone"] = z.name;
-  time["zone_from"] = z.from;
-  time["rule"] = z.rule;
-  time["ha"] = z.ha;
+  time_(doc);
   const auto n = dev_.net();
   auto net = doc["wifi"].to<JsonObject>();
   net["ssid"] = n.ssid;
@@ -262,17 +261,27 @@ Reply Api::stock_() {
   reply.type = "application/octet-stream";
   return reply;
 }
-Reply Api::recent_() {
+// Small action replies for Home Assistant. The page reads the whole ring in one GET.
+Reply Api::op_recent_(const Ask &ask) {
+  if (ask.doc["offset"].isNull()) return recent_(0, 8);
+  if (!ask.doc["offset"].is<unsigned>() || ask.doc["offset"].as<unsigned>() >= hatch_plus::RECENT_COUNT)
+    return internal::fail("Invalid recent offset");
+  return recent_(ask.doc["offset"].as<unsigned>(), 8);
+}
+Reply Api::recent_(size_t offset, size_t count) {
   JsonDocument doc;
   auto list = doc["recent"].to<JsonArray>();
   const auto events = dev_.recent();
-  for (const auto &e : events) {
+  size_t i = offset;
+  for (; i < events.size() && i - offset < count; ++i) {
+    const auto &e = events[i];
     auto o = list.add<JsonObject>();
     o["what"] = std::string(e.what);   // copied: the list is gone before the reply is written
     o["who"] = std::string(e.who);
     if (e.wall_s != 0) o["at"] = e.wall_s;
     o["up"] = e.up_s;
   }
+  doc["next"] = i < events.size() ? static_cast<int>(i) : -1;
   doc["up"] = dev_.uptime_s();
   return internal::json(doc);
 }
@@ -306,7 +315,12 @@ void Api::item_json_(JsonObject o, const Favorite &favorite) {
 Reply Api::library_(const std::string &query) {
   const std::string dir = internal::query_value(query, "dir");
   const int offset = std::atoi(internal::query_value(query, "offset").c_str());
-  const auto list = dev_.library(dir.empty() ? "/" : dir, offset, 48);
+  // Keep the list, JSON tree and reply from competing for the last contiguous block at startup.
+  const auto busy = [] { return Reply{503, R"({"ok":false,"error":"The Hatch is busy"})"}; };
+  const auto block = dev_.largest_block(), free = dev_.memory_free();
+  if (block < 8192 || (free && free < 32768)) return busy();
+  const int limit = block < 24576 || (free && free < 57344) || dev_.uptime_s() < 100 ? 12 : 48;
+  const auto list = dev_.library(dir.empty() ? "/" : dir, offset, limit);
   JsonDocument doc;
   if (!list.error.empty()) {
     doc["ok"] = false;
@@ -322,6 +336,11 @@ Reply Api::library_(const std::string &query) {
   }
   doc["next"] = list.next;
   doc["more"] = list.more;
-  return internal::json(doc);
+  const size_t bytes = measureJson(doc);
+  if (doc.overflowed() || dev_.largest_block() < bytes + 4096) return busy();
+  Reply reply;
+  reply.body.reserve(bytes);
+  serializeJson(doc, reply.body);
+  return reply;
 }
 }  // namespace esphome::hatch_web

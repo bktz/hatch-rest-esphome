@@ -30,18 +30,6 @@
     "why": "the card has several Hatches in front"
   },
   {
-    "screen": "^Settings / recent$",
-    "side": "",
-    "line": "^body: ",
-    "why": "Recent: the card shows Home Assistant's logbook, the page the Hatch's own list"
-  },
-  {
-    "screen": "^Settings / clock$",
-    "side": "page",
-    "line": "Timezone|select \"\" = .*\\(of \\d+\\)|Chosen here|From Home Assistant|From the phone it was set up with|From Hatch's app|Built in|Use this phone's|The Hatch's clock says",
-    "why": "the time zone is set on the Hatch's own page"
-  },
-  {
     "screen": "editor",
     "side": "card",
     "line": "text \"Playlist\"|^body: text \"None\"$|^body: button \"Choose\"$",

@@ -27,3 +27,15 @@ const zoneNamed = (rule) => ZONES.filter((x) => zoneRule(x) === rule).map((x) =>
 const zoneName = (t) => t.zone || zoneNamed(t.rule || "");
 const ZONE_FROM = { page: "Chosen here", ha: "From Home Assistant", browser: "From the phone it was set up with", original: "From Hatch's app", built: "Built in" };
 const browserZone = () => { try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; return ZONES.find((z) => z[5].split(" ").includes(tz)) || null; } catch (e) { return null; } };
+
+// Both screens use the clock the Hatch reports, including the source of its timezone.
+function zoneFields(t, use24, connected, attr) {
+  if (!t || !t.zone_from) return "";
+  const z = zoneName(t), mine = browserZone(), pad = (n) => String(n).padStart(2, "0");
+  const hour12 = (h, m) => `${((h + 11) % 12) + 1}:${pad(m)} ${h < 12 ? "AM" : "PM"}`;
+  return `<label class="field">Timezone<select data-k="zone"><option value="">${esc(z)}</option>${t.zone_from === "page" ? `<option value="@auto">Automatic${t.ha ? ` (Home Assistant: ${esc(zoneNamed(t.ha))})` : connected ? " (Home Assistant)" : ""}</option>` : ""}${ZONES.filter((x) => x[0] !== z).map((x, i) => `<option value="${esc(x[0])}">${esc(x[0])}</option>`).join("")}</select></label>
+      <p class="hint flat" id="zone-from">${ZONE_FROM[t.zone_from] || ""}${t.zone_from === "page" && t.ha ? ` · Home Assistant: ${esc(zoneNamed(t.ha))}` : ""}</p>
+      ${mine && mine[0] !== z ? `<button class="ghost wide" ${attr}="zonehere">Use this phone's: ${esc(mine[0])}</button>` : ""}
+      <p class="hint flat">${t.valid ? `The Hatch's clock says ${use24 ? pad(t.h) + ":" + pad(t.m) : hour12(t.h, t.m)}, ${DAY_NAMES[(t.dow + 6) % 7]}.` : "The Hatch doesn't know the time yet."}</p>
+      ${t.valid ? "" : `<button class="ghost wide" ${attr}="timehere">Set time from this phone</button>`}`;
+}

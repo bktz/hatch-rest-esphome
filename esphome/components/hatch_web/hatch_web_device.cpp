@@ -245,6 +245,7 @@ PowerNow HatchWeb::power() {
   return now;
 }
 // The chip's own memory, as Home Assistant's "Memory Free" has it (not the added memory chip's).
+uint32_t HatchWeb::largest_block() { return heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT); }
 uint32_t HatchWeb::memory_free() { return heap_caps_get_free_size(MALLOC_CAP_INTERNAL); }
 
 bool HatchWeb::set_sched_skip(int index, int times) { return this->controller_->set_schedule_skip(index, times); }
