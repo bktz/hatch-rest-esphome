@@ -40,6 +40,9 @@ esp32:
       # Internet time lists three servers (see `time:`); the network stack was built to keep one and silently dropped
       # the other two, so after a power cut without Home Assistant the clock and every schedule hung on the first.
       CONFIG_LWIP_SNTP_MAX_SERVERS: "3"
+      # Keep the Opus decoder state (18 KiB for mono) in fast RAM when available. Sendspin
+      # falls back to PSRAM on a tight heap. The 120 KB scratch buffer stays in PSRAM.
+      CONFIG_OPUS_STATE_PREFER_INTERNAL: "y"
 psram:
   mode: quad
   speed: 80MHz
