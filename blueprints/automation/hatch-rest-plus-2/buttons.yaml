@@ -7,10 +7,11 @@ blueprint:
 
 
     Match the event device name to your ESPHome node's device event field.
-    Empty actions do nothing. Native firmware button actions still run; these
-    Home Assistant actions are additional. Volume and brightness adjustment
-    mappings emit a separate tap for every short press, including rapid clicks;
-    double/triple actions apply only when the firmware mapping classifies them.
+    Empty actions do nothing. By default the top ring, night light, volume and
+    brightness buttons send a separate tap for each short press. To use double
+    and triple taps on the top ring, go to Settings, Buttons, Program buttons.
+    For Top ring, turn Control Hatch off and leave Sent to Home Assistant on.
+    This also disables the ring's built-in hold action.
     The optional lock gates only Home Assistant actions and cannot undo native
     firmware actions.
   domain: automation

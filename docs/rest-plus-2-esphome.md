@@ -20,11 +20,21 @@ Guide to `esphome/hatch-plus-example.yaml`, the config the release image is buil
 
 Each of the seven buttons emits `esphome.hatch_button` with `device`, `button` and `gesture` (`tap`, `hold`,
 `double`, `triple`). `device` is the Hatch's own name: with the release image `hatch-1a2b3c` (before 2026.12.68 every
-Hatch on the release image sent `hatch`). Native tap/hold actions stay active.
+Hatch on the release image sent `hatch`). Native actions are on by default.
+
+**Top ring:** with **Control Hatch** on, each short release advances to the next favorite immediately.
+Two quick taps send two `tap` events. The night light button also acts immediately. For a ring that
+only sends gestures, open **Settings → Buttons → Program buttons**. In the **Top ring** row,
+turn **Control Hatch** off and leave **Sent to Home Assistant** on. This applies to taps and holds
+together. The ring now distinguishes `tap`, `double`, `triple` and `hold` without stepping through
+favorites or turning the Hatch off. The blueprint below uses these events in the automation editor.
 
 Step buttons are those whose native `tap` is `volume_up`, `volume_down`, `brightness_up` or `brightness_down`.
 
-| Gesture | Step buttons | Other buttons |
+The table covers volume and brightness adjustments and buttons that wait for multiple taps.
+The immediate top ring and night light actions above are exceptions.
+
+| Gesture | Step buttons | Buttons that wait for multiple taps |
 |---|---|---|
 | `tap` | one step and the event on each short release, including rapid taps | waits for the multi-click window (default 350 ms after release) |
 | `double` | not emitted | waits for the window; native single-tap action not executed |
