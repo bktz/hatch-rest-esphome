@@ -80,13 +80,27 @@ allowed now", for 5 minutes. Updates, starting over, the page password and recor
 - **Home Assistant** (optional) finds it as an ESPHome device. The
   [Hatch card](https://github.com/redi2001/hatch-rest-card) reads and saves the touch ring and schedules on the
   Hatch.
-- **Music Assistant** (optional) finds it by itself as a Sendspin player: Spotify, AirPlay and web radio play
-  through the Hatch, and the Hatch's page shows the track's title and artist.
 
   [![Add the Hatch to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=esphome)
 
 Schedules live on the Hatch and run without your phone, the internet or Home Assistant. After a restart or a power
 cut the Hatch goes back to what was on, and it ends at its own time.
+
+## Music Assistant
+
+If you use Music Assistant, it finds the Hatch as a [Sendspin player](https://www.music-assistant.io/player-support/sendspin/).
+You can play Spotify, AirPlay and web radio through it. The Hatch's page shows the track title and artist.
+
+1. In Music Assistant, open **Settings → Players** and choose your Hatch.
+2. Turn on **Show advanced settings**. Under **Output protocols → Sendspin**, set **Preferred audio format**
+   to **FLAC 48kHz/16bit mono** and save. Repeat for each Hatch.
+3. To play from the Spotify app, go to **Settings → Plugins**. Add the
+   [Spotify Connect plugin](https://www.music-assistant.io/plugins/spotify-connect/) if needed, then open its
+   settings. Under **Connected players**, select the Hatches you want in the Spotify app.
+4. Set **Streaming quality** to **Very high (about 320 kbps)** and save.
+
+**Streaming quality** sets the maximum quality Music Assistant requests from Spotify for all players using
+the plugin. **Preferred audio format** controls what Music Assistant sends over Wi-Fi to each Hatch.
 
 ## Phone alerts
 

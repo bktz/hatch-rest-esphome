@@ -22,6 +22,13 @@ play through it. There is one volume: Music Assistant's slider for the Hatch and
 together. For the slider in the Spotify app to be that same volume, set "Spotify app volume behavior" to "Sync
 Spotify app volume" in the settings of Music Assistant's Spotify Connect.
 
+**Why does Spotify sound choppy after a wake-up sound or lullaby?**
+When Spotify takes over from a local sound, the Hatch can lose sync and skip parts of the song. In Music
+Assistant, open the Hatch's [Sendspin settings](your-hatch.md#music-assistant). If **Preferred audio format**
+is set to Opus, try **FLAC 48kHz/16bit mono**. Save, then stop and restart playback in Spotify.
+
+Mono FLAC uses more Wi-Fi bandwidth than mono Opus. You can leave Spotify's **Streaming quality** unchanged.
+
 **Does the Hatch app still work with it?**
 No. With this firmware on it the Hatch is out of Hatch's account and cloud.
 
