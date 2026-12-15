@@ -263,6 +263,7 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   void scroll_once(const std::string &text) override { display_->show_scrolling_text_once(text); }
   uint32_t largest_block() override;
   uint32_t memory_free() override;
+  uint32_t buffer_free() override;
   void set_locked(bool locked) override;
   void set_clock(const ClockWant &want) override;
   bool capture_night_light() override { return controller_->capture_night_light(); }
@@ -359,7 +360,7 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   std::string zone_told_;
   ESPPreferenceObject zone_preference_;
   sensor::Sensor *start_count_{nullptr};
-  Api api_{*this};
+  Api api_{*this, esphome::json::heap_json_allocator()};
   Saved saved_{};
   ESPPreferenceObject preference_;
   QueueHandle_t queue_{nullptr};

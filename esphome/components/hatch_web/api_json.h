@@ -181,10 +181,24 @@ inline bool routine_from(JsonVariantConst in, const Favorite &first, hatch_plus:
   hatch_plus::follow_snooze(plan);
   return hatch_plus::valid_routine_plan(plan, first);
 }
+inline Reply busy() { return Reply{503, R"({"ok":false,"error":"The Hatch is busy"})"}; }
 inline Reply json(JsonDocument &doc, int status = 200) {
+  // A partial document can look like a valid reply with missing settings or favorites.
+  if (doc.overflowed()) return busy();
   Reply r;
   r.status = status;
   serializeJson(doc, r.body);
+  return r;
+}
+// Large lists need one contiguous output buffer. Check the size before allocating it and
+// keep 4 KiB spare for the server, as for the sound list during startup.
+inline Reply list_json(JsonDocument &doc, uint32_t block) {
+  if (doc.overflowed()) return busy();
+  const size_t bytes = measureJson(doc);
+  if (block < 4096 || bytes > block - 4096) return busy();
+  Reply r;
+  r.body.resize(bytes);
+  if (serializeJson(doc, r.body.data(), bytes) != bytes) return busy();
   return r;
 }
 inline Reply ok() { return Reply{200, "{\"ok\":true}"}; }
@@ -194,27 +208,46 @@ inline Reply fail(const char *why, int status = 400) {
   doc["error"] = why;
   return json(doc, status);
 }
-// A part of a reply for a reader that takes it in pieces: `limit` bytes from `offset`, cut between characters (a
-// piece is sent as text of its own). `next` is where the following piece starts, -1 after the last.
-struct Piece {
-  std::string data;
-  long next{-1};
-};
-inline Piece piece_of(const std::string &whole, long offset, size_t limit) {
-  Piece out;
-  if (offset < 0 || static_cast<size_t>(offset) >= whole.size() || limit == 0) return out;
-  const size_t from = static_cast<size_t>(offset);
-  size_t to = std::min(whole.size(), from + limit);
-  const auto inside = [&](size_t at) { return at < whole.size() && (static_cast<unsigned char>(whole[at]) & 0xC0) == 0x80; };
-  while (to > from && inside(to)) to--;
-  if (to == from) {  // a limit shorter than one character: that character whole
-    to = from + 1;
-    while (inside(to)) to++;
+// ArduinoJson can write to a sink. Count the whole list, but keep only the requested range and
+// one byte of lookahead to see whether its last UTF-8 character continues into the next piece.
+class PieceWriter {
+ public:
+  PieceWriter(long offset, size_t limit) : from_(offset < 0 ? SIZE_MAX : static_cast<size_t>(offset)), limit_(limit) {}
+  size_t write(uint8_t c) {
+    if (total++ >= from_ && limit_ && data.size() <= std::max<size_t>(4, limit_))
+      data.push_back(static_cast<char>(c));
+    return 1;
   }
-  out.data = whole.substr(from, to - from);
-  if (to < whole.size()) out.next = static_cast<long>(to);
-  return out;
-}
+  size_t write(const uint8_t *bytes, size_t count) {
+    const size_t skip = total < from_ ? std::min(count, from_ - total) : 0;
+    total += count;
+    // Even a one-byte request takes at least one whole character, up to four bytes.
+    const size_t max = std::max<size_t>(4, limit_);
+    if (limit_ && data.size() <= max && count > skip) {
+      const size_t n = std::min(count - skip, max - data.size());
+      data.append(reinterpret_cast<const char *>(bytes + skip), n + (count - skip > n));
+    }
+    return count;
+  }
+  void finish() {
+    if (data.size() <= limit_) return;
+    size_t end = limit_;
+    const auto inside = [&](size_t at) { return at < data.size() && (static_cast<uint8_t>(data[at]) & 0xC0) == 0x80; };
+    while (end > 0 && inside(end)) --end;
+    if (end == 0) {
+      end = 1;
+      while (inside(end)) ++end;
+    }
+    data.resize(end);
+    if (from_ + end < total) next = static_cast<long>(from_ + end);
+  }
+  std::string data;
+  size_t total{0};
+  long next{-1};
+
+ protected:
+  size_t from_, limit_;
+};
 inline Reply of(ring::Result r) {
   switch (r) {
     case ring::Result::OK: return ok();

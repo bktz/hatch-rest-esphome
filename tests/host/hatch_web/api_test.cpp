@@ -3,6 +3,7 @@
 #include "fake_device.h"
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
 
 using namespace esphome::hatch_web;
 namespace hp = esphome::hatch_plus;
@@ -37,7 +38,68 @@ struct Rig {
 };
 static const char *STEP = R"("step":{"on":true,"rgbw":[255,0,0,0],"b":4,"vol":16,"uri":"hatch-library:///Rest_Sounds/wav/011_brahms16.wav"})";
 
+// Exhaust the same allocator the API uses for its reply trees, leaving the test runner unaffected.
+struct Budget : ArduinoJson::Allocator {
+  size_t calls{0}, allow{SIZE_MAX};
+  void *allocate(size_t n) override { return calls++ < allow ? std::malloc(n) : nullptr; }
+  void deallocate(void *p) override { std::free(p); }
+  void *reallocate(void *p, size_t n) override { return calls++ < allow ? std::realloc(p, n) : nullptr; }
+};
+
 int main() {
+  { // Even a failure halfway through a list must never look like a successful, shorter list.
+    FakeDevice dev;
+    Budget budget;
+    Api api(dev, &budget);
+    for (const std::string path : {"/api/state", "/api/about", "/api/items", "/api/recent", "/api/library"}) {
+      const Request request{false, path, path == "/api/library" ? "dir=/Sleep_Sounds" : "", ""};
+      const auto expected = Api(dev).handle(request);
+      assert(expected.status == 200);
+      budget.calls = 0;
+      budget.allow = SIZE_MAX;
+      assert(api.handle(request).body == expected.body);
+      const size_t allocations = budget.calls;
+      assert(allocations > 0);
+      for (size_t allowed = 0; allowed < allocations; ++allowed) {
+        budget.calls = 0;
+        budget.allow = allowed;
+        const auto reply = api.handle(request);
+        assert((reply.status == 503 && reply.body == internal::busy().body) ||
+               (reply.status == 200 && reply.body == expected.body));
+      }
+    }
+    budget.calls = budget.allow = 0;
+    JsonDocument out;
+    api.ha_items(0, out.to<JsonObject>());
+    assert(out["status"] == 503 && out["data"].isNull());
+    budget.allow = SIZE_MAX;
+    dev.block = 4096;
+    assert(api.handle(Request{false, "/api/items", "", ""}).status == 503);
+    api.ha_items(0, out.to<JsonObject>());
+    assert(out["status"] == 503 && out["data"].isNull());
+    dev.block = UINT32_MAX;
+    api.ha_items(0, out.to<JsonObject>());
+    assert(out["status"] == 200 && out["total"].as<int>() > 0);
+  }
+  { // A large amount of instruction-only memory cannot make a sound list fit in data RAM.
+    struct LimitedDevice : FakeDevice {
+      uint32_t usable = 0;
+      uint32_t buffer_free() override { return usable; }
+    } dev;
+    dev.free_bytes = 90000;
+    dev.uptime = 500;
+    Api api(dev);
+    const Request read{false, "/api/library", "dir=/Sleep_Sounds", ""};
+    dev.usable = 32767;
+    assert(api.handle(read).status == 503);
+    JsonDocument list;
+    for (uint32_t n : {32768, 57343, 57344}) {
+      dev.usable = n;
+      const auto r = api.handle(read);
+      assert(r.status == 200 && deserializeJson(list, r.body) == DeserializationError::Ok);
+      assert(list["entries"].size() == (n < 57344 ? 12 : 48));
+    }
+  }
   { // A request that changes something must say its body is JSON, at the start of the content type.
     using esphome::hatch_web::internal::json_content_type;
     assert(json_content_type("application/json") && json_content_type("application/json; charset=utf-8") && json_content_type("application/json;charset=UTF-8"));
@@ -1185,7 +1247,31 @@ int main() {
       ha.api.ha_items(-1, out.to<JsonObject>());
       assert(std::string(out["data"] | "x").empty() && (out["next"] | 0L) == -1);
     }
-    using esphome::hatch_web::internal::piece_of;
+    const auto piece_of = [](const std::string &s, long offset, size_t limit) {
+      internal::PieceWriter piece(offset, limit);
+      piece.write(reinterpret_cast<const uint8_t *>(s.data()), s.size());
+      piece.finish();
+      return piece;
+    };
+    const std::string sample = "æ☀🌊 \nabcあ";
+    for (size_t limit = 1; limit <= sample.size() + 1; ++limit) {
+      for (size_t split = 0; split <= sample.size(); ++split) {
+        std::string all;
+        long offset = 0;
+        while (offset >= 0) {
+          internal::PieceWriter writer(offset, limit);
+          writer.write(reinterpret_cast<const uint8_t *>(sample.data()), split);
+          for (size_t i = split; i < sample.size(); ++i) writer.write(static_cast<uint8_t>(sample[i]));
+          assert(writer.total == sample.size() && writer.data.size() <= std::max<size_t>(4, limit) + 1);
+          writer.finish();
+          assert(!writer.data.empty() && (static_cast<uint8_t>(writer.data.front()) & 0xC0) != 0x80);
+          all += writer.data;
+          offset = writer.next;
+          assert(offset < 0 || static_cast<size_t>(offset) == all.size());
+        }
+        assert(all == sample);
+      }
+    }
     assert(piece_of("aé", 0, 2).data == "a" && piece_of("aé", 0, 2).next == 1 && piece_of("aé", 1, 1).data == "é" && piece_of("aé", 1, 1).next == -1);
     assert(piece_of("", 0, 10).data.empty() && piece_of("abc", 0, 0).data.empty() && piece_of("abc", 1, 99).data == "bc");
     std::printf("home assistant: the same answers as the page, %zu bytes of items in %d pieces\n", whole.size(), pieces);

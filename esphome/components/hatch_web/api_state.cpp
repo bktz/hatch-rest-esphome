@@ -8,7 +8,7 @@ namespace esphome::hatch_web {
 // What does not change while the Hatch runs and costs something to put together or is better not sent every few
 // seconds (the page asks once, not with every look at the state).
 Reply Api::about_(const access::Where &where) {
-  JsonDocument doc;
+  auto doc = document_();
   doc["rev"] = revision();
   doc["name"] = dev_.name();
   doc["fw"] = dev_.firmware();
@@ -87,7 +87,7 @@ void Api::time_(JsonDocument &doc) {
   time["ha"] = z.ha;
 }
 Reply Api::op_controls_(const Ask &) {
-  JsonDocument doc;
+  auto doc = document_();
   time_(doc);
   doc["recent"] = true;
   controls_(doc);
@@ -96,7 +96,7 @@ Reply Api::op_controls_(const Ask &) {
 Reply Api::state_(const access::Where &where) {
   using internal::pct;
   const bool setup = where.on_ap;
-  JsonDocument doc;
+  auto doc = document_();
   doc["name"] = dev_.name();
   doc["label"] = dev_.label();
   doc["fw"] = dev_.firmware();
@@ -214,9 +214,13 @@ Reply Api::state_(const access::Where &where) {
   return internal::json(doc);
 }
 Reply Api::items_() {
-  JsonDocument doc;
+  auto doc = document_();
+  if (!fill_items_(doc)) return internal::busy();
+  return internal::list_json(doc, dev_.largest_block());
+}
+bool Api::fill_items_(JsonDocument &doc) {
   const auto copy = copy_stores_();
-  if (!copy) return internal::fail("The Hatch is busy", 503);
+  if (!copy) return false;
   const auto &st = *copy;
   const int r = ring::ring_size(st);
   doc["rev"] = revision();
@@ -250,7 +254,7 @@ Reply Api::items_() {
     if (f.used) item_json_(o, f);
   }
   doc["sched_room"] = ring::free_entry(st.schedules) >= 0 && ring::free_slot_above(st, r) >= 0;
-  return internal::json(doc);
+  return !doc.overflowed();
 }
 // The routines and the top ring's order that the original firmware kept on the card (its RDL_data.ini), byte for
 // byte: a binary file, so its kind says so. 404 with the reason where there is none.
@@ -269,7 +273,7 @@ Reply Api::op_recent_(const Ask &ask) {
   return recent_(ask.doc["offset"].as<unsigned>(), 8);
 }
 Reply Api::recent_(size_t offset, size_t count) {
-  JsonDocument doc;
+  auto doc = document_();
   auto list = doc["recent"].to<JsonArray>();
   const auto events = dev_.recent();
   size_t i = offset;
@@ -283,7 +287,7 @@ Reply Api::recent_(size_t offset, size_t count) {
   }
   doc["next"] = i < events.size() ? static_cast<int>(i) : -1;
   doc["up"] = dev_.uptime_s();
-  return internal::json(doc);
+  return internal::list_json(doc, dev_.largest_block());
 }
 void Api::item_json_(JsonObject o, const Favorite &favorite) {
   internal::step_json(o, favorite);
@@ -316,12 +320,12 @@ Reply Api::library_(const std::string &query) {
   const std::string dir = internal::query_value(query, "dir");
   const int offset = std::atoi(internal::query_value(query, "offset").c_str());
   // Keep the list, JSON tree and reply from competing for the last contiguous block at startup.
-  const auto busy = [] { return Reply{503, R"({"ok":false,"error":"The Hatch is busy"})"}; };
-  const auto block = dev_.largest_block(), free = dev_.memory_free();
+  using internal::busy;
+  const auto block = dev_.largest_block(), free = dev_.buffer_free();
   if (block < 8192 || (free && free < 32768)) return busy();
   const int limit = block < 24576 || (free && free < 57344) || dev_.uptime_s() < 100 ? 12 : 48;
   const auto list = dev_.library(dir.empty() ? "/" : dir, offset, limit);
-  JsonDocument doc;
+  auto doc = document_();
   if (!list.error.empty()) {
     doc["ok"] = false;
     doc["error"] = list.error;
@@ -336,11 +340,6 @@ Reply Api::library_(const std::string &query) {
   }
   doc["next"] = list.next;
   doc["more"] = list.more;
-  const size_t bytes = measureJson(doc);
-  if (doc.overflowed() || dev_.largest_block() < bytes + 4096) return busy();
-  Reply reply;
-  reply.body.reserve(bytes);
-  serializeJson(doc, reply.body);
-  return reply;
+  return internal::list_json(doc, dev_.largest_block());
 }
 }  // namespace esphome::hatch_web

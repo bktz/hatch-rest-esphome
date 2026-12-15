@@ -46,7 +46,7 @@
 namespace esphome::hatch_web {
 class Api {
  public:
-  explicit Api(Device &device) : dev_(device) {}
+  explicit Api(Device &device, ArduinoJson::Allocator *allocator = nullptr) : dev_(device), allocator_(allocator) {}
   Reply handle(const Request &req);
   // Changes whenever the ring, the schedules or their options change, whoever changed them and wherever (the
   // Hatch counts every write of them: Device::stores_revision), and when the label or the timezone do: a reader
@@ -67,6 +67,9 @@ class Api {
 
  protected:
   Device &dev_;
+  // On the device ESPHome supplies its PSRAM-first allocator. Host callers can use ArduinoJson's default.
+  ArduinoJson::Allocator *allocator_;
+  JsonDocument document_() const { return allocator_ ? JsonDocument(allocator_) : JsonDocument(); }
   // The changes that are not the Hatch's lists (the label, the timezone), counted here.
   uint32_t own_revision_{0};
   // The request being answered is Home Assistant's (handle()).
@@ -76,7 +79,19 @@ class Api {
     explicit HomeAssistant(bool &f) : flag(f) { flag = true; }
     ~HomeAssistant() { flag = false; }
   };
-  std::unique_ptr<ring::Stores> copy_stores_();
+  // Large temporary objects must stay off the main loop stack. ESPHome can use external RAM for them.
+  template<typename T> static auto scratch_() {
+#ifdef USE_ESP32
+    return RAMAllocator<T>().make_unique();
+#else
+    return std::unique_ptr<T>(new (std::nothrow) T{});
+#endif
+  }
+  auto copy_stores_() {
+    auto copy = scratch_<ring::Stores>();
+    if (copy) dev_.copy_stores(*copy);
+    return copy;
+  }
   bool in_use_(const std::string &uri);
   // Changing the ring or the schedules: on a copy, then both records at once. The Hatch holds the only copy of
   // them, so the page and Home Assistant both change it here and each reads the other's change back (revision()).
@@ -95,6 +110,7 @@ class Api {
   Reply about_(const access::Where &where);
   Reply state_(const access::Where &where);
   void controls_(JsonDocument &doc);
+  bool fill_items_(JsonDocument &doc);
   Reply items_();
   void time_(JsonDocument &doc);
   Reply recent_(size_t offset = 0, size_t count = hatch_plus::RECENT_COUNT);

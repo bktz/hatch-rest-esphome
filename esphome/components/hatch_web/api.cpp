@@ -60,21 +60,37 @@ void Api::ha_items(long offset, JsonObject out, size_t limit) {
     out["data"] = "";
     return;
   }
-  Request req;
-  req.path = "/api/items";
-  req.ha = true;
-  const Reply r = handle(req);
-  out["status"] = r.status;
-  if (r.status != 200) {
+  const HomeAssistant scope(ha_);
+  const auto busy = [&] {
+    const auto r = internal::busy();
+    out["status"] = r.status;
     out["body"] = r.body;
-    return;
+  };
+  auto doc = document_();
+  if (!fill_items_(doc)) return busy();
+  internal::PieceWriter piece(offset, limit);
+  // The action normally asks for at most HA_ITEMS_PIECE. Count as we write, even past the
+  // last character we need. Only measure separately for a tight heap or an oversized request.
+  if (offset >= 0 && limit > 0) {
+    const size_t block = dev_.largest_block();
+    size_t bytes = std::max<size_t>(4, limit);
+    if (bytes > HA_ITEMS_PIECE || block < bytes + 4097) {
+      const size_t total = measureJson(doc);
+      const size_t from = static_cast<size_t>(offset);
+      bytes = from < total ? std::min(total - from, bytes) : 0;
+      if (bytes && block < bytes + 4097) return busy();
+    }
+    piece.data.reserve(bytes + 1);
   }
-  const internal::Piece piece = internal::piece_of(r.body, offset, limit);
+  serializeJson(doc, piece);
+  piece.finish();
+  doc.clear();
+  out["status"] = 200;
   out["rev"] = revision();
-  out["total"] = r.body.size();
+  out["total"] = piece.total;
   out["offset"] = offset;
   out["next"] = piece.next;
-  out["data"] = piece.data;
+  if (!out["data"].set(piece.data)) busy();
 }
 // hatch_stock(offset): the routine file the original firmware kept on the card (GET /api/stock), for a reader that
 // reaches the Hatch only through Home Assistant: the piece of `limit` bytes that starts at `offset`, in base64.
@@ -109,18 +125,12 @@ void Api::ha_stock(long offset, JsonObject out, size_t limit) {
   out["next"] = from + count < total ? static_cast<long>(from + count) : -1L;
   out["data"] = data;
 }
-std::unique_ptr<ring::Stores> Api::copy_stores_() {
-  // The favorites store alone is nearly 5 KiB. Keep it off the ESP32 loop stack.
-  std::unique_ptr<ring::Stores> copy(new (std::nothrow) ring::Stores);
-  if (copy) dev_.copy_stores(*copy);
-  return copy;
-}
 // A touch-ring item or a schedule plays this file, in its first step or a later one. (The card does not tell
 // capitals from small letters: "/Recordings/A.mp3" and "/recordings/a.MP3" are one file.)
 bool Api::in_use_(const std::string &uri) {
   auto copy = copy_stores_();
   // (A plan holds every later step's sound: kept off the loop's stack like the stores.)
-  std::unique_ptr<hatch_plus::RoutinePlan> plan(new (std::nothrow) hatch_plus::RoutinePlan);
+  auto plan = scratch_<hatch_plus::RoutinePlan>();
   if (!copy || !plan) return true;  // not known: treated as used, so nothing is taken away from under a schedule
   for (const auto &f : copy->favorites.favorites) {
     if (!f.used) continue;

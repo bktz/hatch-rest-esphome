@@ -243,6 +243,8 @@ class Device {
   virtual uint32_t largest_block() { return UINT32_MAX; }
   // Memory free now, in bytes (0: not told).
   virtual uint32_t memory_free() { return 0; }
+  // Internal RAM usable by byte buffers. The general counter can include instruction-only space.
+  virtual uint32_t buffer_free() { return memory_free(); }
   virtual void restart() = 0;
   virtual LibraryList library(const std::string &directory, int offset, int limit) = 0;
   // The favourites Hatch's own app saved on the card (one JSON text): "" and the text, or why there is none.
