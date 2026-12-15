@@ -1,0 +1,30 @@
+name: Mac SD card read test
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths:
+      - tests/host/sd_cache/loop_test.cpp
+      - esphome/components/sd_cache/card_feed.h
+      - esphome/components/sd_cache/pass_loop.h
+      - esphome/components/sd_cache/player_tuning.h
+      - .github/workflows/mac-card-read.yml
+  pull_request:
+    paths:
+      - tests/host/sd_cache/loop_test.cpp
+      - esphome/components/sd_cache/card_feed.h
+      - esphome/components/sd_cache/pass_loop.h
+      - esphome/components/sd_cache/player_tuning.h
+      - .github/workflows/mac-card-read.yml
+permissions:
+  contents: read
+jobs:
+  loop:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check repeated playback and read errors with macOS stdio
+        run: |
+          c++ -std=c++20 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I esphome/components/sd_cache tests/host/sd_cache/loop_test.cpp -o "$RUNNER_TEMP/loop_test"
+          "$RUNNER_TEMP/loop_test" "$RUNNER_TEMP"

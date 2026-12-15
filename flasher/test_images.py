@@ -112,15 +112,18 @@ class ImageUploads(unittest.TestCase):
         self.assertEqual(self.app.payloads, {})
 
     def test_origin_host_and_local_address_guards(self):
+        # The server must reply before reading the upload. Sending a body here can lose
+        # the 403 on Windows when the server closes with unread data in the socket.
+        length = {"Content-Length": str(len(application()))}
         for headers in ({"Origin": "http://evil.example"},
                         {"Origin": "https://" + self.host},
                         {"Host": "localhost:" + str(self.server.server_port)},
                         {"Origin": ""}):
             with self.subTest(headers=headers):
-                status, _ = self.upload(bytes(application()), headers=headers)
+                status, _ = self.upload(None, headers={**length, **headers})
                 self.assertEqual(status, 403)
         with patch.object(Handler, "local", return_value=False):
-            status, _ = self.upload(bytes(application()))
+            status, _ = self.upload(None, headers=length)
         self.assertEqual(status, 403)
         self.assertEqual(self.app.payloads, {})
 

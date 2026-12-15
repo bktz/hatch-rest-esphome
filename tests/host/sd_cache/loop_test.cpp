@@ -5,6 +5,7 @@
 #include "card_feed.h"
 #include "pass_loop.h"
 #include <cassert>
+#include <cerrno>
 #include <cstring>
 #include <string>
 #include <unistd.h>
@@ -87,11 +88,30 @@ static ssize_t failing_read(void *cookie, char *buffer, size_t size) {
   }
   return ssize_t(fread(buffer, 1, std::min<size_t>(size, size_t(f->good - at)), f->real));
 }
-static int failing_seek(void *cookie, off64_t *offset, int whence) {
+static long failing_seek(void *cookie, long offset, int whence) {
   auto *f = static_cast<Failing *>(cookie);
-  if (fseek(f->real, long(*offset), whence) != 0) return -1;
-  *offset = ftell(f->real);
-  return 0;
+  return fseek(f->real, offset, whence) == 0 ? ftell(f->real) : -1;
+}
+
+// Both stdio APIs exercise the same read error, but their seek callbacks report the new position differently.
+static FILE *open_failing(Failing *file) {
+#if defined(__APPLE__)
+  return funopen(file,
+                 [](void *p, char *buf, int n) { return int(failing_read(p, buf, size_t(n))); },
+                 nullptr,
+                 [](void *p, fpos_t pos, int whence) { return fpos_t(failing_seek(p, long(pos), whence)); },
+                 nullptr);
+#else
+  cookie_io_functions_t io{};
+  io.read = failing_read;
+  io.seek = [](void *p, off64_t *pos, int whence) {
+    const long at = failing_seek(p, long(*pos), whence);
+    if (at < 0) return -1;
+    *pos = at;
+    return 0;
+  };
+  return fopencookie(file, "rb", io);
+#endif
 }
 
 int main(int argc, char **argv) {
@@ -206,8 +226,7 @@ int main(int argc, char **argv) {
     Session session(heard);
     Failing failing{fopen(path.c_str(), "rb"), 100000};
     assert(failing.real != nullptr);
-    cookie_io_functions_t io = {failing_read, nullptr, failing_seek, nullptr};
-    session.feed.file = fopencookie(&failing, "rb", io);
+    session.feed.file = open_failing(&failing);
     assert(session.feed.file != nullptr);
     setvbuf(session.feed.file, nullptr, _IOFBF, CARD_READ_CHUNK);
     // Two whole passes, then the card fails 8192 bytes into the third.
