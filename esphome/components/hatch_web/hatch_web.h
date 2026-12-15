@@ -179,7 +179,7 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
   // Something else has the radio until the next start (the Bluetooth speaker, components/hatch_bluetooth): the Wi-Fi
   // is off and stays off, so travel mode's looks for home, its page network and the set-up network all stand still.
   void set_radio_taken(bool taken) { radio_taken_ = taken; }
-  bool radio_taken() const { return radio_taken_; }
+  bool radio_taken() const override { return radio_taken_; }
 #ifdef USE_HATCH_WEB_TRAVEL
   // Travel mode (travel.h). The generated set-up code calls travel_early() before anything is set up: a Hatch that
   // was left in travel mode does not start its Wi-Fi at all.

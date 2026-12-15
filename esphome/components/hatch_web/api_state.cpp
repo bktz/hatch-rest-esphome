@@ -102,6 +102,7 @@ Reply Api::state_(const access::Where &where) {
   doc["fw"] = dev_.firmware();
   const bool ha = dev_.home_assistant();
   doc["ha"] = ha;
+  if (dev_.radio_taken()) doc["bluetooth"] = true;
   doc["setup"] = setup;
   doc["browser_password"] = dev_.browser_password_enabled();
   doc["first_login"] = dev_.first_login_required();

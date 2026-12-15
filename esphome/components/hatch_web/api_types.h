@@ -174,6 +174,7 @@ class Device {
   virtual std::string name() = 0;        // as built ("Hatch Test1 2a5d3c")
   virtual std::string firmware() = 0;
   virtual bool home_assistant() = 0;     // one is connected: the time is its
+  virtual bool radio_taken() const { return false; }
   virtual uint32_t uptime_s() = 0;
   virtual LightNow light() = 0;
   virtual SoundNow sound() = 0;

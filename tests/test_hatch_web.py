@@ -49,6 +49,13 @@ def test_every_request_of_the_page(tmp_path):
     assert "web api ok" in out
 
 
+def test_bluetooth_uses_cached_sounds_until_the_list_is_opened():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    subprocess.run([node, str(ROOT / "tests/page/bluetooth_library_test.mjs")], check=True)
+
+
 def test_the_packed_page_is_what_the_sources_give():
     """page_gz.h (what the firmware serves) is built from the files in page/ and catalog.json: it must not lag behind."""
     done = subprocess.run(["python3", str(ROOT / "esphome/components/hatch_web/build_page.py"), "--check"], capture_output=True, text=True)

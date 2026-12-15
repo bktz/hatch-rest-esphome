@@ -304,6 +304,12 @@ int main() {
     assert(r.refused(R"({"op":"snooze"})", 409));
     assert(r.get("/api/state")["snooze_minutes"] == 0 && r.doc["snoozed_minutes"] == 0);
   }
+  { // A browser only needs to defer the sound list during a Bluetooth boot.
+    Rig r;
+    assert(r.get("/api/state")["bluetooth"].isNull());
+    r.dev.bluetooth = true;
+    assert(r.get("/api/state")["bluetooth"] == true);
+  }
   { // What is on now.
     Rig r;
     r.dev.light_now = LightNow{true, false, {0, 255, 0, 0}, 0.4f};

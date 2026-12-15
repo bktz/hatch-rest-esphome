@@ -18,6 +18,7 @@ namespace esphome::hatch_web {
 class FakeDevice : public Device {
  public:
   bool ha{false}, lock{false}, time_valid{true}, fail_save{false};
+  bool bluetooth{false};
   bool browser_auth{true}, first_login{false}, setup_network{false};
   std::vector<WifiSeen> seen;
   UpdateNow up;
@@ -90,6 +91,7 @@ class FakeDevice : public Device {
   std::string name() override { return "Hatch Test"; }
   std::string firmware() override { return "2026.10.0 (pretend)"; }
   bool home_assistant() override { return ha; }
+  bool radio_taken() const override { return bluetooth; }
   uint32_t uptime_s() override { return uptime; }
   LightNow light() override { return light_now; }
   bool effects{true};

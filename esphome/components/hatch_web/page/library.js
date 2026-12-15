@@ -8,9 +8,10 @@ function soundStars() {
   return S.stars;
 }
 const filesKey = () => `hatch-files:${S.s ? S.s.name : ""}`;
-async function readFiles(force) {
+async function readFiles(force, cacheOnly = false) {
   if (S.reading) return;
   if (!force) { const c = store.get(filesKey()); if (c && c.v === 2) { S.files = c.files; render(); return; } }
+  if (cacheOnly) return;
   S.reading = true; render();
   try {
     const files = [];

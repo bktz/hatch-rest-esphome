@@ -81,8 +81,8 @@ async function poll() {
     // What is kept on the Hatch, and what stays as it is until its next start: read once, and again when "rev" changes.
     if (!s.first_login && !s.needs_button) {
       if (!S.items || s.rev !== S.items.rev || s.rev !== rev) S.items = await get("/api/items");
-      // The sounds on the card: read by itself once a browser (kept there), not only when the sound list is opened.
-      if (!S.files && !S.autoFiles && !s.setup) { S.autoFiles = true; readFiles(false); }
+      // In Bluetooth mode use the browser cache and leave the card idle until someone asks for sounds.
+      if (!S.files && !S.autoFiles && !s.setup) { S.autoFiles = true; readFiles(false, !!s.bluetooth); }
       // (Also when a page password is set or taken off: what the Hatch tells about itself depends on it.)
       if (!S.about || s.rev !== S.about.rev || S.aboutSigned !== s.has_password) { S.about = await get("/api/about"); S.aboutSigned = s.has_password; }
     }
