@@ -1,2 +1,4 @@
 # A shell script with Windows line ends does not run: keep these as they are on every system.
 *.sh text eol=lf
+# A blank context line in a unified diff starts with one space.
+esphome/components/hatch_stream/*.patch text eol=lf whitespace=-blank-at-eol

@@ -22,13 +22,20 @@ def test_normal_mode_gives_bluetooth_its_memory_back_and_wifi_stays_off_in_bluet
     setup = src[src.index("void HatchBluetooth::setup()"):src.index("bool HatchBluetooth::start_bluetooth_()")]
     # The note is read (and used up) before anything else is decided.
     assert setup.index("take(rtc_mode_note") < setup.index("esp_bt_mem_release")
-    normal = setup[setup.index("if (this->mode_ == Mode::NORMAL)"):setup.index("set_enable_on_boot(false)")]
+    normal = setup[setup.index("if (this->mode_ == Mode::NORMAL)"):setup.index("speaker_mode = true;")]
     assert "esp_bt_mem_release(ESP_BT_MODE_BTDM)" in normal and "return;" in normal
     assert "start_bluetooth_()" not in normal
     assert "RTC_NOINIT_ATTR ModeNote rtc_mode_note" in src
+    assert "set_enable_on_boot(false)" not in src
+    assert "if (!speaker_mode || config == nullptr) return __real_esp_wifi_init(config);" in src
+    assert "station->is_connected()" in src and "station->is_roaming_scan_active()" in src
+    assert "this->roaming_.update(*station, sending, now)" in src
+    assert "ESP_COEX_PREFER_BALANCE" in src
+    assert "writer_chunk = storage;" in src and "storage + CHUNK_BYTES" in src
+    assert "static uint8_t chunk[" not in src
 
 
-def test_bluetooth_mode_keeps_everything_else_off_the_radio():
+def test_bluetooth_mode_defers_setup_and_travel_scans():
     """While the Bluetooth speaker has the radio, the page component leaves the Wi-Fi alone (travel mode's looks for
     home, its page network, the set-up network), a firmware on trial waits, and the nightly update does not look."""
     web = ROOT / "esphome/components/hatch_web"

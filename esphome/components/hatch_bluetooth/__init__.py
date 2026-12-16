@@ -36,6 +36,9 @@ CONFIG_SCHEMA = cv.Schema({
 
 async def to_code(config):
     wifi.enable_runtime_roaming_suppression()
+    esp32.include_builtin_idf_component("esp_coex")
+    cg.add_build_flag("-Wl,--wrap=esp_wifi_init")
+    cg.add_build_flag("-Wl,--wrap=esp_wifi_scan_start")
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
     cg.add(var.set_name(config[CONF_NAME]))

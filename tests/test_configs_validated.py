@@ -376,7 +376,13 @@ def test_the_bluetooth_build_is_the_release_image_with_the_speaker_mode_on_top(b
     assert way.index("if (id(hatch_bt).is_bluetooth()) id(hatch_web_page).no_wait_at_next_start();") < way.index("id(hatch_bt).switch_mode(true);")
     # While the speaker has the radio: the page leaves the Wi-Fi alone, a firmware on trial waits, the nightly update
     # does not look.
-    assert "if (id(hatch_bt).is_bluetooth()) id(hatch_web_page).set_radio_taken(true);" in lambdas(bluetooth["esphome"]["on_boot"])
+    boot = lambdas(bluetooth["esphome"]["on_boot"])
+    assert "if (id(hatch_bt).is_bluetooth()) {" in boot
+    assert "id(hatch_web_page).set_radio_taken(true);" in boot
+    assert "id(sendspin_hub).set_enabled(false);" in boot
+    assert "if (id(hatch_bt).is_bluetooth()) id(firmware_update).pause_for_speaker();" in boot
+    assert mode["buffer_size"] == 131072
+    assert "hatch_stream" in release and "hatch_stream" in bluetooth
     everything = lambdas(bluetooth)
     assert "set_network_held(id(hatch_web_page).travel() || id(hatch_web_page).radio_taken())" in everything
     assert "id(hatch_web_page).travel() || id(hatch_web_page).radio_taken()) return;" in everything

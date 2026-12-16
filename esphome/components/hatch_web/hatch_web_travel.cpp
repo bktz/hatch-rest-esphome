@@ -87,8 +87,8 @@ void HatchWeb::travel_loop_() {
   if (step == scan::Step::RESULT || step == scan::Step::GAVE_UP) {
     bool seen = false;
     if (step == scan::Step::RESULT) {
-      static wifi_ap_record_t records[radio_scan::MAX_SEEN];
-      const uint16_t count = radio_scan::take(records, radio_scan::MAX_SEEN);
+      uint16_t count = 0;
+      const auto *records = radio_scan::take(count);
       // By its name, not by "something was seen": only the home network counts.
       for (uint16_t i = 0; i < count && !seen; i++) seen = this->home_ssid_ == reinterpret_cast<const char *>(records[i].ssid);
     } else {

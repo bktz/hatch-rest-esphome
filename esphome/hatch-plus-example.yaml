@@ -702,6 +702,8 @@ speaker:
   channel: mono
   bits_per_sample: 16bit
   sample_rate: 48000
+hatch_stream:
+
 sendspin:
   id: sendspin_hub
 media_source:
@@ -1396,6 +1398,7 @@ external_components:
   - hatch_display
   - sd_cache
   - speaker_source
+  - hatch_stream
   - hatch_plus
   - hatch_accelerometer
   - hatch_plus_power

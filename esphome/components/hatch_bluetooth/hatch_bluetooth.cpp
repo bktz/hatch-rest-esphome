@@ -8,6 +8,8 @@
 #include "esphome/components/wifi/wifi_component.h"
 #include "esphome/components/audio/audio.h"
 #include <esp_bt.h>
+#include <esp_coexist.h>
+#include <esp_wifi.h>
 #include <esp_bt_main.h>
 #include <esp_bt_device.h>
 #include <esp_gap_bt_api.h>
@@ -17,6 +19,7 @@
 #include <esp_attr.h>
 #include <esp_heap_caps.h>
 #include <esp_system.h>
+#include <algorithm>
 #include <cstring>
 
 namespace esphome::hatch_bluetooth {
@@ -29,6 +32,36 @@ static RTC_NOINIT_ATTR ModeNote rtc_mode_note;
 // The Bluetooth stack calls back with no argument of ours, so the one instance is found here.
 static HatchBluetooth *instance = nullptr;
 static StaticStreamBuffer_t audio_control;
+
+// Choose once at boot. Leave the normal Wi-Fi profile untouched for music streaming.
+static bool speaker_mode = false;
+static constexpr size_t CHUNK_BYTES = 2048;
+static uint8_t *writer_chunk = nullptr;
+
+extern "C" esp_err_t __real_esp_wifi_init(const wifi_init_config_t *);
+extern "C" esp_err_t __wrap_esp_wifi_init(const wifi_init_config_t *config) {
+  if (!speaker_mode || config == nullptr) return __real_esp_wifi_init(config);
+  auto station = *config;
+  station.static_rx_buf_num = 6;
+  station.rx_ba_win = 6;
+  return __real_esp_wifi_init(&station);
+}
+
+// Short visits off channel for a background roam. Full scans for initial
+// connection, reconnects, setup and travel keep their normal dwell times.
+extern "C" esp_err_t __real_esp_wifi_scan_start(const wifi_scan_config_t *, bool);
+extern "C" esp_err_t __wrap_esp_wifi_scan_start(const wifi_scan_config_t *config, bool blocking) {
+  auto *station = wifi::global_wifi_component;
+  if (!speaker_mode || config == nullptr || blocking || config->channel != 0 ||
+      config->scan_type != WIFI_SCAN_TYPE_ACTIVE || !config->coex_background_scan || station == nullptr ||
+      !station->is_connected() || !station->is_roaming_scan_active())
+    return __real_esp_wifi_scan_start(config, blocking);
+  auto scan = *config;
+  scan.scan_time.active.min = 15;
+  scan.scan_time.active.max = 35;
+  scan.home_chan_dwell_time = 120;
+  return __real_esp_wifi_scan_start(&scan, blocking);
+}
 
 // ---- callbacks, on the Bluetooth tasks: note what happened and return --------------------------------------
 static void on_audio(const uint8_t *data, uint32_t length) {
@@ -125,26 +158,42 @@ void HatchBluetooth::setup() {
     esp_bt_mem_release(ESP_BT_MODE_BTDM);
     return;
   }
-  // One radio, and not the memory for both: Wi-Fi stays off for this start. Its component still sets up the
-  // network layer that the other components expect.
-  if (wifi::global_wifi_component != nullptr) wifi::global_wifi_component->set_enable_on_boot(false);
+  speaker_mode = true;
   this->last_phone_pref_ = global_preferences->make_preference<uint8_t[6]>(0x48425032);  // HBP2
   if (!this->last_phone_pref_.load(&this->last_phone_)) memset(this->last_phone_, 0, 6);
   this->started_ms_ = millis();
   this->quiet_since_ms_ = this->started_ms_;
   this->running_ = this->start_bluetooth_();
+  if (this->running_ && esp_coex_preference_set(ESP_COEX_PREFER_BALANCE) != ESP_OK)
+    ESP_LOGW(TAG, "Could not set the radio coexistence preference");
   if (!this->running_) {
-    // No Bluetooth and no Wi-Fi is no use to anyone: back to normal mode (the note is already used up).
+    // The one-shot mode request has already been consumed.
     ESP_LOGE(TAG, "Bluetooth did not start; restarting into normal mode");
-    this->restart_pending_ = true;
-    this->restart_at_ms_ = millis() + 3000;
+    this->restart_after_failure();
   }
 }
+
+void HatchBluetooth::restart_after_failure() {
+  this->running_ = false;
+  this->restart_pending_ = true;
+  this->restart_at_ms_ = millis() + 3000;
+}
+
 bool HatchBluetooth::start_bluetooth_() {
-  // The sound waits here between the Bluetooth task and the player. In the big external memory when there is some.
-  auto *storage = static_cast<uint8_t *>(heap_caps_malloc_prefer(pcm_storage_bytes(this->buffer_bytes_), 2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT));
+  // Allocate the writer block and the stream together, only for this boot.
+  // Prefer a larger cushion in external RAM. Cap the fallback at 64 KiB.
+  const size_t preferred = this->buffer_bytes_;
+  auto *storage = static_cast<uint8_t *>(
+      heap_caps_malloc(CHUNK_BYTES + pcm_storage_bytes(preferred), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (storage == nullptr) {
+    this->buffer_bytes_ = std::min<uint32_t>(65536, this->buffer_bytes_);
+    storage = static_cast<uint8_t *>(heap_caps_malloc_prefer(CHUNK_BYTES + pcm_storage_bytes(this->buffer_bytes_),
+                                                            2, MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT));
+  }
   if (storage == nullptr) return false;
-  this->audio_ = xStreamBufferCreateStatic(pcm_storage_bytes(this->buffer_bytes_), 1, storage, &audio_control);
+  writer_chunk = storage;
+  this->audio_ = xStreamBufferCreateStatic(pcm_storage_bytes(this->buffer_bytes_), 1, storage + CHUNK_BYTES,
+                                          &audio_control);
   if (this->audio_ == nullptr) return false;
 
   esp_bt_controller_mem_release(ESP_BT_MODE_BLE);
@@ -187,7 +236,7 @@ bool HatchBluetooth::start_bluetooth_() {
     return false;
   }
   esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_GENERAL_DISCOVERABLE);
-  ESP_LOGI(TAG, "Bluetooth speaker \"%s\" is on; Wi-Fi is off until the next start", this->name_.c_str());
+  ESP_LOGI(TAG, "Bluetooth speaker \"%s\" is on", this->name_.c_str());
   return true;
 }
 void HatchBluetooth::switch_mode(bool by_button) {
@@ -268,7 +317,7 @@ void HatchBluetooth::loop() {
   }
 }
 void HatchBluetooth::dump_config() {
-  ESP_LOGCONFIG(TAG, "Hatch Bluetooth:\n  Mode: %s\n  Name: %s", this->mode_ == Mode::BLUETOOTH ? "Bluetooth speaker (Wi-Fi off)" : "normal",
+  ESP_LOGCONFIG(TAG, "Hatch Bluetooth:\n  Mode: %s\n  Name: %s", this->mode_ == Mode::BLUETOOTH ? "Bluetooth speaker" : "normal",
                 this->name_.c_str());
   ESP_LOGCONFIG(TAG, "  Internal memory free: %u KB (largest block %u KB)",
                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
@@ -312,23 +361,32 @@ void HatchBluetooth::drop_audio() {
 // ---- the source --------------------------------------------------------------------------------------------
 void HatchBluetoothSource::setup() {
   if (this->parent_ == nullptr || !this->parent_->is_bluetooth()) return;
-  xTaskCreate(writer_task, "bt_audio", 4096, this, 5, &this->writer_);
+  if (this->parent_->is_running() && xTaskCreate(writer_task, "bt_audio", 4096, this, 5, &this->writer_) != pdPASS)
+    this->parent_->restart_after_failure();
 }
 // Takes the sound out of the buffer and hands it to the player, which may make it wait. Whole stereo samples only.
 void HatchBluetoothSource::writer_task(void *arg) {
   auto *self = static_cast<HatchBluetoothSource *>(arg);
-  static uint8_t chunk[2048];
+  uint8_t *const chunk = writer_chunk;
+  bool primed = false;
   size_t held = 0;
   while (true) {
     if (!self->playing_.load()) {
       held = 0;
+      primed = false;
       self->parent_->drop_audio();  // nobody is listening: do not let old sound pile up
       vTaskDelay(pdMS_TO_TICKS(20));
       continue;
     }
-    held += self->parent_->read_audio(chunk + held, sizeof(chunk) - held, 20);
+    held += self->parent_->read_audio(chunk + held, CHUNK_BYTES - held, 20);
     const size_t whole = pcm_bytes(held);
     if (whole == 0) continue;
+    if (!primed) {
+      // Let the callback build up a short lead before feeding the speaker.
+      const uint32_t start = millis();
+      while (self->playing_.load() && millis() - start < 140) vTaskDelay(pdMS_TO_TICKS(5));
+      primed = true;
+    }
     const audio::AudioStreamInfo format(16, 2, self->parent_->sample_rate());
     size_t done = 0;
     while (done < whole && self->playing_.load()) done += self->write_output(chunk + done, whole - done, 50, format);

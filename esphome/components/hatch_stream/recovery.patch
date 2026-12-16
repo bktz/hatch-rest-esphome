@@ -1,0 +1,121 @@
+--- a/src/sync_task.cpp
++++ b/src/sync_task.cpp
+@@ -217,6 +217,20 @@
+ // Private sync helpers
+ // ============================================================================
+ 
++// At 48 kHz mono, 1024 bytes covers one 10 ms DMA buffer plus just 32 frames.
++// Give the sink full buffers before the first playback report. Use only
++// unused decoder storage before loading the first chunk. No extra allocation.
++static constexpr uint32_t FLAC_PRIME_MS = 50;
++static constexpr size_t FLAC_PRIME_BYTES = FLAC_PRIME_MS * 48 * 2;
++static bool prime_flac(const SyncContext& context) {
++    return context.initial_decode && context.decode_buffer != nullptr &&
++           context.decode_buffer->available() == 0 && context.decode_buffer->free() >= FLAC_PRIME_BYTES &&
++           context.decoder->get_current_codec() == SendspinCodecFormat::FLAC &&
++           context.current_stream_info.get_sample_rate() == 48000 &&
++           context.current_stream_info.get_bits_per_sample() == 16 &&
++           context.current_stream_info.get_channels() == 1;
++}
++
+ SyncTaskState SyncTask::handle_initial_sync(SyncContext& sync_context) {
+     if (!sync_context.initial_decode) {
+         // Priming done. process_playback_progress() queued the extra startup silence on the first
+@@ -231,11 +245,22 @@
+ 
+     if (sync_context.silence_remaining == 0) {
+         sync_context.silence_remaining = frame_aligned_silence_bytes(
+-            sync_context.current_stream_info, PlayerRoleConfig::INITIAL_SYNC_PRIMING_MS);
++            sync_context.current_stream_info,
++            prime_flac(sync_context) ? (sync_context.buffered_frames == 0 ? FLAC_PRIME_MS : 20U)
++                                     : PlayerRoleConfig::INITIAL_SYNC_PRIMING_MS);
+     }
+     this->send_pending_silence(sync_context);
+ 
+     return SyncTaskState::INITIAL_SYNC;
++}
++
++// After an underrun the sink may stop reporting progress. Its old
++// endpoint no longer tells us which frames are still playable. Ignore
++// buffered or just-drained audio, startup, seeks and non-FLAC streams.
++static bool drained_flac(const SyncContext& ctx, int64_t now) {
++    return !ctx.aligning && !ctx.initial_decode && ctx.buffered_frames == 0 &&
++           ctx.new_audio_client_playtime > 0 && now - ctx.new_audio_client_playtime > 40000 &&
++           ctx.decoder->get_current_codec() == SendspinCodecFormat::FLAC;
+ }
+ 
+ SyncTaskState SyncTask::handle_load_chunk(SyncContext& sync_context) {
+@@ -255,6 +280,32 @@
+             this->fill_underflow_silence(sync_context);
+         }
+         return SyncTaskState::LOAD_CHUNK;
++    }
++    if (chunk_type(sync_context.encoded_item) == CHUNK_TYPE_ENCODED_AUDIO) {
++        const int64_t now = platform_time_us();
++        if (drained_flac(sync_context, now)) {
++            if (!sync_context.sync_lost) {
++                sync_context.sync_lost = true;
++                SS_LOGW(TAG, "FLAC output drained for %" PRId64 " us",
++                        now - sync_context.new_audio_client_playtime);
++            }
++            const int64_t play_at =
++                this->player_impl_->client->get_client_time(server_timestamp(sync_context.encoded_item)) -
++                static_cast<int64_t>(this->player_impl_->get_effective_output_delay_ms()) * US_PER_MS -
++                this->player_impl_->config.fixed_delay_us;
++            // Drain old packets without decoding or waking the output for each one.
++            // Keep the first potentially useful packet through normal sink priming.
++            if (play_at + static_cast<int64_t>(MAX_AUDIO_CHUNK_MS) * US_PER_MS <= now) {
++                this->inbound_.return_item(sync_context.encoded_item);
++                sync_context.encoded_item = nullptr;
++                return SyncTaskState::LOAD_CHUNK;
++            }
++            sync_context.initial_decode = true;
++            sync_context.aligning = true;
++            sync_context.hard_syncing = true;
++            sync_context.silence_remaining = 0;
++            return SyncTaskState::INITIAL_SYNC;
++        }
+     }
+     DecodeResult decode_result = this->decode_chunk(sync_context);
+     if ((decode_result == DecodeResult::SKIPPED) || (decode_result == DecodeResult::FAILED)) {
+@@ -389,7 +440,14 @@
+         return;
+     }
+ 
+-    size_t chunk = std::min<size_t>(sync_context.silence_remaining, sizeof(silence_scratch));
++    const bool first_fill = prime_flac(sync_context);
++    size_t chunk = std::min<size_t>(sync_context.silence_remaining,
++                                    first_fill ? FLAC_PRIME_BYTES : sizeof(silence_scratch));
++    uint8_t* zeros = silence_scratch;
++    if (first_fill) {
++        zeros = sync_context.decode_buffer->get_buffer_end();
++        std::memset(zeros, 0, chunk);
++    }
+     // Push whole frames only: the scratch size is not necessarily a multiple of bytes_per_frame
+     // (e.g. 24-bit stereo), and unaligned writes would mis-account playtime in track_sent_audio()
+     // and can violate frame-alignment expectations of some sinks. silence_remaining is itself
+@@ -402,7 +460,7 @@
+     }
+     size_t bytes_written = 0;
+     if (this->player_impl_->listener != nullptr) {
+-        bytes_written = this->player_impl_->listener->on_audio_write(silence_scratch, chunk,
++        bytes_written = this->player_impl_->listener->on_audio_write(zeros, chunk,
+                                                                      AUDIO_WRITE_TIMEOUT_MS);
+     }
+     this->track_sent_audio(sync_context, bytes_written);
+@@ -626,7 +684,14 @@
+             static_cast<int64_t>(this->player_impl_->get_effective_output_delay_ms()) * US_PER_MS -
+             this->player_impl_->config.fixed_delay_us;
+ 
+-        if (client_timestamp < sync_context.new_audio_client_playtime - HARD_SYNC_THRESHOLD_US) {
++        // A slightly late FLAC packet may still have playable frames. Decode
++        // it and let handle_synchronize_audio trim just its late prefix. Keep
++        // the fast discard for packets whose entire payload must be stale.
++        const int64_t discard_after_us =
++            sync_context.decoder->get_current_codec() == SendspinCodecFormat::FLAC
++                ? static_cast<int64_t>(MAX_AUDIO_CHUNK_MS) * US_PER_MS
++                : HARD_SYNC_THRESHOLD_US;
++        if (client_timestamp < sync_context.new_audio_client_playtime - discard_after_us) {
+             // This chunk will arrive too late to be played, skip it!
+             this->inbound_.return_item(sync_context.encoded_item);
+             sync_context.encoded_item = nullptr;

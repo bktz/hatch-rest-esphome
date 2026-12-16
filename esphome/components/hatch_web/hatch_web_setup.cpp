@@ -181,8 +181,8 @@ static bool start_setup_scan() {
 }
 // The networks the look around saw, strongest first, one line a name.
 void HatchWeb::scan_networks_() {
-  static wifi_ap_record_t records[radio_scan::MAX_SEEN];
-  const uint16_t count = radio_scan::take(records, radio_scan::MAX_SEEN);
+  uint16_t count = 0;
+  const auto *records = radio_scan::take(count);
   std::vector<WifiSeen> seen;
   for (uint16_t i = 0; i < count; i++) {
     const std::string ssid(reinterpret_cast<const char *>(records[i].ssid));

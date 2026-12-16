@@ -7,6 +7,14 @@ Hatch is set up on its own page, and Home Assistant gives it a key when it is ad
 
 ## Build
 
+To build 2026.12.71 with Bluetooth speaker mode, use `compile hatch-release-bluetooth.yaml`
+in the command below and scan `.esphome/build/hatch-bt/build/firmware.ota.bin`.
+It includes the shared release configuration. The command as printed builds without speaker mode.
+
+Both builds use Git and CMake 3.19 or newer. Use a checkout path without spaces. The
+`hatch_stream` component patches build-local copies of the Wi-Fi and audio sources
+for ESPHome 2026.10.0 and sendspin-cpp 0.9.3. A patch that no longer applies stops the build.
+
 A `secrets.yaml` must exist next to the configs (copy `secrets.yaml.example`; any values: none end up in the image).
 
 ```sh

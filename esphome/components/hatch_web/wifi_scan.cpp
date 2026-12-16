@@ -2,7 +2,7 @@
 #ifdef USE_ESP32
 #include <algorithm>
 #include <atomic>
-#include <cstring>
+#include <esp_heap_caps.h>
 #include <esp_event.h>
 #include "esphome/core/log.h"
 
@@ -12,7 +12,8 @@ static const char *const TAG = "hatch_web";
 // `records` and `count` are written by ESP-IDF's event task between `asked` going false and `over` going true, and
 // read by the main loop only while `over` is true: never by both at once.
 static std::atomic<bool> asked{false}, over{false};
-static wifi_ap_record_t records[MAX_SEEN];
+// One allocation on the first requested scan. It survives cancellation, since a callback may still be using it.
+static wifi_ap_record_t *records = nullptr;
 static uint16_t count = 0;
 static bool listening = false;
 
@@ -30,6 +31,11 @@ static void on_scan_done(void *, esp_event_base_t, int32_t, void *data) {
 }
 
 bool start(const char *ssid, uint16_t min_ms, uint16_t max_ms) {
+  if (records == nullptr) {
+    records = static_cast<wifi_ap_record_t *>(heap_caps_calloc_prefer(MAX_SEEN, sizeof(wifi_ap_record_t), 2,
+                                                                    MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT));
+    if (records == nullptr) return false;
+  }
   if (!listening) {
     if (esp_event_handler_instance_register(WIFI_EVENT, WIFI_EVENT_SCAN_DONE, &on_scan_done, nullptr, nullptr) != ESP_OK) return false;
     listening = true;
@@ -55,12 +61,9 @@ bool start(const char *ssid, uint16_t min_ms, uint16_t max_ms) {
 
 bool done() { return over.load(); }
 
-uint16_t take(wifi_ap_record_t *out, uint16_t max) {
-  if (!over.load()) return 0;
-  const uint16_t n = std::min(count, max);
-  if (out != nullptr && n != 0) std::memcpy(out, records, n * sizeof(wifi_ap_record_t));
-  over.store(false);
-  return n;
+const wifi_ap_record_t *take(uint16_t &size) {
+  size = over.exchange(false) ? count : 0;
+  return records;
 }
 
 void cancel() {

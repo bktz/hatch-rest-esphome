@@ -59,6 +59,8 @@ class HatchUpdate : public update::UpdateEntity,
 
   // `force`: the person asking has chosen to install the offered version although it is older than the one
   // running. Home Assistant's entity and the Hatch itself never say so (they ask with false).
+  bool speaker_paused_{false};
+  void pause_for_speaker() { speaker_paused_ = true; look_wanted_ = false; }
   void perform(bool force) override;
   void check() override;
   // The Hatch's own update in the night, called every half minute of the hour it is allowed (with a clock that is

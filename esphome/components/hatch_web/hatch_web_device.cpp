@@ -127,7 +127,7 @@ bool HatchWeb::set_browser_password(const std::string &password) {
 #ifdef USE_HATCH_WEB_UPDATE
 UpdateNow HatchWeb::update_now() {
   UpdateNow now;
-  if (this->updater_ == nullptr) return now;
+  if (this->updater_ == nullptr || this->radio_taken_) return now;
   now.supported = true;
   const auto &info = this->updater_->update_info;
   now.current = info.current_version;

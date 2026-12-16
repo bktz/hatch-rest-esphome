@@ -1,0 +1,109 @@
+--- a/esphome/components/wifi/wifi_component.cpp
++++ b/esphome/components/wifi/wifi_component.cpp
+@@ -1595,9 +1595,21 @@
+ #endif
+ }
+ 
++// A scan can miss a nearby AP. Give one weak, visible, unpinned boot
++// candidate one more scan before associating. The first scan is still a
++// usable fallback. Never scan a connected station here or loop on a weak link.
++#ifdef USE_ESP32
++static bool first_station_scan = true;
++static optional<WiFiScanResult> boot_candidate;
++#endif
++
+ void WiFiComponent::check_scanning_finished() {
+   if (!this->scan_done_) {
+     if (millis() - this->action_started_ > WIFI_SCAN_TIMEOUT_MS) {
++#ifdef USE_ESP32
++      first_station_scan = false;
++      boot_candidate.reset();
++#endif
+       ESP_LOGE(TAG, "Scan timeout");
+       this->retry_connect();
+     }
+@@ -1608,6 +1620,20 @@
+   this->has_completed_scan_after_captive_portal_start_ = !this->is_scan_driver_filtered_();
+   this->retry_hidden_mode_ = RetryHiddenMode::SCAN_BASED;
+ 
++#ifdef USE_ESP32
++  const bool first_scan = std::exchange(first_station_scan, false);
++  if (boot_candidate && (this->sta_.size() != 1 || !boot_candidate->matches(this->sta_[0]) ||
++                         this->retry_phase_ != WiFiRetryPhase::INITIAL_CONNECT)) {
++    boot_candidate.reset();
++  }
++  if (boot_candidate && this->scan_result_.empty()) {
++    ScanResultsLock lock(this);
++    if (this->scan_result_.capacity() > 0 || this->scan_result_.try_init(1)) {
++      this->scan_result_.emplace_back(std::move(*boot_candidate));
++    }
++    boot_candidate.reset();
++  }
++#endif
+   if (this->scan_result_.empty()) {
+     ESP_LOGW(TAG, "No networks found");
+     this->retry_connect();
+@@ -1636,6 +1662,52 @@
+     insertion_sort_scan_results(this->scan_result_);
+   }
+ 
++#ifdef USE_ESP32
++  if (boot_candidate) {
++    ScanResultsLock lock(this);
++    auto &best = this->scan_result_[0];
++    if (wifi_scan_result_is_better(*boot_candidate, best)) {
++      // Keep all distinct alternatives up to the normal scan bound.
++      WiFiScanResult *slot = nullptr;
++      for (auto &entry : this->scan_result_) {
++        if (entry.get_bssid() == boot_candidate->get_bssid()) {
++          slot = &entry;
++          break;
++        }
++      }
++      auto &results = this->scan_result_;
++      if (!slot && results.full() && results.size() < WIFI_SCAN_RESULT_BOUND) {
++        wifi_scan_vector_t<WiFiScanResult> extra;
++        if (extra.try_init(results.size() + 1)) {
++          for (auto &entry : results)
++            extra.push_back(std::move(entry));
++          results = std::move(extra);
++        }
++      }
++      if (!slot && !results.full()) {
++        results.push_back(std::move(*boot_candidate));
++      } else {
++        (slot ? *slot : results.back()) = std::move(*boot_candidate);
++      }
++      insertion_sort_scan_results(this->scan_result_);
++    }
++    boot_candidate.reset();
++  }
++  if (first_scan && this->retry_phase_ == WiFiRetryPhase::INITIAL_CONNECT &&
++      this->sta_.size() == 1 && !this->sta_[0].get_hidden() && !this->sta_[0].has_bssid() &&
++      !this->sta_[0].has_channel() && !this->needs_full_scan_results_() && !this->is_connected()) {
++    const auto &best = this->scan_result_[0];
++    if (best.get_matches() && !best.get_is_hidden() && best.get_rssi() < -65) {
++      boot_candidate.emplace(best);
++      if (this->wifi_scan_start_(this->passive_scan_)) {
++        this->action_started_ = millis();
++        return;
++      }
++      boot_candidate.reset();
++    }
++  }
++#endif
++
+   // Log matching networks (non-matching already logged at VERBOSE in scan callback)
+   for (auto &res : this->scan_result_) {
+     if (res.get_matches()) {
+@@ -1729,6 +1801,10 @@
+       return;
+     }
+ 
++#ifdef USE_ESP32
++    first_station_scan = false;
++    boot_candidate.reset();
++#endif
+     ESP_LOGI(TAG, "Connected");
+     // Warn if we had to retry with hidden network mode for a network that's not marked hidden
+     // Only warn if we actually connected without scan data (SSID only), not if scan succeeded on retry

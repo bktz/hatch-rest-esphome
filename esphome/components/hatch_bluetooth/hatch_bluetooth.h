@@ -25,7 +25,7 @@ class HatchBluetooth : public Component {
   void setup() override;
   void loop() override;
   void dump_config() override;
-  // Before Wi-Fi's setup: in Bluetooth mode Wi-Fi is told not to start.
+  // Select the memory profile before Wi-Fi allocates its buffers.
   float get_setup_priority() const override { return setup_priority::BLUETOOTH; }
 
   void set_name(const std::string &name) { this->name_ = name; }
@@ -44,6 +44,7 @@ class HatchBluetooth : public Component {
   // The other mode, after a restart. Safe to call from a button.
   // by_button: asked for with the button on the Hatch itself (the mode is then said aloud, where the build speaks).
   void switch_mode(bool by_button = false);
+  void restart_after_failure();
 
   // For the source.
   void pause_phone();

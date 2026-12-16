@@ -18,8 +18,8 @@ constexpr uint16_t MAX_SEEN = 24;
 bool start(const char *ssid, uint16_t min_ms, uint16_t max_ms);
 // The look asked for is over and what it saw has not been collected yet.
 bool done();
-// What it saw (at most MAX_SEEN, as many as fit `max`): collected once.
-uint16_t take(wifi_ap_record_t *out, uint16_t max);
+// Collect once on the main loop. The records are valid until that same loop calls start() again.
+const wifi_ap_record_t *take(uint16_t &size);
 // Whatever comes of the look that is running is not wanted.
 void cancel();
 

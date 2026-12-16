@@ -229,6 +229,7 @@ void HatchUpdate::on_ota_global_state(ota::OTAState state, float, uint8_t, ota::
 
 // A look or an install begins: its task is started. False when one is running already, or none could be started.
 bool HatchUpdate::start_(bool install, bool allow_older) {
+  if (this->speaker_paused_) return false;
   if (this->job_ != nullptr || this->request_ == nullptr) return false;
   auto job = std::make_unique<Job>();
   job->request = this->request_;
@@ -252,6 +253,7 @@ bool HatchUpdate::start_(bool install, bool allow_older) {
 }
 
 void HatchUpdate::loop() {
+  if (this->speaker_paused_) return;
   if (this->job_ != nullptr) {
     this->serve_();
     return;
@@ -420,6 +422,7 @@ void HatchUpdate::night(int day, int minute) {
 }
 
 void HatchUpdate::check() {
+  if (this->speaker_paused_) return;
   if (this->job_ != nullptr) return;
   this->refused_.clear();
   this->look_wanted_ = false;
@@ -428,6 +431,7 @@ void HatchUpdate::check() {
 }
 
 void HatchUpdate::perform(bool force) {
+  if (this->speaker_paused_) return;
   if (this->job_ != nullptr) return;
   // The one check every install passes, whoever asked: the page, Home Assistant's entity, the Hatch at night.
   // (The task makes it again, on the version the manifest names when the install reads it: updater.h.)

@@ -176,8 +176,8 @@ class HatchWeb final : public Component, public AsyncWebHandler, public Device, 
     if (update_refused_ != refused) update_refused_ = refused;
   }
   bool has_wifi() override;
-  // Something else has the radio until the next start (the Bluetooth speaker, components/hatch_bluetooth): the Wi-Fi
-  // is off and stays off, so travel mode's looks for home, its page network and the set-up network all stand still.
+  // Bluetooth speaker mode keeps the Wi-Fi station available for controls.
+  // Defer travel scans and setup networks until the next normal start.
   void set_radio_taken(bool taken) { radio_taken_ = taken; }
   bool radio_taken() const override { return radio_taken_; }
 #ifdef USE_HATCH_WEB_TRAVEL
