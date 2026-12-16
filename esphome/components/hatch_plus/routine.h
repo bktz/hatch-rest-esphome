@@ -36,7 +36,9 @@ struct RoutineStep {
   char uri[URI_SIZE]{};
 };
 
-struct RoutinePlan {
+// A plan as it is kept in flash, one record for each favourite that has one. Its layout is the one earlier builds
+// read: what a plan has besides (its steps' events) is kept in a record of its own (StepEvents).
+struct PlanRecord {
   uint32_t version{ROUTINE_VERSION};
   StepTiming first{};
   uint8_t extra_count{0};
@@ -47,10 +49,77 @@ struct RoutinePlan {
   RoutineStep extra[ROUTINE_STEPS - 1]{};
 };
 
+// The event a step sends to Home Assistant when it begins (the on_routine_step trigger: esphome.hatch_routine_step
+// in the shipped configs), with a name of its own or none, which automations can match as they would a trigger id.
+// Kept next to the plan's record (STEP_EVENTS_STORAGE_KEY + the same record), with the hash of the plan record it
+// was written with: a build without events that later writes another plan to that record leaves events that do not
+// match it, and they are not taken. An earlier build reads the plan alone.
+constexpr uint32_t STEP_EVENTS_STORAGE_KEY = 0x48524500;  // HRE + record
+constexpr uint32_t STEP_EVENTS_MAGIC = 0x48524531;        // HRE1
+constexpr size_t STEP_EVENT_NAME_SIZE = 33;                // Includes the trailing NUL.
+struct StepEvents {
+  uint32_t magic{STEP_EVENTS_MAGIC};
+  uint32_t plan_hash{0};
+  uint8_t on[ROUTINE_STEPS]{};
+  char name[ROUTINE_STEPS][STEP_EVENT_NAME_SIZE]{};
+  uint8_t reserved[2]{};  // no padding of the compiler's in a stored record
+};
+
+struct RoutinePlan : PlanRecord {
+  StepEvents events{};
+};
+
+inline uint32_t plan_record_hash(const PlanRecord &plan) {
+  const auto *bytes = reinterpret_cast<const uint8_t *>(&plan);
+  uint32_t hash = 2166136261u;
+  for (size_t i = 0; i < sizeof(PlanRecord); i++) hash = (hash ^ bytes[i]) * 16777619u;
+  return hash;
+}
+// A name is any text up to STEP_EVENT_NAME_SIZE - 1 bytes without control characters ("" is a name too: the event
+// is sent without one).
+inline bool valid_step_event_name(const char *name, size_t size) {
+  if (std::memchr(name, 0, size) == nullptr) return false;
+  for (const char *c = name; *c; c++)
+    if (static_cast<unsigned char>(*c) < 0x20 || *c == 0x7f) return false;
+  return true;
+}
+inline bool any_step_event(const RoutinePlan &plan) {
+  for (size_t i = 0; i <= plan.extra_count && i < ROUTINE_STEPS; i++)
+    if (plan.events.on[i]) return true;
+  return false;
+}
+// The event of `step` (0 = the first), or nullptr where that step sends none.
+inline const char *step_event(const RoutinePlan &plan, int step) {
+  if (step < 0 || step > plan.extra_count || step >= static_cast<int>(ROUTINE_STEPS) || !plan.events.on[step]) return nullptr;
+  return plan.events.name[step];
+}
+// Sets the event of `step`: on with `name` (which may be ""), or off (nullptr). False for a name that cannot be kept.
+inline bool set_step_event(RoutinePlan &plan, int step, const char *name) {
+  if (step < 0 || step >= static_cast<int>(ROUTINE_STEPS)) return false;
+  std::memset(plan.events.name[step], 0, STEP_EVENT_NAME_SIZE);
+  plan.events.on[step] = 0;
+  if (name == nullptr) return true;
+  const size_t length = std::strlen(name);
+  if (length >= STEP_EVENT_NAME_SIZE) return false;
+  std::memcpy(plan.events.name[step], name, length);
+  if (!valid_step_event_name(plan.events.name[step], STEP_EVENT_NAME_SIZE)) {
+    std::memset(plan.events.name[step], 0, STEP_EVENT_NAME_SIZE);
+    return false;
+  }
+  plan.events.on[step] = 1;
+  return true;
+}
+inline bool valid_step_events(const StepEvents &events) {
+  if (events.magic != STEP_EVENTS_MAGIC) return false;
+  for (size_t i = 0; i < ROUTINE_STEPS; i++)
+    if (events.on[i] > 1 || !valid_step_event_name(events.name[i], STEP_EVENT_NAME_SIZE)) return false;
+  return true;
+}
+
 inline bool needs_routine_record(const RoutinePlan &plan) {
   return plan.extra_count != 0 || plan.child_lock != 0 || plan.first.end != StepEnd::HOLD ||
          plan.first.tap != StepTap::FAVORITE || plan.first.light_fade_seconds != 1 ||
-         plan.wait_if_playing != 0 || plan.wake_alarm != 0;
+         plan.wait_if_playing != 0 || plan.wake_alarm != 0 || any_step_event(plan);
 }
 
 inline int routine_reference(const Favorite &f) {
@@ -125,7 +194,7 @@ inline bool valid_routine_plan(const RoutinePlan &plan, const Favorite &first) {
   if (plan.version != ROUTINE_VERSION || plan.child_lock > 1 || plan.extra_count >= ROUTINE_STEPS ||
       plan.wait_if_playing > 1 || plan.wake_alarm > 1 || plan.snooze_minutes > 60 ||
       (!plan.wake_alarm && plan.snooze_minutes != 0) ||
-      !first.used || first.snapshot || !valid_favorite(first) ||
+      !valid_step_events(plan.events) || !first.used || first.snapshot || !valid_favorite(first) ||
       !valid_step_timing(plan.first, first.uri[0] != 0 && !first.repeat, plan.extra_count == 0,
                          plan.snooze_minutes != 0))
     return false;

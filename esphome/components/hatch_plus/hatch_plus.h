@@ -109,6 +109,9 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
     input_.add_button(name, tap, hold);
   }
   void add_button_trigger(Trigger<std::string, std::string> *trigger) { triggers_.push_back(trigger); }
+  // A step of a plan that sends an event began: its event's name ("" for none), the favourite's or schedule's name,
+  // the step (1 = the first) and how many there are, and whether a schedule plays it (else the touch ring).
+  void add_step_trigger(Trigger<std::string, std::string, int, int, bool> *trigger) { step_triggers_.push_back(trigger); }
   // What each button that has a job of its own is set to (the names in BUTTON_JOB_NAMES, a bit a button by its
   // place there): whether it changes the Hatch and whether its taps and holds are told. Off means off, whether
   // Home Assistant is there or not. Kept through a restart. The lock still covers such a button.
@@ -623,6 +626,8 @@ class HatchPlus : public Component, private Actuator, private RoutineHost, priva
   void routine_run_over() override { scheduler_.end_active(); }
   void routine_everything_off() override { stop(); }
   bool routine_snooze() override { return snooze_schedule(); }
+  void routine_step_event(int step, const char *name) override;
+  std::vector<Trigger<std::string, std::string, int, int, bool> *> step_triggers_;
   // While play() runs for a schedule (its start, a late start, an alarm back from a snooze).
   bool applying_schedule_{false};
   // The buttons and the top (input.h), and what their presses ask of the Hatch.
@@ -688,5 +693,9 @@ bool internet_time_arrived();
 class ButtonTrigger : public Trigger<std::string, std::string> {
  public:
   explicit ButtonTrigger(HatchPlus *parent) { parent->add_button_trigger(this); }
+};
+class RoutineStepTrigger : public Trigger<std::string, std::string, int, int, bool> {
+ public:
+  explicit RoutineStepTrigger(HatchPlus *parent) { parent->add_step_trigger(this); }
 };
 }  // namespace esphome::hatch_plus

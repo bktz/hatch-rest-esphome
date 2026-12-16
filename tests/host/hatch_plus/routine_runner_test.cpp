@@ -37,6 +37,8 @@ struct Host : RoutineHost {
   void routine_run_over() override { ++run_overs; }
   void routine_everything_off() override { ++offs; }
   bool routine_snooze() override { ++snoozes; return true; }
+  std::vector<std::pair<int, std::string>> events;
+  void routine_step_event(int step, const char *name) override { events.emplace_back(step, name); }
   // The player as it follows what was asked: the last sound plays, or nothing does.
   void follow() {
     const auto &last = sounds.back();
@@ -247,6 +249,35 @@ int main() {
     pass(g, q, 4900); assert(q.step() == 0 && g.seeks == 0);          // its time is up, and the seek is still waited for
     pass(g, q, 200); assert(q.step() == 1);
     std::printf("restart: ok\n");
+  }
+  {  // Steps' events: sent as each step that has one begins (by its timer, a tap, an alarm back from a snooze), not
+     // for a step taken up again after a restart.
+    Host h; RoutineRunner r(h);
+    RoutinePlan &plan = r.plan_buffer();
+    blank(plan);
+    const Favorite first = favourite("hatch-library:///rain.mp3", true, true);
+    plan.first.end = StepEnd::TIMER; plan.first.seconds = 60;
+    plan.extra_count = 2;
+    plan.extra[0] = step("", true, StepEnd::TIMER, 60, StepTap::NEXT);
+    plan.extra[1] = step("", true, StepEnd::HOLD);
+    assert(set_step_event(plan, 0, "bedtime") && set_step_event(plan, 2, "") && valid_routine_plan(plan, first));
+    r.begin(7, 0, first);
+    assert(h.events.size() == 1 && h.events[0] == std::make_pair(0, std::string("bedtime")));
+    pass(h, r, 60100);
+    assert(r.step() == 1 && h.events.size() == 1);                 // the second step sends none
+    assert(r.tap() && r.step() == 2 && h.events.size() == 2 && h.events[1] == std::make_pair(2, std::string()));
+    r.cancel();
+    r.begin(7, 2, first);                                          // back from a snooze at the last step
+    assert(r.step() == 2 && h.events.size() == 3 && h.events[2].first == 2);
+    Host g; RoutineRunner q(g);
+    q.plan_buffer() = r.plan();
+    q.restore(7, 0, "hatch-library:///rain.mp3", 1000);
+    pass(g, q, 1000);
+    assert(q.step() == 0 && g.events.empty());
+    pass(g, q, 60000);
+    assert(q.step() == 1 && g.events.empty());
+    assert(q.tap() && g.events.size() == 1 && g.events[0].first == 2);
+    std::printf("step events: ok\n");
   }
   std::printf("routine runner: ok\n");
   return 0;

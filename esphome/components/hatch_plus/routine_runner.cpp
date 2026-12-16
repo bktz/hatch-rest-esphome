@@ -26,6 +26,8 @@ void RoutineRunner::apply_step_(const Favorite &f) {
   silent_since_.clear();
   playing_since_.clear();
   host_.routine_start_sound(f.volume, uri_, f.repeat, step_ == 0);
+  // Only where a step begins: a step taken up again after a restart (restore()) has sent its event already.
+  if (const char *event = step_event(plan_, step_)) host_.routine_step_event(step_, event);
 }
 void RoutineRunner::cancel() {
   if (slot_ < 0) return;

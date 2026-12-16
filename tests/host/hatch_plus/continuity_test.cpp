@@ -26,7 +26,7 @@ static bool near(float a, float b, float d = 0.02f) { return std::fabs(a - b) < 
 // The stored records keep their sizes and the places of the bytes that have two names.
 static_assert(sizeof(LegacyFavorite) == 288 && sizeof(Favorite) == 492 && sizeof(FavoriteStore) == 4928, "favourite records");
 static_assert(sizeof(ResumeRecord) == 304 && sizeof(ResumeCarry) == 328 && sizeof(RoutineResume) == 20, "restart notes");
-static_assert(sizeof(RoutineStep) == 276 && sizeof(RoutinePlan) == 572, "plan record");
+static_assert(sizeof(RoutineStep) == 276 && sizeof(PlanRecord) == 572 && sizeof(StepEvents) == 112, "plan records");
 static_assert(sizeof(ScheduleStore) == 72 && sizeof(ScheduleFades) == 20 && sizeof(ScheduleExtras) == 36 && sizeof(LegacyScheduleExtras) == 28, "schedule records");
 static_assert(sizeof(NoteTime) == 24 && sizeof(MinuteMark) == 16 && sizeof(NightLightStore) == 28, "small records");
 static_assert(sizeof(RunNote) == 16, "the run note has no padding");
@@ -154,6 +154,24 @@ int main() {
     r.run(10 * MIN);
     assert(!r.player.playing && !r.light.remote_values.on);
     std::printf("once and snooze: ok\n");
+  }
+  {  // A step's event says whether a schedule began the run: the same favourite played by hand says it did not.
+    fresh(15000);
+    RoutinePlan plan{};
+    assert(set_step_event(plan, 0, "lights_out"));
+    Rig r; schedule(r, 30, &plan);
+    Trigger<std::string, std::string, int, int, bool> trigger; std::vector<std::string> sent;
+    trigger.callbacks.push_back([&](std::string event, std::string, int step, int steps, bool by_schedule) {
+      sent.push_back(event + ":" + std::to_string(step) + "/" + std::to_string(steps) + (by_schedule ? ":schedule" : ":hand"));
+    });
+    r.controller.add_step_trigger(&trigger);
+    r.run(7000);
+    r.tick(2, 6, 0, 100); r.run(8000);
+    assert(r.player.playing && sent == std::vector<std::string>{"lights_out:1/1:schedule"});
+    assert(r.controller.play(r.controller.schedule_store().entries[0].slot));
+    r.run(1000);
+    assert(sent.size() == 2 && sent.back() == "lights_out:1/1:hand");
+    std::printf("step events: ok\n");
   }
   {  // A snoozed alarm comes back as the alarm it was: its light at once, its sound at its volume, its end kept.
     fresh(20000);

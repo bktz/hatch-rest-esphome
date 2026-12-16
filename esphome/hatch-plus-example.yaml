@@ -1676,3 +1676,28 @@ hatch_plus:
           return button;
         gesture: !lambda |-
           return gesture;
+  # A routine step set to send an event (on the Hatch's page or the card) has begun. Automations trigger on
+  # esphome.hatch_routine_step, and match `event` (the name given to the step, "" where none was given) as they would
+  # a trigger id: one name can be used in several steps and schedules.
+  on_routine_step:
+  - homeassistant.event:
+      event: esphome.hatch_routine_step
+      data:
+        device: !lambda |-
+          return std::string(App.get_name().c_str());
+        event: !lambda |-
+          return event;
+        routine: !lambda |-
+          return routine;
+      # Numbers and true/false as Home Assistant's own types (a value in data arrives as text: "2", "1").
+      data_template:
+        step: "{{ step | int }}"
+        steps: "{{ steps | int }}"
+        schedule: "{{ schedule == 'true' }}"
+      variables:
+        step: !lambda |-
+          return std::to_string(step);
+        steps: !lambda |-
+          return std::to_string(steps);
+        schedule: !lambda |-
+          return schedule ? "true" : "false";

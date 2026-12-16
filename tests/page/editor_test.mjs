@@ -214,4 +214,35 @@ for (const kind of ['ring', 'sched']) {
   m.current = 0;
   assert.ok(EDITOR.draw(m, x).includes('style="--c:rgb(0,0,255);background:radial-gradient(var(--c),transparent)"'));
 }
+// ---- a step's event for Home Assistant: only where the Hatch has them; a name, or none ----
+{
+  const without = place(), x = place({ events: true }), m = EDITOR.open('ring', 0, RING[0], { rev: 3 });
+  assert.ok(!text(EDITOR.draw(m, without)).includes('Send an event'), 'a Hatch without step events is not offered them');
+  let html = EDITOR.draw(m, x);
+  assert.ok(text(html).includes('Send an event to Home Assistant') && html.includes('data-press="e-event"') && !field(html, 'e-evname'));
+  assert.ok(!('event' in EDITOR.press('e-save', null, m, x).ask.plan.timing), 'off: no event is sent');
+  EDITOR.press('e-event', null, m, x);
+  html = EDITOR.draw(m, x);
+  assert.ok(field(html, 'e-evname') && html.includes('aria-checked="true"'));
+  assert.equal(EDITOR.press('e-save', null, m, x).ask.plan.timing.event, '', 'on without a name: sent without one');
+  // Typed, letter by letter, and kept as the Hatch keeps a name: one line of 32 bytes at most.
+  assert.equal(EDITOR.typed('e-evname', '  lights\nout ', m), true);
+  assert.equal(EDITOR.press('e-save', null, m, x).ask.plan.timing.event, 'lights out');
+  EDITOR.typed('e-evname', 'x'.repeat(40), m);
+  assert.equal(EDITOR.press('e-save', null, m, x).ask.plan.timing.event, 'x'.repeat(32));
+  // Each step has its own; a later step's goes in its own timing.
+  EDITOR.typed('e-evname', 'bedtime', m);
+  EDITOR.press('e-step', 1, m, x);
+  assert.ok(!field(EDITOR.draw(m, x), 'e-evname'), 'the second step sends none yet');
+  EDITOR.press('e-event', null, m, x); EDITOR.typed('e-evname', 'lights_out', m);
+  let ask = EDITOR.press('e-save', null, m, x).ask;
+  assert.deepEqual([ask.plan.timing.event, ask.plan.extra[0].timing.event], ['bedtime', 'lights_out']);
+  // What the Hatch lists comes back into the editor; turned off, it is gone from the request.
+  const again = EDITOR.open('ring', 0, { ...RING[0], plan: ask.plan }, { rev: 4 });
+  assert.deepEqual([again.steps[0].timing.event, again.steps[1].timing.event], ['bedtime', 'lights_out']);
+  EDITOR.press('e-event', null, again, x);
+  ask = EDITOR.press('e-save', null, again, x).ask;
+  assert.ok(!('event' in ask.plan.timing) && ask.plan.extra[0].timing.event === 'lights_out');
+}
+
 console.log('editor ok');

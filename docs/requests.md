@@ -63,7 +63,7 @@ with nothing read: the way to learn whether the lists changed since the last rea
 The lists of the Hatch after the requests in [the touch ring](#the-touch-ring) and [schedules](#schedules) below:
 
 ```json
-{"rev": 12, "room": 7,
+{"rev": 12, "room": 7, "step_events": true,
  "ring": [
   {"used": true,
    "name": "Brown noise", "on": false, "rgbw": [0,0,0,255], "b": 30, "rainbow": false, "effect": "none",
@@ -95,6 +95,7 @@ The lists of the Hatch after the requests in [the touch ring](#the-touch-ring) a
 | `room` | how many more items the ring takes |
 | `scheds` | the schedules |
 | `sched_room` | whether another schedule fits |
+| `step_events` | true: a step can send an event to Home Assistant (`event` in its `timing`). Older firmware leaves it out |
 
 The Hatch has ten places for favorites. The touch ring uses the first ones, and each schedule holds one of the rest
 for what it plays, so the ring and the schedules share the ten. There are eight schedules at most.
@@ -144,6 +145,7 @@ stays on until something else starts or turns it off. The lists leave `plan` out
 | `seconds` | always | with `end` 1, 1 to 86400; otherwise 0 |
 | `tap` | optional, default 0 | what a tap on the top does during the step: 0 the next favorite, 1 the next step, 2 snooze, 3 nothing. With `snooze_minutes` set the Hatch makes every 0 a 2 |
 | `fade_seconds` | optional, default 1 | 0 to 600: how long the light takes to change into this step |
+| `event` | optional | the step sends `esphome.hatch_routine_step` to Home Assistant as it begins, with this name: up to 32 bytes on one line, `""` for none. Left out: no event. A save without it takes the step's event away ([routine step events](rest-plus-2-esphome.md#routine-step-events)) |
 
 ### A schedule
 

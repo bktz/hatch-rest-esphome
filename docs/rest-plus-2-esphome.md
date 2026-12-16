@@ -62,6 +62,42 @@ The example creates and enables no automation.
 The original Rest's touch-ring behaviour is a separate blueprint:
 [`hatch-rest/touch-ring-favorites.yaml`](original-rest-firmware.md#touch-ring-blueprint).
 
+## Routine step events
+
+A step of a touch-ring item or a schedule can send `esphome.hatch_routine_step` to Home Assistant as it begins,
+with a name of your own. Turn on **Send an event to Home Assistant** under the step in the editor (the Hatch's page
+or the card) and give it a name, such as `lights_out`; the name is optional and may be the same in as many steps
+and schedules as you like, as a trigger ID would be. The event is sent when the step begins: when its routine
+starts, when the step before it ends or is skipped, and when a snoozed alarm comes back to it. It is not sent
+again when a routine comes back after a restart or a power cut.
+
+| Field | Value |
+|---|---|
+| `device` | the Hatch's own name, as in `esphome.hatch_button` |
+| `event` | the step's name, `""` when none was given |
+| `routine` | the name of the touch-ring item or schedule's routine |
+| `step` / `steps` | the step that began (1 for the first) and how many the routine has |
+| `schedule` | `true` when the routine is one a schedule starts |
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: esphome.hatch_routine_step
+    event_data:
+      event: lights_out
+actions:
+  - action: light.turn_off
+    target:
+      area_id: nursery
+```
+
+Home Assistant adds the Hatch's `device_id`, so one automation can match one Hatch with `event_data.device_id`, or
+every Hatch by leaving it out. The event needs no "Allow the device to perform Home Assistant actions": an event
+in the `esphome.` domain is always let through. In a config of your own, the firmware's `on_routine_step`
+trigger (variables `event`, `routine`, `step`, `steps`, `schedule`) is what sends it; see
+`esphome/hatch-plus-example.yaml`. In the request API a step's event is its timing's `"event"` (a name of up to 32
+bytes, `""` for none, left out for no event), and `/api/items` says `"step_events": true`.
+
 ## Named presets
 
 Actions `store_preset(index, name)` and `apply_preset(index)` use slots **0–9** (`FAV0`–`FAV9`). In Home Assistant

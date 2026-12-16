@@ -11,6 +11,8 @@ HatchNightLight = cg.esphome_ns.namespace("hatch_night_light").class_("HatchNigh
 ns = cg.esphome_ns.namespace("hatch_plus")
 HatchPlus = ns.class_("HatchPlus", cg.Component)
 ButtonTrigger = ns.class_("ButtonTrigger", automation.Trigger.template(cg.std_string, cg.std_string))
+RoutineStepTrigger = ns.class_(
+    "RoutineStepTrigger", automation.Trigger.template(cg.std_string, cg.std_string, cg.int_, cg.int_, cg.bool_))
 ACTIONS = ["none", "next", "previous", "play", "save", "stop", "toggle_light", "night_light", "brightness_up", "brightness_down", "volume_up", "volume_down"]
 
 def unique_buttons(config):
@@ -96,6 +98,10 @@ CONFIG_SCHEMA = cv.All(cv.Schema({
     cv.Optional("on_button"): automation.validate_automation({
         cv.GenerateID(CONF_TRIGGER_ID): cv.declare_id(ButtonTrigger),
     }),
+    # A step of a routine that is set to send an event began (variables: event, routine, step, steps, schedule).
+    cv.Optional("on_routine_step"): automation.validate_automation({
+        cv.GenerateID(CONF_TRIGGER_ID): cv.declare_id(RoutineStepTrigger),
+    }),
 }).extend(cv.COMPONENT_SCHEMA), unique_buttons)
 
 async def to_code(config):
@@ -147,3 +153,7 @@ async def to_code(config):
     for conf in config.get("on_button", []):
         trigger = cg.new_Pvariable(conf[CONF_TRIGGER_ID], var)
         await automation.build_automation(trigger, [(cg.std_string, "button"), (cg.std_string, "gesture")], conf)
+    for conf in config.get("on_routine_step", []):
+        trigger = cg.new_Pvariable(conf[CONF_TRIGGER_ID], var)
+        await automation.build_automation(trigger, [(cg.std_string, "event"), (cg.std_string, "routine"), (cg.int_, "step"),
+                                                    (cg.int_, "steps"), (cg.bool_, "schedule")], conf)

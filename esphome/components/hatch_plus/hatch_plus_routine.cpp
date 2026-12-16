@@ -107,6 +107,16 @@ uint32_t HatchPlus::routine_now_ms() const { return millis(); }
 bool HatchPlus::routine_light_on() const {
   return light_sound_.favourite_light_on() || scheduler_.winding_down();
 }
+void HatchPlus::routine_step_event(int step, const char *name) {
+  const int slot = runner_.slot();
+  if (!valid_index(slot)) return;
+  const auto &f = store_.favorites[slot];
+  // How this run began, not what else uses its favourite: a schedule can play a touch-ring item too.
+  const bool schedule = !started_by_hand_;
+  const int steps = runner_.plan().extra_count + 1;
+  ESP_LOGI(TAG, "Step %d of %d of %s sends its event \"%s\"", step + 1, steps, favorite_label_for_(slot).c_str(), name);
+  for (auto *trigger : step_triggers_) trigger->trigger(std::string(name), std::string(f.name), step + 1, steps, schedule);
+}
 void HatchPlus::routine_show_step(const Favorite &f, bool first, uint32_t fade_ms) {
   light_sound_.show_start_light(f, first, fade_ms);
   apply_clock_(f);
