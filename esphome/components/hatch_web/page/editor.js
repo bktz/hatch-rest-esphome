@@ -153,8 +153,7 @@ const EDITOR = (() => {
       ${s.other ? `<label class="field">Duration in seconds<input type="number" min="1" max="86400" step="1" data-k="e-seconds" value="${t.seconds || ""}"></label>` : ""}
       <label class="field">Light fade in seconds<input type="number" min="0" max="600" step="1" data-k="e-fade" value="${t.fade_seconds}"></label>
       <label class="field">When the top is tapped${pick("e-top", taps, tapOf(s, m))}</label>
-      ${x.events ? `<label class="field">Home Assistant event name (optional)<input type="text" maxlength="32" data-k="e-evname" value="${esc(t.event || "")}" placeholder="lights_out"></label>
-      <p class="hint flat">As this step begins, the Hatch sends esphome.hatch_routine_step with what the step sets. Automations can trigger on this name, as on a trigger ID. Use the same name in other steps and schedules to run the same automation.</p>` : ""}
+      ${x.events ? `<label class="field">Home Assistant event name (optional)<input type="text" maxlength="32" data-k="e-evname" value="${esc(t.event || "")}" placeholder="lights_out"></label>` : ""}
       <button class="ghost" ${a("e-try")}>${I.play}Try this step on the Hatch</button>
       ${m.steps.length < STEPS ? `<button class="ghost" ${a("e-add-step")}>Add a step</button>` : ""}
       ${x.more ? x.more(s) : ""}</section>`;
