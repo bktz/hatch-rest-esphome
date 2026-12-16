@@ -135,13 +135,13 @@ int main() {
     Stores s; s.load(0.5f);
     Favorite f = favourite("hatch-library:///rain.wav");
     auto plan = std::make_unique<RoutinePlan>();
-    assert(!needs_routine_record(*plan) && step_event(*plan, 0) == nullptr);
+    assert(!needs_routine_record(*plan) && step_event(*plan, 0)[0] == 0);
     assert(set_step_event(*plan, 0, "lights_out") && needs_routine_record(*plan) && valid_routine_plan(*plan, f));
     set_routine_reference(f, 0);
     assert(s.write_plan(0, *plan));
     assert(read<PlanRecord>(ROUTINE_STORAGE_KEY)->version == ROUTINE_VERSION);  // the plan's record as earlier builds read it
     auto back = std::make_unique<RoutinePlan>();
-    assert(s.load_plan(f, *back) && std::strcmp(step_event(*back, 0), "lights_out") == 0 && step_event(*back, 1) == nullptr);
+    assert(s.load_plan(f, *back) && std::strcmp(step_event(*back, 0), "lights_out") == 0 && step_event(*back, 1)[0] == 0);
     // An earlier build writes another plan to that record, the plan alone: the events kept there are not its own.
     auto older = std::make_unique<PlanRecord>();
     older->child_lock = 1;
@@ -152,23 +152,24 @@ int main() {
     preferences.disk.erase(STEP_EVENTS_STORAGE_KEY);
     Stores before; before.load(0.5f);
     assert(before.load_plan(f, *back) && back->child_lock == 1 && !any_step_event(*back));
-    // Events written with a plan are what that plan reads back, a nameless one too.
-    assert(set_step_event(*back, 0, "") && before.write_plan(0, *back));
+    // Names written with a plan are what that plan reads back.
+    assert(set_step_event(*back, 0, "nap") && before.write_plan(0, *back));
     Stores after; after.load(0.5f);
-    assert(after.load_plan(f, *back) && step_event(*back, 0) != nullptr && step_event(*back, 0)[0] == 0 && back->child_lock == 1);
+    assert(after.load_plan(f, *back) && std::strcmp(step_event(*back, 0), "nap") == 0 && back->child_lock == 1);
     std::printf("step events: ok\n");
   }
-  {  // Step event names: up to 32 bytes of text without control characters; "" sends one without a name.
+  {  // Step event names: up to 32 bytes of text without control characters; "" (or nullptr) is none.
     auto plan = std::make_unique<RoutinePlan>();
     const std::string longest(STEP_EVENT_NAME_SIZE - 1, 'x');
     assert(set_step_event(*plan, 0, longest.c_str()) && longest == step_event(*plan, 0));
-    assert(!set_step_event(*plan, 0, (longest + "x").c_str()) && step_event(*plan, 0) == nullptr);
-    assert(!set_step_event(*plan, 0, "two\nlines") && step_event(*plan, 0) == nullptr);
-    assert(set_step_event(*plan, 0, "Nuit \xc3\xa0 3") && set_step_event(*plan, 0, nullptr) && step_event(*plan, 0) == nullptr);
+    assert(!set_step_event(*plan, 0, (longest + "x").c_str()) && step_event(*plan, 0)[0] == 0);
+    assert(!set_step_event(*plan, 0, "two\nlines") && step_event(*plan, 0)[0] == 0);
+    assert(set_step_event(*plan, 0, "Nuit \xc3\xa0 3") && set_step_event(*plan, 0, nullptr) && step_event(*plan, 0)[0] == 0);
+    assert(set_step_event(*plan, 0, "x") && set_step_event(*plan, 0, "") && !any_step_event(*plan));
     assert(!set_step_event(*plan, -1, "x") && !set_step_event(*plan, ROUTINE_STEPS, "x"));
-    // A step the plan does not have sends nothing, whatever is set for it.
-    assert(set_step_event(*plan, 2, "later") && step_event(*plan, 2) == nullptr && !any_step_event(*plan));
-    plan->events.on[1] = 2;
+    // A step the plan does not have has no name, whatever is set for it.
+    assert(set_step_event(*plan, 2, "later") && step_event(*plan, 2)[0] == 0 && !any_step_event(*plan));
+    std::memset(plan->events.name[1], 'x', STEP_EVENT_NAME_SIZE);
     assert(!valid_step_events(plan->events));
     std::printf("step event names: ok\n");
   }

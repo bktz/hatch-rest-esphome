@@ -268,8 +268,8 @@ try {
   }
   { const r = await both('addsched'); await screen('Schedule / Add (editor)', r); await both('e-cancel'); await sleep(WAIT); }
   if (mode === 'sim') {
-    // A step that sends Home Assistant an event, with its name typed in.
-    const r = await both('addsched'); await both('e-event');
+    // A step's Home Assistant event, with its name typed in.
+    const r = await both('addsched');
     for (const s of sides) { const f = s.p.locator(`${s.scope}[data-k="e-evname"]`).first(); if (await f.count()) { await f.fill('lights_out'); await f.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); } }
     await sleep(WAIT); await screen('Schedule / Add (editor) / Home Assistant event', r); await both('e-cancel'); await sleep(WAIT);
   }

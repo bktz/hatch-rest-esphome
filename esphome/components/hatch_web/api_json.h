@@ -128,16 +128,15 @@ inline bool step_from(JsonVariantConst v, const std::string &name, Favorite &f, 
   if (!hatch_plus::favorite_from_spec(s, f)) { error = "That sound or light cannot be saved"; return false; }
   return true;
 }
-// `event`: the event the step sends to Home Assistant when it begins ("" sends it without a name), or nullptr for
-// none (then the key is left out).
+// `event`: the name of the event the step sends to Home Assistant as it begins; left out where it has none.
 inline void timing_json(JsonObject o, const hatch_plus::StepTiming &timing, const char *event = nullptr) {
   o["end"] = static_cast<int>(timing.end);
   o["seconds"] = timing.seconds;
   o["tap"] = static_cast<int>(timing.tap);
   o["fade_seconds"] = timing.light_fade_seconds;
-  if (event != nullptr) o["event"] = event;
+  if (event != nullptr && event[0]) o["event"] = event;
 }
-// A step's "event" in its timing: absent or null for none, else its name (text, "" for none), which is kept as sent.
+// A step's "event" in its timing: the name of its event, kept as sent; absent, null or "" for none.
 inline bool step_event_from(JsonVariantConst timing, hatch_plus::RoutinePlan &plan, int step) {
   const auto event = timing["event"];
   if (event.isNull()) return hatch_plus::set_step_event(plan, step, nullptr);

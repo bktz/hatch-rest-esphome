@@ -49,20 +49,19 @@ struct PlanRecord {
   RoutineStep extra[ROUTINE_STEPS - 1]{};
 };
 
-// The event a step sends to Home Assistant when it begins (the on_routine_step trigger: esphome.hatch_routine_step
-// in the shipped configs), with a name of its own or none, which automations can match as they would a trigger id.
-// Kept next to the plan's record (STEP_EVENTS_STORAGE_KEY + the same record), with the hash of the plan record it
-// was written with: a build without events that later writes another plan to that record leaves events that do not
-// match it, and they are not taken. An earlier build reads the plan alone.
+// Every step that begins sends an event to Home Assistant (the on_routine_step trigger: esphome.hatch_routine_step
+// in the shipped configs). A step can give it a name of its own, which automations match as they would a trigger id.
+// The names are kept next to the plan's record (STEP_EVENTS_STORAGE_KEY + the same record), with the hash of the plan
+// record they were written with: a build without them that later writes another plan to that record leaves names that
+// do not match it, and they are not taken. An earlier build reads the plan alone.
 constexpr uint32_t STEP_EVENTS_STORAGE_KEY = 0x48524500;  // HRE + record
-constexpr uint32_t STEP_EVENTS_MAGIC = 0x48524531;        // HRE1
+constexpr uint32_t STEP_EVENTS_MAGIC = 0x48524532;        // HRE2
 constexpr size_t STEP_EVENT_NAME_SIZE = 33;                // Includes the trailing NUL.
 struct StepEvents {
   uint32_t magic{STEP_EVENTS_MAGIC};
   uint32_t plan_hash{0};
-  uint8_t on[ROUTINE_STEPS]{};
   char name[ROUTINE_STEPS][STEP_EVENT_NAME_SIZE]{};
-  uint8_t reserved[2]{};  // no padding of the compiler's in a stored record
+  uint8_t reserved[1]{};  // no padding of the compiler's in a stored record
 };
 
 struct RoutinePlan : PlanRecord {
@@ -75,8 +74,7 @@ inline uint32_t plan_record_hash(const PlanRecord &plan) {
   for (size_t i = 0; i < sizeof(PlanRecord); i++) hash = (hash ^ bytes[i]) * 16777619u;
   return hash;
 }
-// A name is any text up to STEP_EVENT_NAME_SIZE - 1 bytes without control characters ("" is a name too: the event
-// is sent without one).
+// A name is any text up to STEP_EVENT_NAME_SIZE - 1 bytes without control characters; "" is none.
 inline bool valid_step_event_name(const char *name, size_t size) {
   if (std::memchr(name, 0, size) == nullptr) return false;
   for (const char *c = name; *c; c++)
@@ -85,19 +83,18 @@ inline bool valid_step_event_name(const char *name, size_t size) {
 }
 inline bool any_step_event(const RoutinePlan &plan) {
   for (size_t i = 0; i <= plan.extra_count && i < ROUTINE_STEPS; i++)
-    if (plan.events.on[i]) return true;
+    if (plan.events.name[i][0]) return true;
   return false;
 }
-// The event of `step` (0 = the first), or nullptr where that step sends none.
+// The name of `step`'s event (0 = the first): "" where it has none, or the plan has no such step.
 inline const char *step_event(const RoutinePlan &plan, int step) {
-  if (step < 0 || step > plan.extra_count || step >= static_cast<int>(ROUTINE_STEPS) || !plan.events.on[step]) return nullptr;
+  if (step < 0 || step > plan.extra_count || step >= static_cast<int>(ROUTINE_STEPS)) return "";
   return plan.events.name[step];
 }
-// Sets the event of `step`: on with `name` (which may be ""), or off (nullptr). False for a name that cannot be kept.
+// Names the event of `step` (nullptr or "" for none). False for a name that cannot be kept, and the step has none.
 inline bool set_step_event(RoutinePlan &plan, int step, const char *name) {
   if (step < 0 || step >= static_cast<int>(ROUTINE_STEPS)) return false;
   std::memset(plan.events.name[step], 0, STEP_EVENT_NAME_SIZE);
-  plan.events.on[step] = 0;
   if (name == nullptr) return true;
   const size_t length = std::strlen(name);
   if (length >= STEP_EVENT_NAME_SIZE) return false;
@@ -106,14 +103,49 @@ inline bool set_step_event(RoutinePlan &plan, int step, const char *name) {
     std::memset(plan.events.name[step], 0, STEP_EVENT_NAME_SIZE);
     return false;
   }
-  plan.events.on[step] = 1;
   return true;
 }
 inline bool valid_step_events(const StepEvents &events) {
   if (events.magic != STEP_EVENTS_MAGIC) return false;
   for (size_t i = 0; i < ROUTINE_STEPS; i++)
-    if (events.on[i] > 1 || !valid_step_event_name(events.name[i], STEP_EVENT_NAME_SIZE)) return false;
+    if (!valid_step_event_name(events.name[i], STEP_EVENT_NAME_SIZE)) return false;
   return true;
+}
+
+// What a step that begins tells Home Assistant (the on_routine_step trigger's `x`): its event's name, where it is
+// (filled in by the Hatch: `routine`, `schedule`), and what it sets, on the scales of the web page's requests.
+inline constexpr const char *const STEP_END_KEYS[] = {"hold", "timer", "track"};
+inline constexpr const char *const STEP_TAP_KEYS[] = {"next_item", "next_step", "snooze", "ignore"};
+struct RoutineStepEvent {
+  std::string event, routine;
+  int step{1}, steps{1};  // 1 = the first
+  bool schedule{false};   // a schedule began the run (else it was started by hand)
+  bool light_on{false};
+  uint8_t rgbw[4]{};
+  int brightness{0}, volume{0}, clock{0};  // 0-100; clock 0: the clock is left to the Hatch
+  std::string effect{"none"}, sound;        // sound: its address, "" for none
+  bool repeat{true};
+  std::string end{"hold"}, tap{"next_item"};
+  uint32_t seconds{0};
+  int fade_seconds{1};
+};
+inline int step_event_pct(float unit) { return static_cast<int>(std::lround((unit < 0 ? 0 : unit > 1 ? 1 : unit) * 100.0f)); }
+inline RoutineStepEvent step_event_of(const Favorite &f, const StepTiming &timing) {
+  const FavoriteSpec s = spec_of_favorite(f);
+  RoutineStepEvent e;
+  e.light_on = s.light_on;
+  std::memcpy(e.rgbw, s.rgbw, sizeof(e.rgbw));
+  e.brightness = step_event_pct(s.brightness);
+  e.volume = step_event_pct(s.volume);
+  e.clock = step_event_pct(s.clock);
+  e.effect = LIGHT_EFFECT_KEYS[s.effect < LIGHT_EFFECT_COUNT ? s.effect : 0];
+  e.sound = s.uri;
+  e.repeat = s.repeat;
+  e.end = STEP_END_KEYS[static_cast<uint8_t>(timing.end) < 3 ? static_cast<uint8_t>(timing.end) : 0];
+  e.tap = STEP_TAP_KEYS[static_cast<uint8_t>(timing.tap) < 4 ? static_cast<uint8_t>(timing.tap) : 0];
+  e.seconds = timing.seconds;
+  e.fade_seconds = timing.light_fade_seconds;
+  return e;
 }
 
 inline bool needs_routine_record(const RoutinePlan &plan) {

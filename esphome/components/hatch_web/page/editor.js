@@ -17,7 +17,8 @@
 //      (the name of the step's sound), x.ring ([place, name] of each touch ring item) and x.item(place) (that item as
 //      the Hatch gives it): for "Copy from the touch ring". A place that plays something else with a step says so:
 //      x.plays(step) (its name, "" for nothing) and x.more(step) (what it shows for it under the step's sound).
-//      x.events: this Hatch can have a step send an event to Home Assistant as it begins (its lists say step_events).
+//      x.events: this Hatch sends an event to Home Assistant as each step begins, which a step can name (its lists say
+//      step_events).
 //
 // draw(m, x) gives the editor's content. press(a, v, m, x) takes a press and change(k, value, m, x) a changed field;
 // typed(k, value, m) takes what is being typed. press() answers null (not one of the editor's presses) or what
@@ -46,11 +47,12 @@ const EDITOR = (() => {
   // it snoozed or did the usual; without one, it does the usual there (the Hatch's own rule for a schedule it stores).
   const snoozes = (m) => !!(m.wakeAlarm && m.snoozeMinutes);
   const tapOf = (s, m) => (s.timing.tap === 0 || s.timing.tap === TAP_SNOOZE ? (snoozes(m) ? TAP_SNOOZE : 0) : s.timing.tap);
-  // A step's timing as the Hatch takes it. Its event for Home Assistant (timing.event) is a name ("" for none) where
-  // the step sends one, and left out where it does not.
+  // A step's timing as the Hatch takes it. The name of its event for Home Assistant (timing.event) is left out where
+  // it has none.
   const timingOf = (s, m) => {
     const { event, ...t } = s.timing;
-    return { ...t, tap: tapOf(s, m), ...(event == null ? {} : { event: nameOf(event) }) };
+    const name = nameOf(event);
+    return { ...t, tap: tapOf(s, m), ...(name ? { event: name } : {}) };
   };
   const step0 = () => ({ on: true, rgbw: [255, 0, 0, 0], b: 30, rainbow: false, effect: "none", uri: "", vol: 30, clock: 0, loop: true,
     timing: { end: HOLD, seconds: 0, tap: 0, fade_seconds: 1 } });
@@ -151,9 +153,8 @@ const EDITOR = (() => {
       ${s.other ? `<label class="field">Duration in seconds<input type="number" min="1" max="86400" step="1" data-k="e-seconds" value="${t.seconds || ""}"></label>` : ""}
       <label class="field">Light fade in seconds<input type="number" min="0" max="600" step="1" data-k="e-fade" value="${t.fade_seconds}"></label>
       <label class="field">When the top is tapped${pick("e-top", taps, tapOf(s, m))}</label>
-      ${x.events ? `<div class="line"><span class="two">Send an event to Home Assistant<small>esphome.hatch_routine_step, as this step begins</small></span>${toggle("e-event", t.event != null, "Send an event to Home Assistant")}</div>
-      ${t.event != null ? `<label class="field">Event name (optional)<input type="text" maxlength="32" data-k="e-evname" value="${esc(t.event)}" placeholder="lights_out"></label>
-      <p class="hint flat">Automations can trigger on this name, as on a trigger ID. Use the same name in other steps and schedules to run the same automation.</p>` : ""}` : ""}
+      ${x.events ? `<label class="field">Home Assistant event name (optional)<input type="text" maxlength="32" data-k="e-evname" value="${esc(t.event || "")}" placeholder="lights_out"></label>
+      <p class="hint flat">As this step begins, the Hatch sends esphome.hatch_routine_step with what the step sets. Automations can trigger on this name, as on a trigger ID. Use the same name in other steps and schedules to run the same automation.</p>` : ""}
       <button class="ghost" ${a("e-try")}>${I.play}Try this step on the Hatch</button>
       ${m.steps.length < STEPS ? `<button class="ghost" ${a("e-add-step")}>Add a step</button>` : ""}
       ${x.more ? x.more(s) : ""}</section>`;
@@ -166,7 +167,6 @@ const EDITOR = (() => {
     else if (a === "e-lock") m.childLock = !m.childLock;
     else if (a === "e-alarm") m.wakeAlarm = !m.wakeAlarm;
     else if (a === "e-sunrise") m.sunrise = !m.sunrise;
-    else if (a === "e-event") { if (s.timing.event == null) s.timing.event = ""; else delete s.timing.event; }
     else if (a === "e-add-step") {
       if (m.steps.length >= STEPS) return {};
       const end = m.steps[m.steps.length - 1];

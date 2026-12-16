@@ -310,7 +310,7 @@ int main() {
     r.dev.bluetooth = true;
     assert(r.get("/api/state")["bluetooth"] == true);
   }
-  {  // Steps' events for Home Assistant: a name (or "") in a step's timing, kept and listed; none where it is left out.
+  {  // Steps' event names for Home Assistant: a name in a step's timing, kept and listed; none where it is left out or "".
     Rig r;
     const std::string plan = R"(,"plan":{"timing":{"end":1,"seconds":300,"event":"bedtime"},"child_lock":false,"extra":[)"
                              R"({"on":true,"rgbw":[0,0,0,255],"b":10,"vol":10,"uri":"","timing":{"end":1,"seconds":60}},)"
@@ -321,9 +321,9 @@ int main() {
       const auto listed = items["ring"][0]["plan"];
       assert(std::string(listed["timing"]["event"] | "?") == "bedtime");
       assert(listed["extra"][0]["timing"]["event"].isNull());
-      assert(listed["extra"][1]["timing"]["event"].is<const char *>() && std::string(listed["extra"][1]["timing"]["event"] | "?").empty());
+      assert(listed["extra"][1]["timing"]["event"].isNull());
     }
-    // A step that only sends an event still has a plan of its own.
+    // A step that only has an event's name still has a plan of its own.
     assert(r.ok(std::string(R"({"op":"ring_save","name":"Nap",)") + STEP +
                 R"(,"plan":{"timing":{"end":0,"seconds":0,"event":"nap"},"child_lock":false,"extra":[]}})"));
     assert(std::string(r.get("/api/items")["ring"][1]["plan"]["timing"]["event"] | "?") == "nap");
